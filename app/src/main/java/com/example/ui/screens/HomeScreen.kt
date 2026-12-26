@@ -71,6 +71,7 @@ import com.example.data.model.GameEntity
 import com.example.data.model.HostStatusState
 import com.example.data.model.SeedCatalog
 import com.example.data.model.SteamConnectionState
+import com.example.ui.components.DailyRewardsBanner
 import com.example.ui.components.GamePosterCard
 import com.example.ui.components.NotificationsDialog
 import com.example.ui.components.PlayVerseArtworkImage
@@ -295,7 +296,12 @@ fun HomeScreen(
             }
         }
 
-        // Side-by-Side 1-Tap Launchers: CLOUD PHONE & CLOUD PC
+        // 7-Day Daily Sign-In Rewards (Coins & Demo Play Time)
+        item {
+            DailyRewardsBanner(modifier = Modifier.padding(horizontal = 16.dp))
+        }
+
+        // Side-by-Side 1-Tap Launchers: CLOUD PHONE DEMO & CLOUD PC
         item {
             Row(
                 modifier = Modifier
