@@ -157,6 +157,10 @@ private fun iconForWindow(win: DesktopWindow): String = when (win) {
     DesktopWindow.PAINT -> "pc_paint"
     DesktopWindow.TERMINAL -> "pc_terminal"
     DesktopWindow.MY_GAMES -> "pc_explorer"
+    DesktopWindow.EXE_RUNNER -> "pc_terminal"
+    DesktopWindow.CODE_STUDIO -> "pc_terminal"
+    DesktopWindow.EDIT_STUDIO -> "pc_paint"
+    DesktopWindow.READER_STUDIO -> "pc_notepad"
     DesktopWindow.RDP -> "pc_rdp"
     DesktopWindow.TASK_MANAGER -> "pc_task"
     DesktopWindow.SETTINGS -> "pc_settings"
@@ -503,6 +507,10 @@ fun CloudPcScreen(
             DesktopSystemIcon("pc_youtube", "YouTube", DesktopWindow.YOUTUBE) { openWindow(DesktopWindow.YOUTUBE) },
             DesktopSystemIcon("pc_ms_store", "Store", DesktopWindow.STORE) { openWindow(DesktopWindow.STORE) },
             DesktopSystemIcon("pc_explorer", "Games", DesktopWindow.MY_GAMES) { openWindow(DesktopWindow.MY_GAMES) },
+            DesktopSystemIcon("pc_terminal", ".EXE Run", DesktopWindow.EXE_RUNNER) { openWindow(DesktopWindow.EXE_RUNNER) },
+            DesktopSystemIcon("pc_notepad", "Code IDE", DesktopWindow.CODE_STUDIO) { openWindow(DesktopWindow.CODE_STUDIO) },
+            DesktopSystemIcon("pc_paint", "Edit Studio", DesktopWindow.EDIT_STUDIO) { openWindow(DesktopWindow.EDIT_STUDIO) },
+            DesktopSystemIcon("pc_notepad", "Reader", DesktopWindow.READER_STUDIO) { openWindow(DesktopWindow.READER_STUDIO) },
             DesktopSystemIcon("pc_notepad", "Notepad", DesktopWindow.NOTEPAD) { openWindow(DesktopWindow.NOTEPAD) },
             DesktopSystemIcon("pc_paint", "Paint", DesktopWindow.PAINT) { openWindow(DesktopWindow.PAINT) },
             DesktopSystemIcon("pc_calc", "Calculator", DesktopWindow.CALCULATOR) { openWindow(DesktopWindow.CALCULATOR) },
@@ -731,6 +739,10 @@ fun CloudPcScreen(
                                         }
                                     )
                                     DesktopWindow.MY_GAMES -> GamesExplorerApp(palette, allGames, onOpenGameDetails)
+                                    DesktopWindow.EXE_RUNNER -> ExeRunnerApp(palette, { openWindow(it) }, onLaunchSteamLink)
+                                    DesktopWindow.CODE_STUDIO -> CodeStudioApp(palette)
+                                    DesktopWindow.EDIT_STUDIO -> PhotoEditStudioApp(palette)
+                                    DesktopWindow.READER_STUDIO -> ReaderStudioApp(palette)
                                     DesktopWindow.RDP -> RdpConnectionApp(
                                         palette, rdpHost, rdpPort, rdpUser, rdpStatusMsg, rdpTesting, rdpOnline,
                                         LaunchBridge.isPackageInstalled(context, LaunchBridge.RDP_PACKAGE),

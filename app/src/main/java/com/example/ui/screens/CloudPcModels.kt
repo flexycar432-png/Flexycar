@@ -22,6 +22,10 @@ internal enum class DesktopWindow(val title: String) {
     PAINT("Paint"),
     TERMINAL("Windows Terminal (CMD)"),
     MY_GAMES("Games Library"),
+    EXE_RUNNER(".EXE Runner"),
+    CODE_STUDIO("Code Studio (IDE)"),
+    EDIT_STUDIO("Editing Studio"),
+    READER_STUDIO("Reading Studio"),
     RDP("Remote Desktop (Windows 10/11)"),
     TASK_MANAGER("Task Manager"),
     SETTINGS("Settings")

@@ -961,6 +961,24 @@ fun CloudPhoneScreen(
             }
         }
 
+        // Always-available top pull-down edge strip so Control Center opens smoothly EVEN inside apps!
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .height(24.dp)
+                .zIndex(68f)
+                .pointerInput(Unit) {
+                    var drag = 0f
+                    detectVerticalDragGestures(
+                        onDragStart = { drag = 0f },
+                        onDragEnd = { if (drag > 28f) controlCenterOpen = true },
+                        onVerticalDrag = { _, dy -> drag += dy }
+                    )
+                }
+        )
+
         // True Tone & Night Shift Warm Tint overlays
         if (iosPrefs.trueToneEnabled) {
             Box(modifier = Modifier.fillMaxSize().background(Color(0xFFFFD699).copy(alpha = 0.04f)).zIndex(95f))

@@ -149,7 +149,7 @@ fun DemoStreamHudScreen(
             contentDescription = game.title,
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(0.68f)
+                .alpha(0.84f)
         )
         Box(
             modifier = Modifier
@@ -157,9 +157,9 @@ fun DemoStreamHudScreen(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            Color.Black.copy(alpha = 0.72f),
-                            Color.Black.copy(alpha = 0.25f),
-                            Color.Black.copy(alpha = 0.78f)
+                            Color.Black.copy(alpha = 0.56f),
+                            Color.Black.copy(alpha = 0.14f),
+                            Color.Black.copy(alpha = 0.62f)
                         )
                     )
                 )

@@ -115,6 +115,7 @@ fun ProfileScreen(
     var showSteamDialog by remember { mutableStateOf(false) }
     var showHostDialog by remember { mutableStateOf(false) }
     var showApkGuide by remember { mutableStateOf(false) }
+    var showAccountLogin by remember { mutableStateOf(false) }
 
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -191,6 +192,17 @@ fun ProfileScreen(
 
     if (showApkGuide) {
         ApkGuideDialog(onDismiss = { showApkGuide = false })
+    }
+
+    if (showAccountLogin) {
+        AccountSignInDialog(
+            currentName = prefs.username,
+            onContinueAsGuest = { guestName ->
+                onUpdateProfile(guestName, prefs.gamerTag.ifBlank { "#GUEST" })
+                showAccountLogin = false
+            },
+            onDismiss = { showAccountLogin = false }
+        )
     }
 
     LazyColumn(
@@ -279,6 +291,19 @@ fun ProfileScreen(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Rounded.Settings, contentDescription = null, tint = primary)
                         Text("Account & Host Settings", style = MaterialTheme.typography.titleMedium)
+                    }
+
+                    // Multi-provider Sign In / Guest Mode row
+                    Button(
+                        onClick = { showAccountLogin = true },
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = primary),
+                        border = BorderStroke(1.dp, primary.copy(alpha = 0.5f)),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth().testTag("profile_signin_btn")
+                    ) {
+                        Icon(Icons.Rounded.Person, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Sign In (Google / GitHub / Facebook / WeChat / Guest)", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
 
                     // Steam Account row

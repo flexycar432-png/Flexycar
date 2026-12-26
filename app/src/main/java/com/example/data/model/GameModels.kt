@@ -341,7 +341,7 @@ object SeedCatalog {
             publisher = "Gameloft",
             recommendedSpec = "Native Android • 60 FPS",
             supportedDevices = "Touch Controls|Controller|Phone & Tablet",
-            steamAppId = null,
+            steamAppId = 1815780,
             androidPackage = "com.gameloft.android.ANMP.GloftA9HM",
             sunshineAppName = null,
             isPopular = true,

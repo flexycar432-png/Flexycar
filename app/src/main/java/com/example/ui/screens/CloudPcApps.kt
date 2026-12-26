@@ -165,7 +165,10 @@ internal fun ThisPcApp(
 
     LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
-            Text("Devices and drives — ${Build.MODEL}", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = palette.textPrimary)
+            GamingRigSpecCard(palette)
+        }
+        item {
+            Text("Drives & Storage (Demo Rig Profile)", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = palette.textPrimary)
         }
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -178,19 +181,15 @@ internal fun ThisPcApp(
                     Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             PcAppIcon("pc_this_pc", size = 24.dp)
-                            Text("Local Disk (C:)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+                            Text("SSD (C:) • 236 GB", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
                         }
                         LinearProgressIndicator(
-                            progress = { storageStats.third },
+                            progress = { (CloudPcDemoRigSpecs.SSD_USED_GB / CloudPcDemoRigSpecs.SSD_TOTAL_GB).toFloat() },
                             modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(3.dp)),
-                            color = if (storageStats.third > 0.85f) WinDangerRed else palette.accent,
+                            color = palette.accent,
                             trackColor = palette.border
                         )
-                        Text(
-                            "${"%.1f".format(storageStats.first)} GB used of ${"%.1f".format(storageStats.second)} GB",
-                            fontSize = 10.sp,
-                            color = palette.textSecondary
-                        )
+                        Text("92.4 GB used of 236 GB SSD", fontSize = 10.sp, color = palette.textSecondary)
                     }
                 }
                 Surface(
@@ -202,10 +201,15 @@ internal fun ThisPcApp(
                     Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             PcAppIcon("pc_explorer", size = 24.dp)
-                            Text("Games Library (D:)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+                            Text("HDD (D:) • 1 TB", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
                         }
-                        Text("$gamesCount games available", fontSize = 11.sp, color = palette.textPrimary)
-                        Text(ramInfo, fontSize = 10.sp, color = WinSuccessGreen)
+                        LinearProgressIndicator(
+                            progress = { (CloudPcDemoRigSpecs.HDD_USED_GB / CloudPcDemoRigSpecs.HDD_TOTAL_GB).toFloat() },
+                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(3.dp)),
+                            color = WinSuccessGreen,
+                            trackColor = palette.border
+                        )
+                        Text("336 GB used • $gamesCount games ready", fontSize = 10.sp, color = WinSuccessGreen)
                     }
                 }
             }
@@ -690,10 +694,12 @@ internal fun TaskManagerApp(
 ) {
     val hw = remember(context) { collectDeviceHardwareStats(context) }
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GamingRigSpecCard(palette)
         Surface(shape = RoundedCornerShape(8.dp), color = palette.card, border = BorderStroke(0.7.dp, palette.border)) {
             Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("CPU — ${hw.cpuSummary}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
-                Text("Display: ${hw.displaySummary}  •  Battery: ${hw.batteryPct}%  •  Kernel: ${hw.kernelVersion}", fontSize = 10.sp, color = palette.textSecondary)
+                Text("Graphics (GPU) — ${CloudPcDemoRigSpecs.GPU}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = WinSuccessGreen)
+                Text("CPU — ${CloudPcDemoRigSpecs.CPU}", fontSize = 10.sp, color = palette.textPrimary)
+                Text("Host Telemetry: ${hw.displaySummary}  •  Battery: ${hw.batteryPct}%", fontSize = 9.sp, color = palette.textSecondary)
             }
         }
         Surface(shape = RoundedCornerShape(8.dp), color = palette.card, border = BorderStroke(0.7.dp, palette.border)) {
@@ -788,17 +794,9 @@ internal fun WindowsSettingsApp(
             Text(section.label, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
             when (section) {
                 SettingsSection.SYSTEM -> {
-                    SettingsCard(palette, "Processor (CPU)", hw.cpuSummary) {
-                        Text("Kernel: ${hw.kernelVersion}  •  Battery: ${hw.batteryPct}%", fontSize = 10.sp, color = palette.textSecondary)
-                    }
-                    SettingsCard(palette, "Installed Memory (RAM)", hw.ramSummary) {
-                        LinearProgressIndicator(progress = { hw.ramRatio }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)), color = palette.accent)
-                    }
-                    SettingsCard(palette, "Storage (Local Disk C:)", hw.storageSummary) {
-                        LinearProgressIndicator(progress = { hw.storageRatio }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)), color = if (hw.storageRatio > 0.85f) WinDangerRed else WinSuccessGreen)
-                    }
-                    SettingsCard(palette, "Display", hw.displaySummary) {
-                        Text("Device: ${hw.deviceName} • Android ${hw.androidVersion}", fontSize = 10.sp, color = palette.textSecondary)
+                    GamingRigSpecCard(palette)
+                    SettingsCard(palette, "OS & Display", CloudPcDemoRigSpecs.OS_VERSION) {
+                        Text("Display: ${hw.displaySummary} • GPU: RTX 5060 • Ryzen 7 7800X3D", fontSize = 10.sp, color = palette.textSecondary)
                     }
                     SettingsCard(palette, "Sound — Master Volume", "${(volumeLevel * 100).toInt()}%") {
                         Slider(

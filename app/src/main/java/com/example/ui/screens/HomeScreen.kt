@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.PhoneIphone
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -101,6 +102,8 @@ fun HomeScreen(
 ) {
     var searchExpanded by remember { mutableStateOf(false) }
     var showNotifications by remember { mutableStateOf(false) }
+    var showLoginDialog by remember { mutableStateOf(false) }
+    var guestLabel by remember { mutableStateOf("GuestGamer") }
 
     val featuredGame = remember(allGames) {
         allGames.firstOrNull { it.isFeatured } ?: allGames.firstOrNull()
@@ -119,6 +122,17 @@ fun HomeScreen(
         NotificationsDialog(
             items = SeedCatalog.notifications,
             onDismiss = { showNotifications = false }
+        )
+    }
+
+    if (showLoginDialog) {
+        AccountSignInDialog(
+            currentName = guestLabel,
+            onContinueAsGuest = { name ->
+                guestLabel = name
+                showLoginDialog = false
+            },
+            onDismiss = { showLoginDialog = false }
         )
     }
 
@@ -185,6 +199,16 @@ fun HomeScreen(
                                 imageVector = Icons.Outlined.Notifications,
                                 contentDescription = "Notifications",
                                 tint = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
+                        IconButton(
+                            onClick = { showLoginDialog = true },
+                            modifier = Modifier.testTag("home_login_btn")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AccountCircle,
+                                contentDescription = "Sign In / Guest",
+                                tint = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
