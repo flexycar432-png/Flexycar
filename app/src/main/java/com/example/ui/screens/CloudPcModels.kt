@@ -86,6 +86,7 @@ internal data class DesktopSystemIcon(
     val label: String,
     val window: DesktopWindow? = null,
     val badgeCount: Int = 0,
+    val iconId: String = id,
     val onOpen: () -> Unit
 )
 

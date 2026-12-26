@@ -496,7 +496,7 @@ fun CloudPcScreen(
 
     val recycleCount = remember(userItems) { userItems.count { it.inRecycleBin } }
     val desktopUserItems = remember(userItems) { userItems.filter { !it.inRecycleBin } }
-    val currentWallpaper = pcWallpaperOptions[wallpaperIndex]
+    val currentWallpaper = pcWallpaperOptions.getOrElse(wallpaperIndex) { pcWallpaperOptions.first() }
 
     val systemIcons = remember(recycleCount) {
         listOf(
@@ -507,10 +507,10 @@ fun CloudPcScreen(
             DesktopSystemIcon("pc_youtube", "YouTube", DesktopWindow.YOUTUBE) { openWindow(DesktopWindow.YOUTUBE) },
             DesktopSystemIcon("pc_ms_store", "Store", DesktopWindow.STORE) { openWindow(DesktopWindow.STORE) },
             DesktopSystemIcon("pc_explorer", "Games", DesktopWindow.MY_GAMES) { openWindow(DesktopWindow.MY_GAMES) },
-            DesktopSystemIcon("pc_terminal", ".EXE Run", DesktopWindow.EXE_RUNNER) { openWindow(DesktopWindow.EXE_RUNNER) },
-            DesktopSystemIcon("pc_notepad", "Code IDE", DesktopWindow.CODE_STUDIO) { openWindow(DesktopWindow.CODE_STUDIO) },
-            DesktopSystemIcon("pc_paint", "Edit Studio", DesktopWindow.EDIT_STUDIO) { openWindow(DesktopWindow.EDIT_STUDIO) },
-            DesktopSystemIcon("pc_notepad", "Reader", DesktopWindow.READER_STUDIO) { openWindow(DesktopWindow.READER_STUDIO) },
+            DesktopSystemIcon("pc_exe_runner", ".EXE Run", DesktopWindow.EXE_RUNNER, iconId = "pc_terminal") { openWindow(DesktopWindow.EXE_RUNNER) },
+            DesktopSystemIcon("pc_code_studio", "Code IDE", DesktopWindow.CODE_STUDIO, iconId = "pc_notepad") { openWindow(DesktopWindow.CODE_STUDIO) },
+            DesktopSystemIcon("pc_edit_studio", "Edit Studio", DesktopWindow.EDIT_STUDIO, iconId = "pc_paint") { openWindow(DesktopWindow.EDIT_STUDIO) },
+            DesktopSystemIcon("pc_reader_studio", "Reader", DesktopWindow.READER_STUDIO, iconId = "pc_notepad") { openWindow(DesktopWindow.READER_STUDIO) },
             DesktopSystemIcon("pc_notepad", "Notepad", DesktopWindow.NOTEPAD) { openWindow(DesktopWindow.NOTEPAD) },
             DesktopSystemIcon("pc_paint", "Paint", DesktopWindow.PAINT) { openWindow(DesktopWindow.PAINT) },
             DesktopSystemIcon("pc_calc", "Calculator", DesktopWindow.CALCULATOR) { openWindow(DesktopWindow.CALCULATOR) },
@@ -612,7 +612,7 @@ fun CloudPcScreen(
                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         items(systemIcons, key = { it.id }) { item ->
-                            DesktopShortcutTile(item.label, item.id, recycleCount > 0, item.badgeCount, palette.isDark, item.id, item.onOpen) {
+                            DesktopShortcutTile(item.label, item.iconId, recycleCount > 0, item.badgeCount, palette.isDark, item.id, item.onOpen) {
                                 contextMenuPos = cursorPos; selectedItemForMenu = null
                             }
                         }
@@ -804,7 +804,7 @@ fun CloudPcScreen(
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.spacedBy(2.dp)
                                         ) {
-                                            PcAppIcon(item.id, size = 24.dp, hasTrash = recycleCount > 0)
+                                            PcAppIcon(item.iconId, size = 24.dp, hasTrash = recycleCount > 0)
                                             Text(item.label, fontSize = 9.sp, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
                                     }
@@ -833,7 +833,7 @@ fun CloudPcScreen(
                             LazyColumn(modifier = Modifier.height(132.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 items(systemIcons.filter { it.label.contains(searchQuery, true) }.take(5)) { item ->
                                     Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable { item.onOpen() }.padding(6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        PcAppIcon(item.id, size = 20.dp)
+                                        PcAppIcon(item.iconId, size = 20.dp)
                                         Text(item.label, fontSize = 12.sp, color = palette.textPrimary)
                                     }
                                 }
