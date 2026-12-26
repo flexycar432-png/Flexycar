@@ -16,7 +16,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -89,9 +88,15 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -175,10 +180,19 @@ fun CloudPcScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val view = LocalView.current
     val scope = rememberCoroutineScope()
     val keyboardController = LocalSoftwareKeyboardController.current
     val primary = MaterialTheme.colorScheme.primary
     val isLiveHost = hostStatus is HostStatusState.Online && !prefs.demoModeEnabled
+
+    // Hidden system cursor so ONLY our single blue-green gaming arrow appears when a physical mouse is connected
+    val hiddenAndroidPointer = remember(context) {
+        android.view.PointerIcon.getSystemIcon(context, android.view.PointerIcon.TYPE_NULL)
+    }
+    val hiddenComposePointer = remember(hiddenAndroidPointer) {
+        PointerIcon(hiddenAndroidPointer)
+    }
 
     DisposableEffect(context) {
         val activity = context.findPcActivity()
@@ -206,9 +220,20 @@ fun CloudPcScreen(
     var rdpTesting by remember { mutableStateOf(false) }
     var rdpOnline by remember { mutableStateOf(false) }
 
-    // Touch-controlled virtual mouse cursor
+    // Single blue-green gaming cursor (tracks real mouse 1:1 AND touch fallback without hiding clicks)
     var cursorEnabled by remember { mutableStateOf(true) }
     var cursorPos by remember { mutableStateOf(Offset(420f, 220f)) }
+
+    // Ensure the underlying Android View also suppresses the default white system cursor while custom cursor is active
+    DisposableEffect(view, cursorEnabled, hiddenAndroidPointer) {
+        val prevIcon = view.pointerIcon
+        if (cursorEnabled) {
+            view.pointerIcon = hiddenAndroidPointer
+        }
+        onDispose {
+            view.pointerIcon = prevIcon
+        }
+    }
 
     var notepadText by remember {
         mutableStateOf(
@@ -328,17 +353,42 @@ fun CloudPcScreen(
 
     val currentWallpaper = pcWallpapers[wallpaperIndex]
 
+    val defaultPointerIcon = remember(context) {
+        PointerIcon(android.view.PointerIcon.getSystemIcon(context, android.view.PointerIcon.TYPE_ARROW))
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(Color(0xFF040706))
+            .pointerHoverIcon(
+                icon = if (cursorEnabled) hiddenComposePointer else defaultPointerIcon,
+                overrideDescendants = true
+            )
             .pointerInput(cursorEnabled) {
                 if (cursorEnabled) {
-                    detectDragGestures { change, dragAmount ->
-                        change.consume()
-                        val nx = (cursorPos.x + dragAmount.x).coerceIn(0f, size.width.toFloat())
-                        val ny = (cursorPos.y + dragAmount.y).coerceIn(0f, size.height.toFloat())
-                        cursorPos = Offset(nx, ny)
+                    awaitPointerEventScope {
+                        while (true) {
+                            // Observe on Initial pass without consuming so real mouse clicks, hovers, scrolling & text selection work natively
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull() ?: continue
+                            val isMouseEvent = change.type == PointerType.Mouse
+                            val isMoveOrEnter =
+                                event.type == PointerEventType.Move ||
+                                    event.type == PointerEventType.Enter ||
+                                    event.type == PointerEventType.Press
+                            if (isMouseEvent && isMoveOrEnter) {
+                                cursorPos = Offset(
+                                    change.position.x.coerceIn(0f, size.width.toFloat()),
+                                    change.position.y.coerceIn(0f, size.height.toFloat())
+                                )
+                            } else if (!isMouseEvent && (event.type == PointerEventType.Press || event.type == PointerEventType.Move)) {
+                                cursorPos = Offset(
+                                    change.position.x.coerceIn(0f, size.width.toFloat()),
+                                    change.position.y.coerceIn(0f, size.height.toFloat())
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -388,39 +438,39 @@ fun CloudPcScreen(
                     modifier = Modifier.align(Alignment.TopEnd)
                 )
 
-                // Desktop Icons on the Left
+                // Desktop Icons on the Left — compact spacing so all 4 rows fit cleanly above the taskbar
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
                     modifier = Modifier
-                        .width(196.dp)
+                        .width(184.dp)
                         .fillMaxHeight()
                         .align(Alignment.TopStart),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     items(desktopIcons, key = { it.id }) { item ->
                         Column(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable(onClick = item.onOpen)
-                                .padding(vertical = 5.dp, horizontal = 4.dp)
+                                .padding(vertical = 3.dp, horizontal = 3.dp)
                                 .testTag(item.id),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(Color.Black.copy(alpha = 0.58f))
-                                    .border(1.dp, item.accent.copy(alpha = 0.65f), RoundedCornerShape(12.dp)),
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color.Black.copy(alpha = 0.62f))
+                                    .border(1.dp, item.accent.copy(alpha = 0.65f), RoundedCornerShape(10.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(item.icon, contentDescription = item.label, tint = item.accent, modifier = Modifier.size(22.dp))
+                                Icon(item.icon, contentDescription = item.label, tint = item.accent, modifier = Modifier.size(20.dp))
                             }
                             Text(
                                 text = item.label,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
                                 color = Color.White,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -651,35 +701,53 @@ fun CloudPcScreen(
             }
         }
 
-        // Virtual Touch-Controlled Windows Mouse Cursor Overlay
+        // Single Blue-Green Gaming Cursor Overlay (hotspot aligned exactly at (0, 0) tip)
         if (cursorEnabled) {
             VirtualMouseCursor(
                 offset = cursorPos,
-                accent = primary
+                accentGreen = primary,
+                accentCyan = SteamCyan
             )
         }
     }
 }
 
 @Composable
-private fun VirtualMouseCursor(offset: Offset, accent: Color) {
+private fun VirtualMouseCursor(offset: Offset, accentGreen: Color, accentCyan: Color) {
     Canvas(
         modifier = Modifier
             .offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }
-            .size(26.dp)
+            .size(28.dp)
     ) {
+        val w = size.width
+        val h = size.height
         val pointer = Path().apply {
-            moveTo(2f, 2f)
-            lineTo(2f, 44f)
-            lineTo(13f, 34f)
-            lineTo(22f, 48f)
-            lineTo(28f, 44f)
-            lineTo(19f, 30f)
-            lineTo(34f, 30f)
+            moveTo(0f, 0f)
+            lineTo(0f, h * 0.78f)
+            lineTo(w * 0.24f, h * 0.59f)
+            lineTo(w * 0.41f, h * 0.88f)
+            lineTo(w * 0.53f, h * 0.81f)
+            lineTo(w * 0.36f, h * 0.52f)
+            lineTo(w * 0.64f, h * 0.52f)
             close()
         }
-        drawPath(pointer, color = Color.White)
-        drawPath(pointer, color = accent, style = Stroke(width = 2.6f, join = StrokeJoin.Round))
+        drawPath(
+            pointer,
+            brush = Brush.linearGradient(
+                colors = listOf(Color.White, accentCyan, accentGreen),
+                start = Offset.Zero,
+                end = Offset(w * 0.6f, h * 0.85f)
+            )
+        )
+        drawPath(
+            pointer,
+            brush = Brush.linearGradient(
+                colors = listOf(accentCyan, accentGreen),
+                start = Offset.Zero,
+                end = Offset(w * 0.6f, h * 0.85f)
+            ),
+            style = Stroke(width = 3.2f, join = StrokeJoin.Round)
+        )
     }
 }
 
