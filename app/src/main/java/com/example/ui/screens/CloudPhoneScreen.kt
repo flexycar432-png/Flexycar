@@ -5,6 +5,7 @@ import android.content.Intent
 import android.media.AudioManager
 import android.net.Uri
 import android.os.BatteryManager
+import android.provider.MediaStore
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -12,7 +13,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,6 +20,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,6 +32,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -38,32 +40,26 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.rounded.AirplanemodeActive
 import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BrightnessHigh
-import androidx.compose.material.icons.rounded.Call
-import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.CropSquare
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.DoNotDisturbOn
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.Mail
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SignalCellularAlt
 import androidx.compose.material.icons.rounded.SignalWifi4Bar
-import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -88,17 +84,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -112,45 +105,50 @@ import com.example.data.model.SteamConnectionState
 import com.example.data.model.UserPreferences
 import com.example.ui.components.CloudHostSetupDialog
 import com.example.ui.components.PlayVerseArtworkImage
-import com.example.ui.components.PlayVerseEmblem
-import com.example.ui.theme.DemoAmber
-import com.example.ui.theme.ErrorCrimson
-import com.example.ui.theme.OnlineGreen
-import com.example.ui.theme.SteamCyan
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private enum class PhoneAppId(val label: String) {
-    CHROME("Chrome"),
-    YOUTUBE("YouTube"),
-    GMAIL("Gmail"),
-    GAMES("Play Verse Games"),
-    SPEED_TEST("Network Speed Test"),
-    SETTINGS("Settings & Specs")
+private const val PREF_IOS_DEMO = "iphone_18_pro_demo_prefs"
+
+private enum class IosAppId(val label: String, val iconId: String) {
+    SAFARI("Safari", "safari"),
+    YOUTUBE("YouTube", "youtube"),
+    MAIL("Mail", "mail"),
+    MAPS("Maps", "maps"),
+    APP_STORE("App Store", "appstore"),
+    NOTES("Notes", "notes"),
+    CALCULATOR("Calculator", "calculator"),
+    CLOCK("Clock", "clock"),
+    FILES("Files", "files"),
+    WEATHER("Weather", "weather"),
+    GAMES("Play Verse", "playverse"),
+    SPEED_TEST("Speed Test", "speedtest"),
+    SETTINGS("Settings", "settings")
 }
 
-private data class OpenPhoneTask(
-    val id: PhoneAppId,
+private data class OpenIosTask(
+    val id: IosAppId,
     val url: String = "https://www.google.com/"
 )
 
-private data class PhoneAppShortcut(
+private data class IosHomeApp(
     val id: String,
     val label: String,
-    val bgColor: Color,
-    val onTap: () -> Unit,
-    val iconContent: @Composable () -> Unit
+    val iconId: String,
+    val onTap: () -> Unit
 )
 
 /**
- * Full-screen comfortable-scale "Cloud Phone Demo" with:
- * - Pull-down Quick Settings & Notification Shade (top swipe or status bar tap) with REAL Volume slider!
- * - Swipe-up App Drawer (bottom swipe or chevron tap) with searchable phone apps + all 24+ Play Verse games!
- * - True Keep-Alive Minimize (Home button hides active app WITHOUT closing YouTube/Chrome tabs!)
- * - Real Recents App Switcher (Square button shows open app cards, resume / close / Clear All)
- * - Balanced, ergonomic mobile proportions
+ * Full-screen iPhone 18 Pro Demo launcher replacing the previous Android phone skin.
+ * Includes:
+ * - Authentic iOS Titanium wallpapers, Dynamic Island pill & squircle app icons
+ * - Pull-down iOS Control Center (real Volume slider, Brightness Dimmer, toggles, Exit)
+ * - Swipe-up App Library (search across all iOS apps + all 24+ Play Verse games)
+ * - Full interactive iOS Settings app (About, real Storage breakdown, RAM, CPU, Display, Wallpaper, Battery)
+ * - True keep-alive multitasking + horizontal iOS card App Switcher
+ * - All Play Verse games accessible directly with real Steam cover art
  */
 @Composable
 fun CloudPhoneScreen(
@@ -170,71 +168,79 @@ fun CloudPhoneScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val demoSp = remember(context) { context.getSharedPreferences(PREF_IOS_DEMO, Context.MODE_PRIVATE) }
     val batteryMgr = remember(context) { context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager }
     val audioMgr = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val maxVol = remember(audioMgr) { audioMgr.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
 
-    var currentTime by remember { mutableStateOf(formatPhoneClock()) }
-    var currentDate by remember { mutableStateOf(formatPhoneDate()) }
+    var iosPrefs by remember { mutableStateOf(loadIosDemoPrefs(demoSp)) }
+
+    fun updateIosPrefs(next: IosDemoPrefs) {
+        iosPrefs = next
+        saveIosDemoPrefs(demoSp, next)
+    }
+
+    var currentTime by remember { mutableStateOf(formatIosClock(iosPrefs.use24HourClock)) }
+    var currentDate by remember { mutableStateOf(formatIosDate()) }
     var batteryPct by remember { mutableIntStateOf(batteryMgr.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).coerceIn(1, 100)) }
     var volumeFraction by remember { mutableFloatStateOf(audioMgr.getStreamVolume(AudioManager.STREAM_MUSIC) / maxVol.toFloat()) }
-    var brightnessDim by remember { mutableFloatStateOf(0f) } // 0 = bright, 0.55 = dim
+    var brightnessDim by remember { mutableFloatStateOf(0f) }
 
-    // Multi-tasking state: openTasks STAY ALIVE when minimized to Home!
-    val openTasks = remember { mutableStateListOf<OpenPhoneTask>() }
-    var visibleTaskId by remember { mutableStateOf<PhoneAppId?>(null) }
+    val openTasks = remember { mutableStateListOf<OpenIosTask>() }
+    var visibleTaskId by remember { mutableStateOf<IosAppId?>(null) }
 
-    var shadeOpen by remember { mutableStateOf(false) }
-    var appDrawerOpen by remember { mutableStateOf(false) }
-    var recentsOpen by remember { mutableStateOf(false) }
-    var drawerQuery by remember { mutableStateOf("") }
+    var controlCenterOpen by remember { mutableStateOf(false) }
+    var appLibraryOpen by remember { mutableStateOf(false) }
+    var switcherOpen by remember { mutableStateOf(false) }
+    var libraryQuery by remember { mutableStateOf("") }
     var showHostDialog by remember { mutableStateOf(false) }
-    var searchText by remember { mutableStateOf("") }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(iosPrefs.use24HourClock) {
         while (true) {
-            currentTime = formatPhoneClock()
-            currentDate = formatPhoneDate()
+            currentTime = formatIosClock(iosPrefs.use24HourClock)
+            currentDate = formatIosDate()
             batteryPct = batteryMgr.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).coerceIn(1, 100)
-            delay(15_000)
+            delay(10_000)
         }
     }
 
-    fun openAppTask(id: PhoneAppId, url: String? = null) {
-        shadeOpen = false
-        appDrawerOpen = false
-        recentsOpen = false
+    fun openAppTask(id: IosAppId, url: String? = null) {
+        controlCenterOpen = false
+        appLibraryOpen = false
+        switcherOpen = false
         val idx = openTasks.indexOfFirst { it.id == id }
         val defaultUrl = url ?: when (id) {
-            PhoneAppId.YOUTUBE -> "https://m.youtube.com/"
-            PhoneAppId.GMAIL -> "https://mail.google.com/"
+            IosAppId.YOUTUBE -> "https://m.youtube.com/"
+            IosAppId.MAIL -> "https://mail.google.com/"
+            IosAppId.MAPS -> "https://www.google.com/maps"
+            IosAppId.APP_STORE -> "https://apps.apple.com/"
             else -> "https://www.google.com/"
         }
         if (idx >= 0) {
             if (url != null) openTasks[idx] = openTasks[idx].copy(url = url)
         } else {
-            openTasks.add(OpenPhoneTask(id = id, url = defaultUrl))
+            openTasks.add(OpenIosTask(id = id, url = defaultUrl))
         }
         visibleTaskId = id
     }
 
-    fun closeTask(id: PhoneAppId) {
+    fun closeTask(id: IosAppId) {
         openTasks.removeAll { it.id == id }
         if (visibleTaskId == id) visibleTaskId = null
     }
 
     fun goHomeMinimized() {
-        shadeOpen = false
-        appDrawerOpen = false
-        recentsOpen = false
-        visibleTaskId = null // Keeps openTasks alive in memory!
+        controlCenterOpen = false
+        appLibraryOpen = false
+        switcherOpen = false
+        visibleTaskId = null
     }
 
     BackHandler {
         when {
-            shadeOpen -> shadeOpen = false
-            recentsOpen -> recentsOpen = false
-            appDrawerOpen -> appDrawerOpen = false
+            controlCenterOpen -> controlCenterOpen = false
+            switcherOpen -> switcherOpen = false
+            appLibraryOpen -> appLibraryOpen = false
             visibleTaskId != null -> goHomeMinimized()
             else -> onExit()
         }
@@ -250,47 +256,41 @@ fun CloudPhoneScreen(
         )
     }
 
-    val isLiveHost = hostStatus is HostStatusState.Online && !prefs.demoModeEnabled
-
     val homeApps = remember(allGames) {
         listOf(
-            PhoneAppShortcut("cp_gmail", "Gmail", Color.White, { openAppTask(PhoneAppId.GMAIL, "https://mail.google.com/") }) {
-                Icon(Icons.Rounded.Mail, contentDescription = "Gmail", tint = Color(0xFFEA4335), modifier = Modifier.size(23.dp))
-            },
-            PhoneAppShortcut("cp_photos", "Photos", Color.White, {
+            IosHomeApp("ios_appstore", "App Store", "appstore") { openAppTask(IosAppId.APP_STORE) },
+            IosHomeApp("ios_photos", "Photos", "photos") {
                 runCatching {
-                    context.startActivity(Intent(Intent.ACTION_VIEW).apply {
-                        type = "image/*"; addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    })
-                }.onFailure { openAppTask(PhoneAppId.CHROME, "https://photos.google.com/") }
-            }) {
-                Icon(Icons.Rounded.PhotoLibrary, contentDescription = "Photos", tint = Color(0xFF4285F4), modifier = Modifier.size(23.dp))
+                    context.startActivity(Intent(Intent.ACTION_VIEW).apply { type = "image/*"; addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
+                }.onFailure { openAppTask(IosAppId.SAFARI, "https://photos.google.com/") }
             },
-            PhoneAppShortcut("cp_youtube", "YouTube", Color.White, { openAppTask(PhoneAppId.YOUTUBE, "https://m.youtube.com/") }) {
-                PcAppIcon("pc_youtube", size = 28.dp)
+            IosHomeApp("ios_camera", "Camera", "camera") {
+                runCatching {
+                    context.startActivity(Intent(MediaStore.ACTION_IMAGE_CAPTURE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
             },
-            PhoneAppShortcut("cp_steam", "Steam Link", Color(0xFF1B2838), onLaunchSteamLink) {
-                PcAppIcon("pc_steam", size = 28.dp)
-            },
-            PhoneAppShortcut("cp_moonlight", "Moonlight", Color(0xFF0E2118), onLaunchMoonlight) {
-                Icon(Icons.Rounded.CloudQueue, contentDescription = "Moonlight", tint = OnlineGreen, modifier = Modifier.size(23.dp))
-            },
-            PhoneAppShortcut("cp_controller", "Controller", Color(0xFF10242E), { allGames.firstOrNull()?.let(onOpenGamepadTest) }) {
-                Icon(Icons.Rounded.SportsEsports, contentDescription = "Controller", tint = SteamCyan, modifier = Modifier.size(23.dp))
-            },
-            PhoneAppShortcut("cp_speed", "Speed Test", Color(0xFF231D0F), { openAppTask(PhoneAppId.SPEED_TEST); onRunSpeedTest() }) {
-                Icon(Icons.Outlined.Speed, contentDescription = "Speed Test", tint = DemoAmber, modifier = Modifier.size(23.dp))
-            },
-            PhoneAppShortcut("cp_settings", "Settings", Color(0xFF1B242B), { openAppTask(PhoneAppId.SETTINGS) }) {
-                Icon(Icons.Outlined.Settings, contentDescription = "Settings", tint = Color(0xFFB0BEC5), modifier = Modifier.size(23.dp))
-            }
+            IosHomeApp("ios_settings", "Settings", "settings") { openAppTask(IosAppId.SETTINGS) },
+            IosHomeApp("ios_youtube", "YouTube", "youtube") { openAppTask(IosAppId.YOUTUBE) },
+            IosHomeApp("ios_mail", "Mail", "mail") { openAppTask(IosAppId.MAIL) },
+            IosHomeApp("ios_maps", "Maps", "maps") { openAppTask(IosAppId.MAPS) },
+            IosHomeApp("ios_weather", "Weather", "weather") { openAppTask(IosAppId.WEATHER) },
+            IosHomeApp("ios_notes", "Notes", "notes") { openAppTask(IosAppId.NOTES) },
+            IosHomeApp("ios_calc", "Calculator", "calculator") { openAppTask(IosAppId.CALCULATOR) },
+            IosHomeApp("ios_clock", "Clock", "clock") { openAppTask(IosAppId.CLOCK) },
+            IosHomeApp("ios_files", "Files", "files") { openAppTask(IosAppId.FILES) },
+            IosHomeApp("ios_steam", "Steam Link", "steam") { onLaunchSteamLink() },
+            IosHomeApp("ios_moonlight", "Moonlight", "moonlight") { onLaunchMoonlight() },
+            IosHomeApp("ios_controller", "Controller", "controller") { allGames.firstOrNull()?.let(onOpenGamepadTest) },
+            IosHomeApp("ios_speed", "Speed Test", "speedtest") { openAppTask(IosAppId.SPEED_TEST); onRunSpeedTest() }
         )
     }
 
-    Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
-        CloudPhoneHorizonWallpaper(modifier = Modifier.fillMaxSize())
+    val iconSize = (50f * iosPrefs.iconScale).dp
 
-        // Main Home Screen (swipe up anywhere to open App Drawer, swipe down top bar for Quick Settings!)
+    Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
+        IPhoneTitaniumWallpaper(wallpaper = iosPrefs.wallpaper, modifier = Modifier.fillMaxSize())
+
+        // Main iPhone 18 Pro Home Screen
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -301,243 +301,391 @@ fun CloudPhoneScreen(
                     detectVerticalDragGestures(
                         onDragStart = { totalDrag = 0f },
                         onDragEnd = {
-                            if (totalDrag > 90f) shadeOpen = true
-                            else if (totalDrag < -90f) appDrawerOpen = true
+                            if (totalDrag > 90f) controlCenterOpen = true
+                            else if (totalDrag < -90f) appLibraryOpen = true
                         },
                         onVerticalDrag = { _, dragAmount -> totalDrag += dragAmount }
                     )
                 }
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+                .padding(horizontal = 16.dp, vertical = 4.dp)
         ) {
-            // Top Status Bar (TAP or swipe down to open Quick Settings!)
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { shadeOpen = true }
-                        .padding(vertical = 4.dp, horizontal = 4.dp)
-                        .testTag("cp_status_bar"),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(currentTime, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+            // Top Status Bar + Dynamic Island (Tap or swipe down for Control Center!)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(34.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { controlCenterOpen = true }
+                    .padding(horizontal = 6.dp)
+                    .testTag("ios_status_bar"),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(currentTime, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+
+                if (iosPrefs.dynamicIslandEnabled) {
                     Surface(
                         shape = RoundedCornerShape(999.dp),
-                        color = Color.Black.copy(alpha = 0.42f),
-                        border = BorderStroke(0.6.dp, if (isLiveHost) OnlineGreen else DemoAmber.copy(alpha = 0.6f))
+                        color = Color.Black,
+                        border = BorderStroke(0.6.dp, Color.White.copy(alpha = 0.16f)),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable {
+                                if (openTasks.isNotEmpty()) switcherOpen = true else controlCenterOpen = true
+                            }
+                            .testTag("ios_dynamic_island")
                     ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(if (openTasks.isNotEmpty()) Color(0xFF30D158) else Color(0xFF0A84FF))
+                            )
+                            Text(
+                                text = if (openTasks.isNotEmpty()) "${openTasks.size} Running" else "iPhone 18 Pro",
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                } else {
+                    Spacer(modifier = Modifier.width(60.dp))
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(
+                        Icons.Rounded.SignalCellularAlt,
+                        contentDescription = "Signal",
+                        tint = if (iosPrefs.airplaneMode) Color.White.copy(alpha = 0.35f) else Color.White,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    if (iosPrefs.wifiEnabled && !iosPrefs.airplaneMode) {
+                        Icon(Icons.Rounded.SignalWifi4Bar, contentDescription = "Wi-Fi", tint = Color.White, modifier = Modifier.size(14.dp))
+                    }
+                    if (iosPrefs.showBatteryPct) {
                         Text(
-                            text = if (isLiveHost) "LIVE HOST" else "DEMO PHONE • SWIPE ↓",
-                            fontSize = 8.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isLiveHost) OnlineGreen else DemoAmber,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            "$batteryPct%",
+                            color = if (iosPrefs.lowPowerMode) Color(0xFFFFD60A) else Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    } else {
+                        Icon(
+                            Icons.Rounded.BatteryChargingFull,
+                            contentDescription = "Battery",
+                            tint = if (iosPrefs.lowPowerMode) Color(0xFFFFD60A) else Color.White,
+                            modifier = Modifier.size(15.dp)
                         )
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(Icons.Rounded.SignalWifi4Bar, contentDescription = "Wi-Fi", tint = Color.White, modifier = Modifier.size(13.dp))
-                        Icon(Icons.Rounded.BatteryChargingFull, contentDescription = "Battery", tint = Color.White, modifier = Modifier.size(14.dp))
-                        Text("$batteryPct%", fontSize = 10.sp, color = Color.White)
-                    }
                 }
-                Text(
-                    text = currentDate,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = Color.White.copy(alpha = 0.95f),
-                    modifier = Modifier.padding(start = 4.dp)
-                )
             }
 
-            // Balanced, Comfortable App Grid & Dock (NOT oversized!)
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                // Swipe-up chevron hint for App Drawer
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .clickable { appDrawerOpen = true }
-                        .background(Color.White.copy(alpha = 0.12f))
-                        .padding(horizontal = 10.dp, vertical = 3.dp)
-                        .testTag("cp_open_drawer_btn"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Open App Drawer", tint = Color.White, modifier = Modifier.size(14.dp))
-                    Text("Swipe up for All Apps", fontSize = 9.sp, color = Color.White)
-                }
+            Spacer(modifier = Modifier.height(6.dp))
 
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(4),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxWidth().height(152.dp)
-                ) {
-                    items(homeApps, key = { it.id }) { app ->
-                        Column(
-                            modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = app.onTap).padding(2.dp).testTag(app.id),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+            // Scrollable iOS Widgets + App Grid + All Play Verse Games!
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(bottom = 10.dp)
+            ) {
+                // Sleek iOS Glass Top Widget (Date + Real Storage + Battery + Honest Demo tag)
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = Color.Black.copy(alpha = 0.34f),
+                        border = BorderStroke(0.6.dp, Color.White.copy(alpha = 0.22f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { openAppTask(IosAppId.SETTINGS) }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(modifier = Modifier.size(44.dp).clip(CircleShape).background(app.bgColor), contentAlignment = Alignment.Center) {
-                                app.iconContent()
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(currentDate.uppercase(), color = Color(0xFFFF9F0A), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                Text("${iosPrefs.deviceName} • iOS 18.4", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                Text(
+                                    "Storage: %.0f / 512 GB  •  RAM: 12 GB (Demo)".format(
+                                        IosDemoSpecs.totalUsedGb(iosPrefs.demoCacheGb)
+                                    ),
+                                    color = Color.White.copy(alpha = 0.78f),
+                                    fontSize = 11.sp
+                                )
                             }
-                            Text(app.label, fontSize = 10.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                            Surface(shape = RoundedCornerShape(12.dp), color = Color.White.copy(alpha = 0.14f)) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.BatteryChargingFull,
+                                        contentDescription = null,
+                                        tint = if (iosPrefs.lowPowerMode) Color(0xFFFFD60A) else Color(0xFF30D158),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text("$batteryPct%", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                }
+                            }
                         }
                     }
                 }
 
-                // Bottom Dock
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    DockCircleButton(Color.White, "Phone", "cp_dock_phone", {
-                        runCatching { context.startActivity(Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    }) { Icon(Icons.Rounded.Call, contentDescription = "Phone", tint = Color(0xFF1A73E8), modifier = Modifier.size(21.dp)) }
-
-                    DockCircleButton(Color.White, "Messages", "cp_dock_messages", {
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("sms:")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    }) { Icon(Icons.Rounded.ChatBubble, contentDescription = "Messages", tint = Color(0xFF1A73E8), modifier = Modifier.size(20.dp)) }
-
-                    DockCircleButton(Color.White, "Chrome", "cp_dock_chrome", {
-                        openAppTask(PhoneAppId.CHROME, "https://www.google.com/")
-                    }) { PcAppIcon("pc_chrome", size = 28.dp) }
-
-                    DockCircleButton(Color(0xFF0B140E), "Play Verse", "cp_dock_playverse", {
-                        openAppTask(PhoneAppId.GAMES)
-                    }) { PlayVerseEmblem(size = 24.dp) }
+                // 4x4 iPhone 18 Pro Apps Grid
+                item {
+                    val rows = homeApps.chunked(4)
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        rows.forEach { rowItems ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceAround
+                            ) {
+                                rowItems.forEach { app ->
+                                    Column(
+                                        modifier = Modifier
+                                            .width(72.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable(onClick = app.onTap)
+                                            .padding(vertical = 2.dp)
+                                            .testTag(app.id),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        IPhoneSquircleIcon(iconId = app.iconId, size = iconSize)
+                                        Text(
+                                            text = app.label,
+                                            color = Color.White,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
-                // Compact Google Search Pill
+                // All Play Verse Cloud Games inside iPhone 18 Pro (real Steam covers!)
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("All Cloud Games (${allGames.size})", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(
+                                text = "See Library ›",
+                                color = Color(0xFF64D2FF),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.clickable { openAppTask(IosAppId.GAMES) }
+                            )
+                        }
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(allGames, key = { "iosg_${it.id}" }) { game ->
+                                Column(
+                                    modifier = Modifier
+                                        .width(68.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable { onOpenGameDetails(game) },
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    PlayVerseArtworkImage(
+                                        drawableRes = game.drawableRes,
+                                        contentDescription = game.title,
+                                        imageUrl = game.steamCoverUrl,
+                                        modifier = Modifier
+                                            .size(52.dp)
+                                            .clip(RoundedCornerShape(13.dp))
+                                            .border(0.6.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(13.dp))
+                                    )
+                                    Text(
+                                        text = game.title,
+                                        color = Color.White,
+                                        fontSize = 10.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Spotlight Search Pill (Opens App Library!)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                horizontalArrangement = Arrangement.Center
+            ) {
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = Color(0xFF222428).copy(alpha = 0.92f),
-                    border = BorderStroke(0.6.dp, Color.White.copy(alpha = 0.14f)),
-                    modifier = Modifier.fillMaxWidth().height(42.dp)
+                    color = Color.White.copy(alpha = 0.20f),
+                    border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.26f)),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable { appLibraryOpen = true }
+                        .testTag("ios_spotlight_search")
                 ) {
-                    Row(modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("G", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF4285F4))
-                        BasicTextField(
-                            value = searchText,
-                            onValueChange = { searchText = it },
-                            singleLine = true,
-                            textStyle = TextStyle(color = Color.White, fontSize = 13.sp),
-                            cursorBrush = SolidColor(Color(0xFF4285F4)),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = {
-                                val q = searchText.trim()
-                                openAppTask(PhoneAppId.CHROME, if (q.isEmpty()) "https://www.google.com/" else "https://www.google.com/search?q=${Uri.encode(q)}")
-                            }),
-                            decorationBox = { inner ->
-                                if (searchText.isEmpty()) Text("Search Google...", color = Color.LightGray.copy(alpha = 0.7f), fontSize = 13.sp)
-                                inner()
-                            },
-                            modifier = Modifier.weight(1f).testTag("cp_google_search")
-                        )
-                        IconButton(onClick = {
-                            val q = searchText.trim()
-                            openAppTask(PhoneAppId.CHROME, if (q.isEmpty()) "https://www.google.com/" else "https://www.google.com/search?q=${Uri.encode(q)}")
-                        }, modifier = Modifier.size(30.dp)) {
-                            Icon(Icons.Rounded.Search, contentDescription = "Search", tint = Color.White, modifier = Modifier.size(18.dp))
-                        }
-                        Icon(Icons.Rounded.Mic, contentDescription = "Voice", tint = Color(0xFF34A853), modifier = Modifier.size(17.dp))
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(Icons.Rounded.Search, contentDescription = "Search", tint = Color.White, modifier = Modifier.size(13.dp))
+                        Text("Search & App Library", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                     }
                 }
-
-                Spacer(modifier = Modifier.height(34.dp)) // Space for floating persistent nav bar
             }
+
+            // Translucent Glass iOS Dock
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = Color.White.copy(alpha = 0.18f),
+                border = BorderStroke(0.7.dp, Color.White.copy(alpha = 0.28f)),
+                modifier = Modifier.fillMaxWidth().height(74.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    DockIosButton("phone", "Phone") {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }
+                    DockIosButton("messages", "Messages") {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("sms:")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }
+                    DockIosButton("safari", "Safari") { openAppTask(IosAppId.SAFARI) }
+                    DockIosButton("playverse", "Games") { openAppTask(IosAppId.GAMES) }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(42.dp)) // Space for bottom home-indicator bar
         }
 
-        // Keep-Alive Open App Tasks (Minimizing hides them WITHOUT destroying WebView / YouTube / Chrome!)
+        // Keep-Alive Open iOS App Tasks
         openTasks.forEach { task ->
             key(task.id) {
-                val isVisible = visibleTaskId == task.id && !recentsOpen && !appDrawerOpen && !shadeOpen
+                val isVisible = visibleTaskId == task.id && !switcherOpen && !appLibraryOpen && !controlCenterOpen
                 val taskMod = if (isVisible) {
-                    Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(bottom = 44.dp).zIndex(20f)
+                    Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(bottom = 42.dp).zIndex(25f)
                 } else {
                     Modifier.size(0.dp).alpha(0f)
                 }
                 Box(modifier = taskMod) {
-                    Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF13161A)) {
+                    val chromeBg = if (iosPrefs.isDark) Color(0xFF0A0A0C) else Color(0xFFF2F2F7)
+                    val chromeFg = if (iosPrefs.isDark) Color.White else Color.Black
+                    Surface(modifier = Modifier.fillMaxSize(), color = chromeBg) {
                         Column(modifier = Modifier.fillMaxSize()) {
+                            // Subtle iOS App Top Bar
                             Row(
-                                modifier = Modifier.fillMaxWidth().background(Color(0xFF1E2228)).padding(horizontal = 12.dp, vertical = 5.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(if (iosPrefs.isDark) Color(0xFF141418) else Color(0xFFE9E9EE))
+                                    .padding(horizontal = 12.dp, vertical = 4.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(task.id.label, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                Row {
-                                    TextButton(onClick = { goHomeMinimized() }) { Text("Minimize", fontSize = 10.sp, color = SteamCyan) }
-                                    IconButton(onClick = { closeTask(task.id) }, modifier = Modifier.size(32.dp)) {
-                                        Icon(Icons.Rounded.Close, contentDescription = "Close", tint = ErrorCrimson, modifier = Modifier.size(17.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    IPhoneSquircleIcon(task.id.iconId, size = 22.dp)
+                                    Text(task.id.label, color = chromeFg, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    TextButton(onClick = { goHomeMinimized() }) {
+                                        Text("Home", fontSize = 11.sp, color = Color(0xFF0A84FF))
+                                    }
+                                    IconButton(onClick = { closeTask(task.id) }) {
+                                        Icon(Icons.Rounded.Close, contentDescription = "Close app", tint = Color(0xFFFF453A), modifier = Modifier.size(18.dp))
                                     }
                                 }
                             }
                             Box(modifier = Modifier.fillMaxSize().weight(1f)) {
                                 when (task.id) {
-                                    PhoneAppId.CHROME, PhoneAppId.YOUTUBE, PhoneAppId.GMAIL -> InAppWebBrowser(
+                                    IosAppId.SAFARI, IosAppId.YOUTUBE, IosAppId.MAIL, IosAppId.MAPS, IosAppId.APP_STORE -> InAppWebBrowser(
                                         initialUrl = task.url,
-                                        isDark = true,
-                                        brandAccent = if (task.id == PhoneAppId.YOUTUBE) Color(0xFFFF0000) else SteamCyan
+                                        isDark = iosPrefs.isDark,
+                                        brandAccent = if (task.id == IosAppId.YOUTUBE) Color(0xFFFF2D55) else Color(0xFF0A84FF)
                                     )
-                                    PhoneAppId.GAMES -> LazyVerticalGrid(
+                                    IosAppId.SETTINGS -> IPhoneSettingsApp(
+                                        iosPrefs = iosPrefs,
+                                        onUpdatePrefs = ::updateIosPrefs,
+                                        volumeFraction = volumeFraction,
+                                        onVolumeChange = {
+                                            volumeFraction = it
+                                            audioMgr.setStreamVolume(AudioManager.STREAM_MUSIC, (it * maxVol).toInt(), 0)
+                                        },
+                                        brightnessDim = brightnessDim,
+                                        onBrightnessDimChange = { brightnessDim = it },
+                                        batteryPct = batteryPct,
+                                        gamesCount = allGames.size,
+                                        hostStatus = hostStatus,
+                                        steamState = steamState,
+                                        connectedDevices = connectedDevices,
+                                        onRunSpeedTest = { openAppTask(IosAppId.SPEED_TEST); onRunSpeedTest() },
+                                        onOpenHostDialog = { showHostDialog = true },
+                                        onOpenGames = { openAppTask(IosAppId.GAMES) }
+                                    )
+                                    IosAppId.NOTES -> IPhoneNotesApp(iosPrefs.isDark)
+                                    IosAppId.CALCULATOR -> IPhoneCalculatorApp()
+                                    IosAppId.CLOCK -> IPhoneClockApp(iosPrefs.isDark)
+                                    IosAppId.FILES -> IPhoneFilesApp(allGames, iosPrefs.isDark, iosPrefs.demoCacheGb) { openAppTask(IosAppId.GAMES) }
+                                    IosAppId.WEATHER -> IPhoneWeatherCardApp {
+                                        openAppTask(IosAppId.SAFARI, "https://www.google.com/search?q=weather+today")
+                                    }
+                                    IosAppId.GAMES -> LazyVerticalGrid(
                                         columns = GridCells.Fixed(2),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                                        modifier = Modifier.fillMaxSize().padding(10.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                                        modifier = Modifier.fillMaxSize().padding(12.dp)
                                     ) {
-                                        items(allGames, key = { "cpg_${it.id}" }) { game ->
+                                        items(allGames, key = { "ioslg_${it.id}" }) { game ->
                                             Surface(
-                                                shape = RoundedCornerShape(10.dp),
-                                                color = Color(0xFF1E242B),
+                                                shape = RoundedCornerShape(14.dp),
+                                                color = if (iosPrefs.isDark) Color(0xFF1C1C1E) else Color.White,
                                                 modifier = Modifier.clickable { goHomeMinimized(); onOpenGameDetails(game) }
                                             ) {
                                                 Column {
-                                                    PlayVerseArtworkImage(game.drawableRes, game.title, Modifier.fillMaxWidth().height(84.dp), imageUrl = game.steamCoverUrl)
-                                                    Column(modifier = Modifier.padding(6.dp)) {
-                                                        Text(game.title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                        Text(game.platformEnum.label, color = SteamCyan, fontSize = 9.sp)
+                                                    PlayVerseArtworkImage(game.drawableRes, game.title, Modifier.fillMaxWidth().height(92.dp), imageUrl = game.steamCoverUrl)
+                                                    Column(modifier = Modifier.padding(8.dp)) {
+                                                        Text(game.title, color = chromeFg, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                        Text(game.platformEnum.label, color = Color(0xFF0A84FF), fontSize = 10.sp)
                                                     }
                                                 }
                                             }
                                         }
                                     }
-                                    PhoneAppId.SPEED_TEST -> Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    IosAppId.SPEED_TEST -> Column(modifier = Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                         when (networkTestState) {
                                             is NetworkTestState.Running -> {
-                                                LinearProgressIndicator(progress = { networkTestState.progress }, modifier = Modifier.fillMaxWidth(), color = SteamCyan)
-                                                Text(networkTestState.phase, color = Color.White)
+                                                LinearProgressIndicator(progress = { networkTestState.progress }, modifier = Modifier.fillMaxWidth(), color = Color(0xFF0A84FF))
+                                                Text(networkTestState.phase, color = chromeFg)
                                             }
                                             is NetworkTestState.Completed -> {
                                                 val m = networkTestState.metrics
-                                                Text("Ping: ${m.pingMs} ms • Jitter: ${m.jitterMs} ms", color = OnlineGreen, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                                Text("Download: ${"%.1f".format(m.downloadMbps)} Mbps", color = Color.White, fontSize = 13.sp)
-                                                Text(m.verdict, color = Color.LightGray, fontSize = 12.sp)
+                                                Text("Ping: ${m.pingMs} ms • Jitter: ${m.jitterMs} ms", color = Color(0xFF30D158), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                                Text("Download: ${"%.1f".format(m.downloadMbps)} Mbps", color = chromeFg, fontSize = 14.sp)
+                                                Text(m.verdict, color = Color.Gray, fontSize = 12.sp)
                                             }
-                                            is NetworkTestState.Failed -> Text(networkTestState.reason, color = ErrorCrimson)
-                                            NetworkTestState.Idle -> Text("Tap below to test streaming speed.", color = Color.LightGray)
+                                            is NetworkTestState.Failed -> Text(networkTestState.reason, color = Color(0xFFFF453A))
+                                            NetworkTestState.Idle -> Text("Tap below to test streaming speed.", color = Color.Gray)
                                         }
-                                        Button(onClick = onRunSpeedTest, colors = ButtonDefaults.buttonColors(containerColor = SteamCyan, contentColor = Color.Black)) { Text("Run Speed Test") }
-                                        OutlinedButton(onClick = { showHostDialog = true }) { Text("Pair Sunshine Host", color = Color.White) }
-                                    }
-                                    PhoneAppId.SETTINGS -> {
-                                        val hw = remember(context) { collectDeviceHardwareStats(context) }
-                                        Column(modifier = Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Text("Cloud Phone Demo — Device & Settings", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                            HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
-                                            Text("Device: ${hw.deviceName}", color = Color.White, fontSize = 12.sp)
-                                            Text("CPU: ${hw.cpuSummary}", color = Color.LightGray, fontSize = 11.sp)
-                                            Text("RAM: ${hw.ramSummary}", color = OnlineGreen, fontSize = 11.sp)
-                                            Text("Storage: ${hw.storageSummary}", color = SteamCyan, fontSize = 11.sp)
-                                            Text("Display: ${hw.displaySummary} • Kernel: ${hw.kernelVersion}", color = Color.LightGray, fontSize = 11.sp)
-                                            Text("Battery: $batteryPct% • Android ${hw.androidVersion}", color = Color.LightGray, fontSize = 11.sp)
-                                            Text("Input: Mouse=${if (connectedDevices.hasMouse) "Yes" else "Touch"} • KB=${if (connectedDevices.hasKeyboard) "Yes" else "Touch"} • Gamepad=${if (connectedDevices.hasGamepad) "Yes" else "None"}", color = Color.LightGray, fontSize = 11.sp)
-                                            Text("Volume: ${(volumeFraction * 100).toInt()}%", color = Color.White, fontSize = 11.sp)
-                                            Slider(value = volumeFraction, onValueChange = {
-                                                volumeFraction = it
-                                                audioMgr.setStreamVolume(AudioManager.STREAM_MUSIC, (it * maxVol).toInt(), 0)
-                                            })
-                                            OutlinedButton(onClick = { showHostDialog = true }) { Text("Pair Real Cloud Host", color = SteamCyan) }
-                                        }
+                                        Button(onClick = onRunSpeedTest, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF))) { Text("Run Speed Test", color = Color.White) }
+                                        OutlinedButton(onClick = { showHostDialog = true }) { Text("Pair Real Cloud Host", color = Color(0xFF0A84FF)) }
                                     }
                                 }
                             }
@@ -547,172 +695,154 @@ fun CloudPhoneScreen(
             }
         }
 
-        // Pull-Down Quick Settings & Notification Shade (from top!)
+        // Pull-Down iOS Control Center
         AnimatedVisibility(
-            visible = shadeOpen,
+            visible = controlCenterOpen,
             enter = slideInVertically { -it } + fadeIn(),
             exit = slideOutVertically { -it } + fadeOut(),
             modifier = Modifier.fillMaxSize().zIndex(60f)
         ) {
-            Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF0E131A).copy(alpha = 0.96f)) {
-                Column(
-                    modifier = Modifier.fillMaxSize().statusBarsPadding().padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFF0C0E14).copy(alpha = 0.92f))
+                    .statusBarsPadding()
+                    .padding(18.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column {
-                            Text(currentTime, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                            Text(currentDate, fontSize = 12.sp, color = Color.LightGray)
+                            Text("Control Center", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text("iPhone 18 Pro Demo • $currentTime", color = Color.LightGray, fontSize = 12.sp)
                         }
-                        Row {
-                            IconButton(onClick = { openAppTask(PhoneAppId.SETTINGS) }) {
-                                Icon(Icons.Outlined.Settings, contentDescription = "Open Settings", tint = Color.White)
+                        IconButton(onClick = { controlCenterOpen = false }) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Close Control Center", tint = Color.White)
+                        }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Surface(shape = RoundedCornerShape(22.dp), color = Color.White.copy(alpha = 0.12f), modifier = Modifier.weight(1f)) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) {
+                                    CcCircleToggle(Icons.Rounded.AirplanemodeActive, iosPrefs.airplaneMode, Color(0xFFFF9500)) {
+                                        updateIosPrefs(iosPrefs.copy(airplaneMode = !iosPrefs.airplaneMode))
+                                    }
+                                    CcCircleToggle(Icons.Rounded.SignalWifi4Bar, iosPrefs.wifiEnabled, Color(0xFF0A84FF)) {
+                                        updateIosPrefs(iosPrefs.copy(wifiEnabled = !iosPrefs.wifiEnabled))
+                                    }
+                                }
+                                Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) {
+                                    CcCircleToggle(Icons.Rounded.Bluetooth, iosPrefs.bluetoothEnabled, Color(0xFF0A84FF)) {
+                                        updateIosPrefs(iosPrefs.copy(bluetoothEnabled = !iosPrefs.bluetoothEnabled))
+                                    }
+                                    CcCircleToggle(Icons.Rounded.DoNotDisturbOn, iosPrefs.focusEnabled, Color(0xFF5E5CE6)) {
+                                        updateIosPrefs(iosPrefs.copy(focusEnabled = !iosPrefs.focusEnabled))
+                                    }
+                                }
                             }
-                            IconButton(onClick = { shadeOpen = false }) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Close shade", tint = Color.White)
+                        }
+                        Surface(shape = RoundedCornerShape(22.dp), color = Color.White.copy(alpha = 0.12f), modifier = Modifier.weight(1f)) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Now Running", color = Color.LightGray, fontSize = 11.sp)
+                                Text(
+                                    openTasks.lastOrNull()?.id?.label ?: "No Active App",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    maxLines = 1
+                                )
+                                Text("${openTasks.size} background app(s)", color = Color(0xFF30D158), fontSize = 11.sp)
+                                OutlinedButton(
+                                    onClick = { controlCenterOpen = false; switcherOpen = true },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Switch Apps", color = Color.White, fontSize = 11.sp)
+                                }
                             }
                         }
                     }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        QuickToggleChip("Wi-Fi / Test", Icons.Rounded.SignalWifi4Bar, true, Modifier.weight(1f)) {
-                            openAppTask(PhoneAppId.SPEED_TEST); onRunSpeedTest()
-                        }
-                        QuickToggleChip(if (volumeFraction > 0f) "Sound On" else "Muted", if (volumeFraction > 0f) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff, volumeFraction > 0f, Modifier.weight(1f)) {
-                            val next = if (volumeFraction > 0f) 0f else 0.6f
-                            volumeFraction = next
-                            audioMgr.setStreamVolume(AudioManager.STREAM_MUSIC, (next * maxVol).toInt(), 0)
-                        }
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        QuickToggleChip("Settings", Icons.Outlined.Settings, false, Modifier.weight(1f)) {
-                            openAppTask(PhoneAppId.SETTINGS)
-                        }
-                        QuickToggleChip("Exit Phone", Icons.Rounded.Home, false, Modifier.weight(1f)) {
-                            shadeOpen = false; onExit()
-                        }
-                    }
-                    Surface(shape = RoundedCornerShape(12.dp), color = Color.White.copy(alpha = 0.08f)) {
-                        Column(modifier = Modifier.padding(12.dp)) {
+                    Surface(shape = RoundedCornerShape(22.dp), color = Color.White.copy(alpha = 0.12f)) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(Icons.Rounded.BrightnessHigh, contentDescription = null, tint = DemoAmber, modifier = Modifier.size(16.dp))
-                                Text("Screen Dimmer (${((1f - brightnessDim) * 100).toInt()}%)", fontSize = 11.sp, color = Color.White)
+                                Icon(Icons.Rounded.BrightnessHigh, contentDescription = null, tint = Color(0xFFFFD60A), modifier = Modifier.size(18.dp))
+                                Text("Display Brightness (${((1f - brightnessDim) * 100).toInt()}%)", color = Color.White, fontSize = 12.sp)
                             }
-                            Slider(value = 1f - brightnessDim, onValueChange = { brightnessDim = (1f - it).coerceIn(0f, 0.6f) }, colors = SliderDefaults.colors(thumbColor = DemoAmber, activeTrackColor = DemoAmber))
+                            Slider(value = 1f - brightnessDim, onValueChange = { brightnessDim = (1f - it).coerceIn(0f, 0.6f) }, colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color(0xFFFFD60A)))
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(Icons.Rounded.VolumeUp, contentDescription = null, tint = SteamCyan, modifier = Modifier.size(16.dp))
-                                Text("Volume (${(volumeFraction * 100).toInt()}%)", fontSize = 11.sp, color = Color.White)
+                                Icon(if (volumeFraction > 0f) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff, contentDescription = null, tint = Color(0xFF0A84FF), modifier = Modifier.size(18.dp))
+                                Text("Volume (${(volumeFraction * 100).toInt()}%)", color = Color.White, fontSize = 12.sp)
                             }
                             Slider(value = volumeFraction, onValueChange = {
                                 volumeFraction = it
                                 audioMgr.setStreamVolume(AudioManager.STREAM_MUSIC, (it * maxVol).toInt(), 0)
-                            }, colors = SliderDefaults.colors(thumbColor = SteamCyan, activeTrackColor = SteamCyan))
+                            }, colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color(0xFF0A84FF)))
                         }
                     }
-                    Text("Notifications", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.LightGray)
-                    Surface(shape = RoundedCornerShape(12.dp), color = Color.White.copy(alpha = 0.08f)) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("Cloud Phone Demo Ready", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                            Text("Swipe up from bottom for App Drawer • Tap □ for Recents (${openTasks.size} open)", fontSize = 11.sp, color = Color.LightGray)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CcActionTile(if (iosPrefs.isDark) "Dark Mode" else "Light Mode", Icons.Rounded.DarkMode, iosPrefs.isDark, Modifier.weight(1f)) {
+                            updateIosPrefs(iosPrefs.copy(isDark = !iosPrefs.isDark))
+                        }
+                        CcActionTile("Speed Test", Icons.Rounded.Speed, false, Modifier.weight(1f)) {
+                            openAppTask(IosAppId.SPEED_TEST); onRunSpeedTest()
+                        }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CcActionTile("Settings", Icons.Rounded.Settings, false, Modifier.weight(1f)) {
+                            openAppTask(IosAppId.SETTINGS)
+                        }
+                        CcActionTile("Exit iPhone", Icons.Rounded.Home, false, Modifier.weight(1f)) {
+                            controlCenterOpen = false; onExit()
                         }
                     }
                 }
             }
         }
 
-        // Swipe-Up Full App Drawer (All Phone Apps + All 24+ Play Verse Games!)
+        // Swipe-Up iOS App Library (All iPhone Apps + All 24+ Play Verse Games!)
         AnimatedVisibility(
-            visible = appDrawerOpen,
+            visible = appLibraryOpen,
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
             modifier = Modifier.fillMaxSize().zIndex(50f)
         ) {
-            Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF0D1117).copy(alpha = 0.96f)) {
-                Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF0B0D14).copy(alpha = 0.96f)) {
+                Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("All Apps & Games", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        IconButton(onClick = { appDrawerOpen = false }) { Icon(Icons.Rounded.Close, contentDescription = "Close drawer", tint = Color.White) }
+                        Text("App Library", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                        IconButton(onClick = { appLibraryOpen = false }) { Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White) }
                     }
                     OutlinedTextField(
-                        value = drawerQuery,
-                        onValueChange = { drawerQuery = it },
-                        placeholder = { Text("Search apps & games...") },
+                        value = libraryQuery,
+                        onValueChange = { libraryQuery = it },
+                        placeholder = { Text("Search iPhone apps & games...") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    val filteredApps = homeApps.filter { it.label.contains(drawerQuery, true) }
-                    val filteredGames = allGames.filter { it.title.contains(drawerQuery, true) }
+                    val filteredApps = homeApps.filter { it.label.contains(libraryQuery, true) }
+                    val filteredGames = allGames.filter { it.title.contains(libraryQuery, true) }
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(4),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        items(filteredApps, key = { "dr_${it.id}" }) { app ->
+                        items(filteredApps, key = { "lib_${it.id}" }) { app ->
                             Column(
-                                modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = app.onTap).padding(4.dp),
+                                modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = app.onTap).padding(2.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Box(modifier = Modifier.size(46.dp).clip(CircleShape).background(app.bgColor), contentAlignment = Alignment.Center) { app.iconContent() }
+                                IPhoneSquircleIcon(app.iconId, size = 48.dp)
                                 Text(app.label, fontSize = 10.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
-                        items(filteredGames, key = { "drg_${it.id}" }) { game ->
+                        items(filteredGames, key = { "libg_${it.id}" }) { game ->
                             Column(
-                                modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { appDrawerOpen = false; onOpenGameDetails(game) }.padding(4.dp),
+                                modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { appLibraryOpen = false; onOpenGameDetails(game) }.padding(2.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                PlayVerseArtworkImage(game.drawableRes, game.title, Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)), imageUrl = game.steamCoverUrl)
+                                PlayVerseArtworkImage(game.drawableRes, game.title, Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)), imageUrl = game.steamCoverUrl)
                                 Text(game.title, fontSize = 9.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(36.dp))
-                }
-            }
-        }
-
-        // Real Recents / Minimize App Switcher (Square □ button!)
-        AnimatedVisibility(
-            visible = recentsOpen,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.fillMaxSize().zIndex(55f)
-        ) {
-            Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF0A0D12).copy(alpha = 0.94f)) {
-                Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Recent Apps (${openTasks.size})", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        if (openTasks.isNotEmpty()) {
-                            TextButton(onClick = { openTasks.clear(); visibleTaskId = null; recentsOpen = false }) {
-                                Text("Clear All", color = ErrorCrimson)
-                            }
-                        }
-                    }
-                    if (openTasks.isEmpty()) {
-                        Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            Text("No open apps right now.\nOpen Chrome, YouTube, or Settings to multitask!", color = Color.LightGray, textAlign = TextAlign.Center, fontSize = 13.sp)
-                        }
-                    } else {
-                        LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            items(openTasks, key = { "rec_${it.id.name}" }) { task ->
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = Color(0xFF1A2029),
-                                    border = BorderStroke(1.dp, SteamCyan.copy(alpha = 0.45f)),
-                                    modifier = Modifier.fillMaxWidth().clickable { recentsOpen = false; visibleTaskId = task.id }
-                                ) {
-                                    Row(modifier = Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                        Column {
-                                            Text(task.id.label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                            Text("Tap to resume without reloading", color = OnlineGreen, fontSize = 11.sp)
-                                        }
-                                        IconButton(onClick = { closeTask(task.id) }) {
-                                            Icon(Icons.Rounded.Close, contentDescription = "Close app", tint = ErrorCrimson)
-                                        }
-                                    }
-                                }
                             }
                         }
                     }
@@ -721,40 +851,124 @@ fun CloudPhoneScreen(
             }
         }
 
-        // Persistent Bottom Navigation Bar (Back / Home-Minimize / Recents □)
+        // Horizontal iOS Card App Switcher (Keep-Alive Minimize & Resume!)
+        AnimatedVisibility(
+            visible = switcherOpen,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxSize().zIndex(55f)
+        ) {
+            Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF06080D).copy(alpha = 0.94f)) {
+                Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("App Switcher (${openTasks.size})", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        if (openTasks.isNotEmpty()) {
+                            TextButton(onClick = { openTasks.clear(); visibleTaskId = null; switcherOpen = false }) {
+                                Text("Clear All", color = Color(0xFFFF453A))
+                            }
+                        }
+                    }
+                    if (openTasks.isEmpty()) {
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Text("No apps running in background.\nOpen Safari, Settings, Notes, or YouTube!", color = Color.LightGray, textAlign = TextAlign.Center)
+                        }
+                    } else {
+                        LazyRow(
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            items(openTasks, key = { "sw_${it.id.name}" }) { task ->
+                                Surface(
+                                    shape = RoundedCornerShape(26.dp),
+                                    color = Color(0xFF1C1C1E),
+                                    border = BorderStroke(1.2.dp, Color.White.copy(alpha = 0.25f)),
+                                    modifier = Modifier
+                                        .width(210.dp)
+                                        .height(340.dp)
+                                        .clickable { switcherOpen = false; visibleTaskId = task.id }
+                                ) {
+                                    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                IPhoneSquircleIcon(task.id.iconId, size = 28.dp)
+                                                Text(task.id.label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                            }
+                                            IconButton(onClick = { closeTask(task.id) }) {
+                                                Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color(0xFFFF453A))
+                                            }
+                                        }
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                                            IPhoneSquircleIcon(task.id.iconId, size = 76.dp)
+                                            Spacer(modifier = Modifier.height(14.dp))
+                                            Text("Tap to resume live", color = Color(0xFF30D158), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                        }
+                                        Spacer(modifier = Modifier.height(12.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(40.dp))
+                }
+            }
+        }
+
+        // Persistent iPhone Home Indicator & Easy Navigation Bar
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .background(Color.Black.copy(alpha = 0.55f))
-                .height(44.dp)
+                .background(Color.Black.copy(alpha = 0.42f))
+                .height(42.dp)
                 .zIndex(70f),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = {
                 when {
-                    shadeOpen -> shadeOpen = false
-                    recentsOpen -> recentsOpen = false
-                    appDrawerOpen -> appDrawerOpen = false
+                    controlCenterOpen -> controlCenterOpen = false
+                    switcherOpen -> switcherOpen = false
+                    appLibraryOpen -> appLibraryOpen = false
                     visibleTaskId != null -> goHomeMinimized()
                     else -> onExit()
                 }
             }) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White, modifier = Modifier.size(20.dp))
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White, modifier = Modifier.size(19.dp))
             }
-            IconButton(onClick = { goHomeMinimized() }, modifier = Modifier.testTag("cp_nav_home")) {
-                Icon(Icons.Rounded.Home, contentDescription = "Minimize to Home", tint = Color.White, modifier = Modifier.size(22.dp))
+            // Signature iOS Home Indicator Pill (tap to minimize to Home!)
+            Box(
+                modifier = Modifier
+                    .width(120.dp)
+                    .height(40.dp)
+                    .clickable { goHomeMinimized() }
+                    .testTag("ios_home_indicator"),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(104.dp)
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color.White.copy(alpha = 0.90f))
+                )
             }
             IconButton(onClick = {
-                shadeOpen = false; appDrawerOpen = false; recentsOpen = !recentsOpen
-            }, modifier = Modifier.testTag("cp_nav_recents")) {
-                Icon(Icons.Rounded.CropSquare, contentDescription = "Recent Apps", tint = if (openTasks.isNotEmpty()) SteamCyan else Color.White, modifier = Modifier.size(19.dp))
+                controlCenterOpen = false; appLibraryOpen = false; switcherOpen = !switcherOpen
+            }, modifier = Modifier.testTag("ios_nav_switcher")) {
+                Icon(Icons.Rounded.CropSquare, contentDescription = "App Switcher", tint = if (openTasks.isNotEmpty()) Color(0xFF0A84FF) else Color.White, modifier = Modifier.size(19.dp))
             }
         }
 
-        // Brightness Dim Overlay (controlled from Quick Settings shade!)
+        // True Tone & Night Shift Warm Tint overlays
+        if (iosPrefs.trueToneEnabled) {
+            Box(modifier = Modifier.fillMaxSize().background(Color(0xFFFFD699).copy(alpha = 0.04f)).zIndex(95f))
+        }
+        if (iosPrefs.nightShiftEnabled) {
+            Box(modifier = Modifier.fillMaxSize().background(Color(0xFFFF9800).copy(alpha = 0.14f)).zIndex(96f))
+        }
+        // Brightness Dim Overlay
         if (brightnessDim > 0f) {
             Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = brightnessDim)).zIndex(100f))
         }
@@ -762,53 +976,53 @@ fun CloudPhoneScreen(
 }
 
 @Composable
-private fun QuickToggleChip(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    active: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick),
-        shape = RoundedCornerShape(14.dp),
-        color = if (active) SteamCyan else Color.White.copy(alpha = 0.12f)
-    ) {
-        Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(icon, contentDescription = label, tint = if (active) Color.Black else Color.White, modifier = Modifier.size(18.dp))
-            Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (active) Color.Black else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
-@Composable
-private fun DockCircleButton(bgColor: Color, contentDescription: String, tag: String, onClick: () -> Unit, content: @Composable () -> Unit) {
+private fun DockIosButton(iconId: String, label: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .background(bgColor)
-            .border(1.dp, if (bgColor == Color.White) Color.Transparent else OnlineGreen.copy(alpha = 0.65f), CircleShape)
-            .clickable(onClick = onClick)
-            .testTag(tag),
+            .size(54.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
-    ) { content() }
-}
-
-@Composable
-private fun CloudPhoneHorizonWallpaper(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val w = size.width; val h = size.height
-        drawRect(brush = Brush.verticalGradient(listOf(Color(0xFFEDF3FD), Color(0xFFB3C8EC), Color(0xFF141824), Color(0xFF010205), Color.Black)))
-        val wave = Path().apply {
-            moveTo(0f, h * 0.28f)
-            cubicTo(w * 0.35f, h * 0.36f, w * 0.55f, h * 0.14f, w, h * 0.12f)
-            lineTo(w, h); lineTo(0f, h); close()
-        }
-        drawPath(wave, brush = Brush.verticalGradient(listOf(Color(0xFF050810), Color(0xFF000103), Color.Black), startY = h * 0.12f, endY = h * 0.65f))
-        drawCircle(brush = Brush.radialGradient(listOf(Color(0xFF28559A).copy(alpha = 0.35f), Color.Transparent), center = Offset(w * 0.4f, h * 0.85f), radius = w * 0.7f))
+    ) {
+        IPhoneSquircleIcon(iconId = iconId, size = 50.dp)
     }
 }
 
-private fun formatPhoneClock(): String = SimpleDateFormat("h:mm", Locale.getDefault()).format(Date())
-private fun formatPhoneDate(): String = SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(Date())
+@Composable
+private fun CcCircleToggle(icon: ImageVector, active: Boolean, activeColor: Color, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .background(if (active) activeColor else Color.White.copy(alpha = 0.16f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+    }
+}
+
+@Composable
+private fun CcActionTile(label: String, icon: ImageVector, active: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(
+        modifier = modifier.clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        color = if (active) Color(0xFF0A84FF) else Color.White.copy(alpha = 0.12f)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(19.dp))
+            Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+    }
+}
+
+private fun formatIosClock(use24h: Boolean): String {
+    val pattern = if (use24h) "HH:mm" else "h:mm"
+    return SimpleDateFormat(pattern, Locale.getDefault()).format(Date())
+}
+
+private fun formatIosDate(): String = SimpleDateFormat("EEEE, d MMM", Locale.getDefault()).format(Date())

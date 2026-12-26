@@ -34,7 +34,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.PhoneIphone
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Tune
@@ -332,21 +332,21 @@ fun HomeScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.PhoneAndroid,
-                                contentDescription = "Cloud Phone",
+                                imageVector = Icons.Rounded.PhoneIphone,
+                                contentDescription = "iPhone 18 Pro Demo",
                                 tint = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
                         Column {
                             Text(
-                                text = "CLOUD PHONE DEMO",
-                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 10.sp),
+                                text = "IPHONE 18 PRO",
+                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 11.sp),
                                 color = MaterialTheme.colorScheme.primary,
                                 maxLines = 1
                             )
                             Text(
-                                text = "Full-screen phone",
+                                text = "iOS Demo • All games",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1
