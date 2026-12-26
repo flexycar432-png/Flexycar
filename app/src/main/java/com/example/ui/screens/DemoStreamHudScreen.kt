@@ -145,10 +145,11 @@ fun DemoStreamHudScreen(
     ) {
         PlayVerseArtworkImage(
             drawableRes = game.drawableRes,
+            imageUrl = game.steamCoverUrl,
             contentDescription = game.title,
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(0.55f)
+                .alpha(0.68f)
         )
         Box(
             modifier = Modifier

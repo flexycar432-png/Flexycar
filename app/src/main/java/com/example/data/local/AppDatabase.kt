@@ -85,9 +85,7 @@ class PlayVerseRepository(private val gameDao: GameDao) {
     fun observeGame(gameId: String): Flow<GameEntity?> = gameDao.observeGame(gameId)
 
     suspend fun ensureSeeded() {
-        if (gameDao.countGames() == 0) {
-            gameDao.insertAllIgnore(SeedCatalog.games)
-        }
+        gameDao.insertAllIgnore(SeedCatalog.games)
     }
 
     suspend fun toggleFavorite(gameId: String, currentlyFavorite: Boolean) {

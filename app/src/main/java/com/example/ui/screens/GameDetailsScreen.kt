@@ -166,6 +166,7 @@ fun GameDetailsScreen(
             ) {
                 PlayVerseArtworkImage(
                     drawableRes = game.drawableRes,
+                    imageUrl = game.steamCoverUrl,
                     contentDescription = game.title,
                     modifier = Modifier.fillMaxSize()
                 )

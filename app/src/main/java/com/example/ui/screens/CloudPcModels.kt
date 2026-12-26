@@ -2,7 +2,6 @@ package com.example.ui.screens
 
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.compose.ui.graphics.Color
 import com.example.R
 import org.json.JSONArray
 import org.json.JSONObject
@@ -12,22 +11,47 @@ import java.util.Locale
 import java.util.UUID
 
 internal enum class DesktopWindow(val title: String) {
-    THIS_PC("This PC — Demo Cloud PC"),
+    THIS_PC("File Explorer — This PC"),
     RECYCLE_BIN("Recycle Bin"),
-    STORE("Microsoft Store & Apps"),
-    CHROME("Google Chrome — Web Hub"),
-    EDGE("Microsoft Edge — Cloud Hub"),
+    STORE("Microsoft Store"),
+    CHROME("Google Chrome"),
+    EDGE("Microsoft Edge"),
+    YOUTUBE("YouTube"),
     NOTEPAD("Notepad"),
     CALCULATOR("Calculator"),
-    MY_GAMES("My Games Library"),
-    RDP("Windows 10/11 RDP Connection"),
-    TASK_MANAGER("Task Manager & Network"),
-    SETTINGS("Settings — Personalization")
+    PAINT("Paint"),
+    TERMINAL("Windows Terminal (CMD)"),
+    MY_GAMES("Games Library"),
+    RDP("Remote Desktop (Windows 10/11)"),
+    TASK_MANAGER("Task Manager"),
+    SETTINGS("Settings")
 }
 
 internal enum class UserItemType {
     FOLDER,
     TEXT_FILE
+}
+
+internal enum class PcThemeMode {
+    LIGHT,
+    DARK
+}
+
+internal enum class PcCursorStyle {
+    BLUE_GREEN,
+    CLASSIC_WHITE
+}
+
+internal enum class SettingsSection(val label: String) {
+    SYSTEM("System"),
+    DEVICES("Bluetooth & devices"),
+    NETWORK("Network & internet"),
+    PERSONALIZATION("Personalization"),
+    APPS("Apps"),
+    ACCOUNTS("Accounts"),
+    TIME_LANGUAGE("Time & language"),
+    GAMING("Gaming"),
+    UPDATE("Windows Update")
 }
 
 internal data class DesktopUserItem(
@@ -42,7 +66,7 @@ internal data class DesktopUserItem(
 internal data class PcWallpaperOption(
     val id: String,
     val label: String,
-    val drawableRes: Int? // null = procedural Windows 11-style Bloom Blue Canvas wallpaper
+    val drawableRes: Int? // null = procedural Windows 11 Bloom Blue wallpaper
 )
 
 internal val pcWallpaperOptions = listOf(
@@ -56,7 +80,6 @@ internal val pcWallpaperOptions = listOf(
 internal data class DesktopSystemIcon(
     val id: String,
     val label: String,
-    val accent: Color,
     val window: DesktopWindow? = null,
     val badgeCount: Int = 0,
     val onOpen: () -> Unit
@@ -66,6 +89,9 @@ internal object CloudPcStorage {
     private const val PREFS_NAME = "play_verse_cloud_pc_notes"
     private const val KEY_USER_ITEMS = "desktop_user_items_json"
     private const val KEY_WALLPAPER_IDX = "wallpaper_idx_v2"
+    private const val KEY_THEME_MODE = "pc_theme_mode"
+    private const val KEY_CURSOR_STYLE = "pc_cursor_style"
+    private const val KEY_SHOW_ICONS = "pc_show_desktop_icons"
     private const val KEY_RDP_HOST = "rdp_host"
     private const val KEY_RDP_PORT = "rdp_port"
     private const val KEY_RDP_USER = "rdp_user"
@@ -79,7 +105,7 @@ internal object CloudPcStorage {
         if (raw.isNullOrBlank()) {
             val legacyNote = prefs.getString(
                 KEY_NOTES_LEGACY,
-                "Play Verse Cloud PC — Notepad\n\n- Right-click (or long-press) the desktop for Refresh, New Folder, and New Text File!\n- Drag deleted files from the desktop into Recycle Bin.\n- Use Win RDP to connect a real Windows 10/11 PC or cloud VM.\n"
+                "Welcome to Play Verse Cloud PC!\n\n- Chrome, Edge & YouTube open RIGHT INSIDE this desktop window.\n- Right-click (or long-press) the desktop for Refresh, New Folder & New Text File.\n- Open Settings for full Windows 11 Light/Dark theme, Wallpaper, Cursor, Sound, System & Network options.\n"
             ).orEmpty()
             return listOf(
                 DesktopUserItem(
@@ -142,6 +168,28 @@ internal object CloudPcStorage {
         prefs.edit().putInt(KEY_WALLPAPER_IDX, index.coerceIn(0, pcWallpaperOptions.lastIndex)).apply()
     }
 
+    fun loadThemeMode(prefs: SharedPreferences): PcThemeMode =
+        runCatching { PcThemeMode.valueOf(prefs.getString(KEY_THEME_MODE, PcThemeMode.LIGHT.name)!!) }
+            .getOrDefault(PcThemeMode.LIGHT)
+
+    fun saveThemeMode(prefs: SharedPreferences, mode: PcThemeMode) {
+        prefs.edit().putString(KEY_THEME_MODE, mode.name).apply()
+    }
+
+    fun loadCursorStyle(prefs: SharedPreferences): PcCursorStyle =
+        runCatching { PcCursorStyle.valueOf(prefs.getString(KEY_CURSOR_STYLE, PcCursorStyle.BLUE_GREEN.name)!!) }
+            .getOrDefault(PcCursorStyle.BLUE_GREEN)
+
+    fun saveCursorStyle(prefs: SharedPreferences, style: PcCursorStyle) {
+        prefs.edit().putString(KEY_CURSOR_STYLE, style.name).apply()
+    }
+
+    fun loadShowDesktopIcons(prefs: SharedPreferences): Boolean = prefs.getBoolean(KEY_SHOW_ICONS, true)
+
+    fun saveShowDesktopIcons(prefs: SharedPreferences, show: Boolean) {
+        prefs.edit().putBoolean(KEY_SHOW_ICONS, show).apply()
+    }
+
     fun loadRdpHost(prefs: SharedPreferences): String = prefs.getString(KEY_RDP_HOST, "").orEmpty()
     fun loadRdpPort(prefs: SharedPreferences): String = prefs.getString(KEY_RDP_PORT, "3389").orEmpty()
     fun loadRdpUser(prefs: SharedPreferences): String = prefs.getString(KEY_RDP_USER, "").orEmpty()
@@ -156,5 +204,5 @@ internal object CloudPcStorage {
 }
 
 internal fun formatPcTime(): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
-internal fun formatPcDate(): String = SimpleDateFormat("MMM d", Locale.getDefault()).format(Date())
+internal fun formatPcDate(): String = SimpleDateFormat("M/d/yyyy", Locale.getDefault()).format(Date())
 internal fun formatPcDateTime(): String = SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date())

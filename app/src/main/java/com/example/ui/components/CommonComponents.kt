@@ -86,17 +86,22 @@ fun PlayVerseArtworkImage(
     drawableRes: Int,
     contentDescription: String,
     modifier: Modifier = Modifier,
+    imageUrl: String? = null,
     contentScale: ContentScale = ContentScale.Crop
 ) {
-    val previewPainter = if (LocalInspectionMode.current) {
-        painterResource(drawableRes)
-    } else null
+    val fallbackPainter = painterResource(drawableRes)
+    val model: Any = if (!imageUrl.isNullOrBlank() && !LocalInspectionMode.current) {
+        imageUrl
+    } else {
+        drawableRes
+    }
 
     AsyncImage(
-        model = drawableRes,
+        model = model,
         contentDescription = contentDescription,
-        placeholder = previewPainter,
-        error = previewPainter,
+        placeholder = fallbackPainter,
+        error = fallbackPainter,
+        fallback = fallbackPainter,
         modifier = modifier,
         contentScale = contentScale
     )
@@ -204,19 +209,20 @@ fun GamePosterCard(
             ) {
                 PlayVerseArtworkImage(
                     drawableRes = game.drawableRes,
+                    imageUrl = game.steamCoverUrl,
                     contentDescription = game.title,
                     modifier = Modifier.fillMaxSize()
                 )
-                // Tinted dark gradient for legibility + visual variety
+                // Clean subtle bottom vignette so real official game artwork stays vibrant
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
                                 listOf(
-                                    Color(game.accentHex).copy(alpha = 0.14f),
                                     Color.Transparent,
-                                    MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f)
+                                    Color.Transparent,
+                                    MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f)
                                 )
                             )
                         )

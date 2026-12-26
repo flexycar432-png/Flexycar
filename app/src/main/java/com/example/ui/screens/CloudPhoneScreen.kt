@@ -92,6 +92,7 @@ private data class CloudPhoneAppTile(
     val label: String,
     val icon: ImageVector? = null,
     val artworkRes: Int? = null,
+    val imageUrl: String? = null,
     val accent: Color,
     val onTap: () -> Unit
 )
@@ -156,6 +157,7 @@ fun CloudPhoneScreen(
                     else -> game.title
                 },
                 artworkRes = game.drawableRes,
+                imageUrl = game.steamCoverUrl,
                 accent = Color(game.accentHex),
                 onTap = { onOpenGameDetails(game) }
             )
@@ -353,6 +355,7 @@ fun CloudPhoneScreen(
                             if (app.artworkRes != null) {
                                 PlayVerseArtworkImage(
                                     drawableRes = app.artworkRes,
+                                    imageUrl = app.imageUrl,
                                     contentDescription = app.label,
                                     modifier = Modifier.fillMaxSize()
                                 )

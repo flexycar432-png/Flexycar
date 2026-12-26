@@ -568,6 +568,7 @@ private fun FeaturedHeroBanner(
         Box(modifier = Modifier.fillMaxSize()) {
             PlayVerseArtworkImage(
                 drawableRes = game.drawableRes,
+                imageUrl = game.steamCoverUrl,
                 contentDescription = game.title,
                 modifier = Modifier.fillMaxSize()
             )
