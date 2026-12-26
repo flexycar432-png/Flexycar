@@ -67,11 +67,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.launch.RealCloudServerCatalog
 import com.example.data.model.ConnectedInputDevices
 import com.example.data.model.GameEntity
 import com.example.data.model.GamingMode
@@ -948,10 +950,76 @@ private fun CloudStreamingConnectionPanel(
             }
             if (!canUseLiveHost) {
                 Text(
-                    text = "Honest Demo Mode: connects locally to the interactive touch & controller test HUD. Configure a live Sunshine/Moonlight server above to stream real games.",
+                    text = "Local Demo HUD preview — configure a Sunshine PC host above or pick an official cloud gaming server below to play real games.",
                     style = MaterialTheme.typography.bodySmall,
                     color = DemoAmber.copy(alpha = 0.9f)
                 )
+            }
+
+            // Real Official Cloud Gaming Servers (GeForce NOW, Xbox Cloud Gaming, Boosteroid)
+            val ctx = LocalContext.current
+            val recommendedServers = remember(game.id) {
+                RealCloudServerCatalog.recommendedForGame(game)
+            }
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = "REAL CLOUD GAMING SERVERS",
+                style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 1.sp),
+                color = primary
+            )
+            Text(
+                text = "Sign in directly with your own Steam or Xbox account on the official service (never share passwords in chat).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                recommendedServers.forEach { server ->
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { RealCloudServerCatalog.openServer(ctx, server) }
+                            .testTag("real_server_${server.id}"),
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(1.dp, primary.copy(alpha = 0.45f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = server.name,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = server.subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = server.tierInfo,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = primary
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = primary
+                            ) {
+                                Text(
+                                    text = "OPEN",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }

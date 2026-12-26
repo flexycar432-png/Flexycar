@@ -279,11 +279,13 @@ fun DemoStreamHudScreen(
                 }
             }
 
+            val triggerBottomOffset = if (isLandscape) (faceBtnSize * 2.85f) + 12.dp else 185.dp
+
             // LEFT TRIGGER CLUSTER (LT + LB)
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(bottom = if (isLandscape) stickSize + 18.dp else 185.dp)
+                    .padding(bottom = triggerBottomOffset)
                     .alpha(touchOpacity),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -297,7 +299,7 @@ fun DemoStreamHudScreen(
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(bottom = if (isLandscape) stickSize + 18.dp else 185.dp)
+                    .padding(bottom = triggerBottomOffset)
                     .alpha(touchOpacity),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalAlignment = Alignment.End
