@@ -352,6 +352,30 @@ class PlayVerseViewModel(application: Application) : AndroidViewModel(applicatio
         LaunchBridge.openPlayStore(getApplication(), packageName)
     }
 
+    fun openSteamLinkClient() {
+        val res = LaunchBridge.launchSteamLink(getApplication(), null, "Steam Big Picture")
+        when (res) {
+            is LaunchBridge.LaunchResult.Launched -> _events.tryEmit(UiEvent.ShowMessage(res.message))
+            is LaunchBridge.LaunchResult.MissingApp -> _events.tryEmit(UiEvent.MissingAppDialog(res.appName, res.packageName))
+            is LaunchBridge.LaunchResult.Error -> _events.tryEmit(UiEvent.ShowMessage(res.message, isError = true))
+        }
+    }
+
+    fun openMoonlightClient() {
+        val prefs = userPreferences.value
+        val res = LaunchBridge.launchMoonlight(
+            getApplication(),
+            prefs.cloudHostName.ifBlank { prefs.cloudHostUrl },
+            prefs.cloudHostUuid,
+            null
+        )
+        when (res) {
+            is LaunchBridge.LaunchResult.Launched -> _events.tryEmit(UiEvent.ShowMessage(res.message))
+            is LaunchBridge.LaunchResult.MissingApp -> _events.tryEmit(UiEvent.MissingAppDialog(res.appName, res.packageName))
+            is LaunchBridge.LaunchResult.Error -> _events.tryEmit(UiEvent.ShowMessage(res.message, isError = true))
+        }
+    }
+
     fun logSession(
         game: GameEntity,
         mode: GamingMode,

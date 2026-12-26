@@ -501,6 +501,36 @@ fun CloudHostSetupDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Text(
+                    "Quick Free Server Templates:",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            hostUrl = "http://192.168.1.100:47989/serverinfo"
+                            hostName = "My Gaming PC (LAN)"
+                        },
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Home PC", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            hostUrl = "http://100.64.0.1:47989/serverinfo"
+                            hostName = "Remote Tailscale PC"
+                        },
+                        border = BorderStroke(1.dp, SteamCyan),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Remote PC", style = MaterialTheme.typography.labelSmall, color = SteamCyan)
+                    }
+                }
                 OutlinedTextField(
                     value = hostUrl,
                     onValueChange = { hostUrl = it },
@@ -526,6 +556,17 @@ fun CloudHostSetupDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
+                    Text(
+                        "Free Setup Tip: Install Sunshine (free & open-source) on your Windows/Linux gaming PC + Moonlight on Android. For playing over mobile data, connect both devices with free Tailscale.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
             }
         },
         dismissButton = {

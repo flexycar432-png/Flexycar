@@ -70,6 +70,7 @@ import com.example.ui.PlayVerseViewModel
 import com.example.ui.UiEvent
 import com.example.ui.components.MissingCompanionAppDialog
 import com.example.ui.components.PlayVerseEmblem
+import com.example.ui.screens.CloudPhoneScreen
 import com.example.ui.screens.DemoStreamHudScreen
 import com.example.ui.screens.GameDetailsScreen
 import com.example.ui.screens.HomeScreen
@@ -85,6 +86,7 @@ private object Routes {
     const val LIBRARY = "library"
     const val PREMIUM = "premium"
     const val PROFILE = "profile"
+    const val CLOUD_PHONE = "cloud_phone"
     const val DETAILS = "details/{gameId}"
     const val DEMO_HUD = "demo_hud/{gameId}/{mode}/{quality}"
 
@@ -179,7 +181,9 @@ private fun PlayVerseApp(
     val currentRoute = backStackEntry?.destination?.route ?: Routes.SPLASH
 
     val useImmersiveFullScreen =
-        currentRoute == Routes.SPLASH || currentRoute.startsWith("demo_hud")
+        currentRoute == Routes.SPLASH ||
+            currentRoute == Routes.CLOUD_PHONE ||
+            currentRoute.startsWith("demo_hud")
     LaunchedEffect(useImmersiveFullScreen) {
         onToggleImmersive(useImmersiveFullScreen)
     }
@@ -356,7 +360,28 @@ private fun PlayVerseApp(
                             onSelectCategory = viewModel::selectCategory,
                             onSearchChange = viewModel::updateHomeSearch,
                             onGameClick = { game -> navController.navigate(Routes.details(game.id)) },
-                            onToggleFavorite = viewModel::toggleFavorite
+                            onToggleFavorite = viewModel::toggleFavorite,
+                            onOpenCloudPhone = { navController.navigate(Routes.CLOUD_PHONE) }
+                        )
+                    }
+
+                    composable(Routes.CLOUD_PHONE) {
+                        CloudPhoneScreen(
+                            allGames = allGames,
+                            prefs = prefs,
+                            hostStatus = hostStatus,
+                            steamState = steamState,
+                            networkTestState = networkTestState,
+                            connectedDevices = connectedDevices,
+                            onOpenGameDetails = { game -> navController.navigate(Routes.details(game.id)) },
+                            onOpenGamepadTest = { game ->
+                                navController.navigate(Routes.demoHud(game.id, GamingMode.DEMO_PREVIEW, prefs.defaultQuality))
+                            },
+                            onLaunchSteamLink = viewModel::openSteamLinkClient,
+                            onLaunchMoonlight = viewModel::openMoonlightClient,
+                            onRunSpeedTest = viewModel::runNetworkSpeedTest,
+                            onSaveCloudHost = viewModel::saveAndCheckCloudHost,
+                            onExit = { navController.popBackStack() }
                         )
                     }
 
