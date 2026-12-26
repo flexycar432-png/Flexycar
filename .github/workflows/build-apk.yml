@@ -25,11 +25,11 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install Android SDK Platform & Build Tools
+      - name: Accept licenses & install Android SDK packages
         run: |
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
           sdkmanager "platform-tools" "build-tools;36.0.0" "platforms;android-36" || true
-          sdkmanager "platforms;android-37" || true
+          sdkmanager "platforms;android-37.0" "platforms;android-37" || true
 
       - name: Prepare debug keystore
         run: |
@@ -61,24 +61,32 @@ jobs:
             gradle :app:assembleDebug --no-daemon
           fi
 
-      - name: Rename APK for easy download
+      - name: Prepare named APK
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk PlayVerse-Cloud-Gaming.apk
+          cp app/build/outputs/apk/debug/app-debug.apk Play-Verse-Cloud-Gaming.apk
 
       - name: Upload APK as Workflow Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PlayVerse-Cloud-Gaming-APK
-          path: PlayVerse-Cloud-Gaming.apk
+          name: Play-Verse-Cloud-Gaming-APK
+          path: Play-Verse-Cloud-Gaming.apk
           retention-days: 30
 
-      - name: Publish downloadable APK to GitHub Releases
+      - name: Publish Direct Download APK to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest-apk
           name: Play Verse Cloud Gaming (Latest APK)
           body: |
-            Automatically built Android debug APK for **Play Verse Cloud Gaming**.
-            Download `PlayVerse-Cloud-Gaming.apk` below and install it on Android 10+.
-          files: PlayVerse-Cloud-Gaming.apk
+            ## Play Verse Cloud Gaming — Android APK
+
+            Click the APK file below to download directly in Chrome and install on Android 10+:
+            - **Direct Download Link:** https://github.com/${{ github.repository }}/releases/latest/download/Play-Verse-Cloud-Gaming.apk
+          files: Play-Verse-Cloud-Gaming.apk
           make_latest: true
+
+      - name: Write Direct Download Link to Summary
+        run: |
+          echo "### Play Verse Cloud Gaming APK Ready!" >> $GITHUB_STEP_SUMMARY
+          echo "Direct Chrome Download Link:" >> $GITHUB_STEP_SUMMARY
+          echo "https://github.com/${{ github.repository }}/releases/latest/download/Play-Verse-Cloud-Gaming.apk" >> $GITHUB_STEP_SUMMARY
