@@ -7,7 +7,7 @@ Native Android cloud gaming launcher built with **Kotlin** and **Jetpack Compose
 [Download Play-Verse-Cloud-Gaming-v1.0-signed.apk](./Play-Verse-Cloud-Gaming-v1.0-signed.apk?raw=1)
 
 - **File:** `Play-Verse-Cloud-Gaming-v1.0-signed.apk` (29 MB)
-- **SHA-256:** `2d946e827ac34b5a814c6a59c4fdaed11fa69310401cbfe8434ec741f3bf7f17`
+- **SHA-256:** `d602cc147bc6d1c1a3c7ed41c6ef7f4c0c261483614b89323dcb3b652bed1c57`
 - **Minimum Android:** Android 7.0+ (optimized for Android 10+ Full Screen)
 
 ### How to Install on Your Phone
