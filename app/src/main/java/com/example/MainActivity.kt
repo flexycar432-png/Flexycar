@@ -70,6 +70,7 @@ import com.example.ui.PlayVerseViewModel
 import com.example.ui.UiEvent
 import com.example.ui.components.MissingCompanionAppDialog
 import com.example.ui.components.PlayVerseEmblem
+import com.example.ui.screens.CloudPcScreen
 import com.example.ui.screens.CloudPhoneScreen
 import com.example.ui.screens.DemoStreamHudScreen
 import com.example.ui.screens.GameDetailsScreen
@@ -87,6 +88,7 @@ private object Routes {
     const val PREMIUM = "premium"
     const val PROFILE = "profile"
     const val CLOUD_PHONE = "cloud_phone"
+    const val CLOUD_PC = "cloud_pc"
     const val DETAILS = "details/{gameId}"
     const val DEMO_HUD = "demo_hud/{gameId}/{mode}/{quality}"
 
@@ -183,6 +185,7 @@ private fun PlayVerseApp(
     val useImmersiveFullScreen =
         currentRoute == Routes.SPLASH ||
             currentRoute == Routes.CLOUD_PHONE ||
+            currentRoute == Routes.CLOUD_PC ||
             currentRoute.startsWith("demo_hud")
     LaunchedEffect(useImmersiveFullScreen) {
         onToggleImmersive(useImmersiveFullScreen)
@@ -361,7 +364,24 @@ private fun PlayVerseApp(
                             onSearchChange = viewModel::updateHomeSearch,
                             onGameClick = { game -> navController.navigate(Routes.details(game.id)) },
                             onToggleFavorite = viewModel::toggleFavorite,
-                            onOpenCloudPhone = { navController.navigate(Routes.CLOUD_PHONE) }
+                            onOpenCloudPhone = { navController.navigate(Routes.CLOUD_PHONE) },
+                            onOpenCloudPc = { navController.navigate(Routes.CLOUD_PC) }
+                        )
+                    }
+
+                    composable(Routes.CLOUD_PC) {
+                        CloudPcScreen(
+                            allGames = allGames,
+                            prefs = prefs,
+                            hostStatus = hostStatus,
+                            networkTestState = networkTestState,
+                            connectedDevices = connectedDevices,
+                            onOpenGameDetails = { game -> navController.navigate(Routes.details(game.id)) },
+                            onLaunchSteamLink = viewModel::openSteamLinkClient,
+                            onLaunchMoonlight = viewModel::openMoonlightClient,
+                            onRunSpeedTest = viewModel::runNetworkSpeedTest,
+                            onSaveCloudHost = viewModel::saveAndCheckCloudHost,
+                            onExit = { navController.popBackStack() }
                         )
                     }
 
