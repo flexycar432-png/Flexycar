@@ -1,0 +1,474 @@
+package com.example
+
+import android.os.Build
+import android.os.Bundle
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material.icons.outlined.WorkspacePremium
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material.icons.rounded.WorkspacePremium
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.example.data.model.GamingMode
+import com.example.data.model.StreamQuality
+import com.example.ui.PlayVerseViewModel
+import com.example.ui.UiEvent
+import com.example.ui.components.MissingCompanionAppDialog
+import com.example.ui.components.PlayVerseEmblem
+import com.example.ui.screens.DemoStreamHudScreen
+import com.example.ui.screens.GameDetailsScreen
+import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.LibraryScreen
+import com.example.ui.screens.PremiumScreen
+import com.example.ui.screens.ProfileScreen
+import com.example.ui.screens.SplashScreen
+import com.example.ui.theme.PlayVerseTheme
+
+private object Routes {
+    const val SPLASH = "splash"
+    const val HOME = "home"
+    const val LIBRARY = "library"
+    const val PREMIUM = "premium"
+    const val PROFILE = "profile"
+    const val DETAILS = "details/{gameId}"
+    const val DEMO_HUD = "demo_hud/{gameId}/{mode}/{quality}"
+
+    fun details(gameId: String) = "details/$gameId"
+    fun demoHud(gameId: String, mode: GamingMode, quality: StreamQuality) =
+        "demo_hud/$gameId/${mode.name}/${quality.name}"
+}
+
+private data class NavDestinationItem(
+    val route: String,
+    val label: String,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector
+)
+
+private val bottomDestinations = listOf(
+    NavDestinationItem(Routes.HOME, "Home", Icons.Rounded.Home, Icons.Outlined.Home),
+    NavDestinationItem(Routes.LIBRARY, "Library", Icons.Rounded.VideoLibrary, Icons.Outlined.VideoLibrary),
+    NavDestinationItem(Routes.PREMIUM, "Premium", Icons.Rounded.WorkspacePremium, Icons.Outlined.WorkspacePremium),
+    NavDestinationItem(Routes.PROFILE, "Profile", Icons.Rounded.Person, Icons.Outlined.Person)
+)
+
+class MainActivity : ComponentActivity() {
+    private val viewModel: PlayVerseViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
+        // Allow app artwork to fill 100% of the physical screen including camera cutout area
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        setContent {
+            PlayVerseTheme {
+                PlayVerseApp(
+                    viewModel = viewModel,
+                    onToggleImmersive = { immersive -> applyImmersiveMode(immersive) }
+                )
+            }
+        }
+    }
+
+    private fun applyImmersiveMode(immersive: Boolean) {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (immersive) {
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    // Forward real hardware gamepad / keyboard presses to Demo HUD telemetry
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            val keyName = KeyEvent.keyCodeToString(event.keyCode).removePrefix("KEYCODE_")
+            viewModel.recordHardwareInput("Key/Button: $keyName")
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
+        val x = ev.getAxisValue(MotionEvent.AXIS_X)
+        val y = ev.getAxisValue(MotionEvent.AXIS_Y)
+        if (kotlin.math.abs(x) > 0.25f || kotlin.math.abs(y) > 0.25f) {
+            viewModel.recordHardwareInput("Analog Stick (${"%.2f".format(x)}, ${"%.2f".format(y)})")
+        }
+        return super.dispatchGenericMotionEvent(ev)
+    }
+}
+
+@Composable
+private fun PlayVerseApp(
+    viewModel: PlayVerseViewModel,
+    onToggleImmersive: (Boolean) -> Unit
+) {
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route ?: Routes.SPLASH
+
+    val useImmersiveFullScreen =
+        currentRoute == Routes.SPLASH || currentRoute.startsWith("demo_hud")
+    LaunchedEffect(useImmersiveFullScreen) {
+        onToggleImmersive(useImmersiveFullScreen)
+    }
+
+    val allGames by viewModel.allGames.collectAsStateWithLifecycle()
+    val filteredHomeGames by viewModel.filteredHomeGames.collectAsStateWithLifecycle()
+    val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
+    val homeSearchQuery by viewModel.homeSearchQuery.collectAsStateWithLifecycle()
+    val history by viewModel.sessionHistory.collectAsStateWithLifecycle()
+    val prefs by viewModel.userPreferences.collectAsStateWithLifecycle()
+    val steamState by viewModel.steamState.collectAsStateWithLifecycle()
+    val hostStatus by viewModel.hostStatus.collectAsStateWithLifecycle()
+    val networkTestState by viewModel.networkTestState.collectAsStateWithLifecycle()
+    val connectedDevices by viewModel.connectedDevices.collectAsStateWithLifecycle()
+    val lastInputFeedback by viewModel.lastInputFeedback.collectAsStateWithLifecycle()
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    var missingAppPrompt by remember { mutableStateOf<Pair<String, String>?>(null) }
+
+    LaunchedEffect(Unit) {
+        viewModel.events.collect { event ->
+            when (event) {
+                is UiEvent.ShowMessage -> snackbarHostState.showSnackbar(event.text)
+                is UiEvent.MissingAppDialog -> missingAppPrompt = event.appName to event.packageName
+                is UiEvent.OpenDemoHud -> {
+                    navController.navigate(Routes.demoHud(event.gameId, event.mode, event.quality))
+                }
+            }
+        }
+    }
+
+    missingAppPrompt?.let { (appName, pkg) ->
+        MissingCompanionAppDialog(
+            appName = appName,
+            packageName = pkg,
+            onInstallFromPlayStore = { viewModel.openPlayStore(pkg) },
+            onTryDemoMode = {
+                val fallbackId = allGames.firstOrNull()?.id ?: "gta_v"
+                navController.navigate(Routes.demoHud(fallbackId, GamingMode.DEMO_PREVIEW, prefs.defaultQuality))
+            },
+            onDismiss = { missingAppPrompt = null }
+        )
+    }
+
+    val showChrome = currentRoute in setOf(Routes.HOME, Routes.LIBRARY, Routes.PREMIUM, Routes.PROFILE)
+
+    fun navigateTopLevel(route: String) {
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        val useNavRail = maxWidth >= 700.dp
+
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = MaterialTheme.colorScheme.background,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            snackbarHost = {
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)
+                ) { data ->
+                    Snackbar(
+                        snackbarData = data,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        actionColor = MaterialTheme.colorScheme.primary
+                    )
+                }
+            },
+            bottomBar = {
+                if (showChrome && !useNavRail) {
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                        windowInsets = WindowInsets.navigationBars,
+                        tonalElevation = 0.dp
+                    ) {
+                        bottomDestinations.forEach { dest ->
+                            val selected = currentRoute == dest.route
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = { navigateTopLevel(dest.route) },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                        contentDescription = dest.label
+                                    )
+                                },
+                                label = { Text(dest.label, style = MaterialTheme.typography.labelSmall) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primary,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                ),
+                                modifier = Modifier.testTag("nav_${dest.route}")
+                            )
+                        }
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = innerPadding.calculateBottomPadding())
+            ) {
+                if (showChrome && useNavRail) {
+                    NavigationRail(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        header = {
+                            Box(modifier = Modifier.padding(vertical = 12.dp)) {
+                                PlayVerseEmblem(size = 34.dp)
+                            }
+                        }
+                    ) {
+                        bottomDestinations.forEach { dest ->
+                            val selected = currentRoute == dest.route
+                            NavigationRailItem(
+                                selected = selected,
+                                onClick = { navigateTopLevel(dest.route) },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                        contentDescription = dest.label
+                                    )
+                                },
+                                label = { Text(dest.label) },
+                                colors = NavigationRailItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primary,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            )
+                        }
+                    }
+                }
+
+                NavHost(
+                    navController = navController,
+                    startDestination = Routes.SPLASH,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    composable(Routes.SPLASH) {
+                        SplashScreen(
+                            onFinished = {
+                                navController.navigate(Routes.HOME) {
+                                    popUpTo(Routes.SPLASH) { inclusive = true }
+                                }
+                            }
+                        )
+                    }
+
+                    composable(Routes.HOME) {
+                        HomeScreen(
+                            allGames = allGames,
+                            filteredGames = filteredHomeGames,
+                            selectedCategory = selectedCategory,
+                            searchQuery = homeSearchQuery,
+                            steamState = steamState,
+                            hostStatus = hostStatus,
+                            connectedDevices = connectedDevices,
+                            onSelectCategory = viewModel::selectCategory,
+                            onSearchChange = viewModel::updateHomeSearch,
+                            onGameClick = { game -> navController.navigate(Routes.details(game.id)) },
+                            onToggleFavorite = viewModel::toggleFavorite
+                        )
+                    }
+
+                    composable(Routes.LIBRARY) {
+                        LibraryScreen(
+                            allGames = allGames,
+                            steamState = steamState,
+                            initialSteamId = prefs.steamId64,
+                            initialSteamKey = prefs.steamApiKey,
+                            onGameClick = { game -> navController.navigate(Routes.details(game.id)) },
+                            onToggleFavorite = viewModel::toggleFavorite,
+                            onConnectSteam = viewModel::saveAndSyncSteam,
+                            onDisconnectSteam = viewModel::disconnectSteam,
+                            onSyncSteam = viewModel::syncSteamLibrary,
+                            onExploreHome = { navigateTopLevel(Routes.HOME) }
+                        )
+                    }
+
+                    composable(Routes.PREMIUM) {
+                        PremiumScreen(
+                            currentTier = prefs.selectedTier,
+                            onSelectTier = viewModel::setMembershipTier
+                        )
+                    }
+
+                    composable(Routes.PROFILE) {
+                        ProfileScreen(
+                            prefs = prefs,
+                            history = history,
+                            steamState = steamState,
+                            hostStatus = hostStatus,
+                            networkTestState = networkTestState,
+                            connectedDevices = connectedDevices,
+                            onUpdateProfile = viewModel::updateProfile,
+                            onUpdateAvatar = viewModel::updateAvatarUri,
+                            onConnectSteam = viewModel::saveAndSyncSteam,
+                            onDisconnectSteam = viewModel::disconnectSteam,
+                            onSaveCloudHost = viewModel::saveAndCheckCloudHost,
+                            onSetDemoMode = viewModel::setDemoMode,
+                            onSaveStreamingSettings = viewModel::updateStreamingSettings,
+                            onRunSpeedTest = viewModel::runNetworkSpeedTest,
+                            onClearHistory = viewModel::clearHistory
+                        )
+                    }
+
+                    composable(
+                        route = Routes.DETAILS,
+                        arguments = listOf(navArgument("gameId") { type = NavType.StringType })
+                    ) { entry ->
+                        val gameId = entry.arguments?.getString("gameId")
+                        val game = allGames.firstOrNull { it.id == gameId } ?: allGames.firstOrNull()
+                        if (game != null) {
+                            GameDetailsScreen(
+                                game = game,
+                                steamOwnedGames = allGames.filter { it.isSteamOwned },
+                                prefs = prefs,
+                                steamState = steamState,
+                                hostStatus = hostStatus,
+                                networkTestState = networkTestState,
+                                connectedDevices = connectedDevices,
+                                isSteamLinkInstalled = viewModel.isSteamLinkInstalled,
+                                isMoonlightInstalled = viewModel.isMoonlightInstalled,
+                                onBack = { navController.popBackStack() },
+                                onToggleFavorite = { viewModel.toggleFavorite(game) },
+                                onConnectSteam = viewModel::saveAndSyncSteam,
+                                onDisconnectSteam = viewModel::disconnectSteam,
+                                onSaveCloudHost = viewModel::saveAndCheckCloudHost,
+                                onRefreshHost = viewModel::checkCloudHost,
+                                onRunSpeedTest = viewModel::runNetworkSpeedTest,
+                                onSelectTier = viewModel::setMembershipTier,
+                                onStartGame = { mode, quality, forceDemo ->
+                                    viewModel.startGameSession(game, mode, quality, forceDemo)
+                                }
+                            )
+                        }
+                    }
+
+                    composable(
+                        route = Routes.DEMO_HUD,
+                        arguments = listOf(
+                            navArgument("gameId") { type = NavType.StringType },
+                            navArgument("mode") { type = NavType.StringType },
+                            navArgument("quality") { type = NavType.StringType }
+                        )
+                    ) { entry ->
+                        val gameId = entry.arguments?.getString("gameId")
+                        val mode = runCatching {
+                            GamingMode.valueOf(entry.arguments?.getString("mode") ?: "DEMO_PREVIEW")
+                        }.getOrDefault(GamingMode.DEMO_PREVIEW)
+                        val quality = runCatching {
+                            StreamQuality.valueOf(entry.arguments?.getString("quality") ?: "FHD_1080")
+                        }.getOrDefault(StreamQuality.FHD_1080)
+                        val game = allGames.firstOrNull { it.id == gameId } ?: allGames.firstOrNull()
+                        if (game != null) {
+                            DemoStreamHudScreen(
+                                game = game,
+                                mode = mode,
+                                quality = quality,
+                                touchOpacity = prefs.touchControlOpacity,
+                                vibrationEnabled = prefs.vibrationEnabled,
+                                connectedDevices = connectedDevices,
+                                lastInputFeedback = lastInputFeedback,
+                                onTouchInput = viewModel::recordHardwareInput,
+                                onExit = { elapsed ->
+                                    viewModel.logSession(game, mode, quality, elapsed, isDemo = true)
+                                    navController.popBackStack()
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,384 @@
+package com.example.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.input.ControllerMonitor
+import com.example.data.launch.LaunchBridge
+import com.example.data.local.AppDatabase
+import com.example.data.local.PlayVerseRepository
+import com.example.data.local.PreferencesManager
+import com.example.data.model.ConnectedInputDevices
+import com.example.data.model.GameCategory
+import com.example.data.model.GameEntity
+import com.example.data.model.GamingMode
+import com.example.data.model.HostStatusState
+import com.example.data.model.MembershipTier
+import com.example.data.model.NetworkTestState
+import com.example.data.model.SessionHistoryEntity
+import com.example.data.model.SteamConnectionState
+import com.example.data.model.StreamQuality
+import com.example.data.model.UserPreferences
+import com.example.data.network.NetworkProbe
+import com.example.data.network.SteamWebApiClient
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+sealed interface UiEvent {
+    data class ShowMessage(val text: String, val isError: Boolean = false) : UiEvent
+    data class MissingAppDialog(val appName: String, val packageName: String) : UiEvent
+    data class OpenDemoHud(val gameId: String, val mode: GamingMode, val quality: StreamQuality) : UiEvent
+}
+
+class PlayVerseViewModel(application: Application) : AndroidViewModel(application) {
+    private val db = AppDatabase.getInstance(application)
+    private val repository = PlayVerseRepository(db.gameDao())
+    private val prefsManager = PreferencesManager(application)
+    private val networkProbe = NetworkProbe()
+    val controllerMonitor = ControllerMonitor(application)
+
+    val allGames: StateFlow<List<GameEntity>> = repository.allGames
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val sessionHistory: StateFlow<List<SessionHistoryEntity>> = repository.sessionHistory
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val userPreferences: StateFlow<UserPreferences> = prefsManager.userPreferences
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserPreferences())
+
+    val connectedDevices: StateFlow<ConnectedInputDevices> = controllerMonitor.connectedDevices
+
+    private val _selectedCategory = MutableStateFlow(GameCategory.ALL)
+    val selectedCategory: StateFlow<GameCategory> = _selectedCategory.asStateFlow()
+
+    private val _homeSearchQuery = MutableStateFlow("")
+    val homeSearchQuery: StateFlow<String> = _homeSearchQuery.asStateFlow()
+
+    private val _steamState = MutableStateFlow<SteamConnectionState>(SteamConnectionState.Disconnected)
+    val steamState: StateFlow<SteamConnectionState> = _steamState.asStateFlow()
+
+    private val _hostStatus = MutableStateFlow<HostStatusState>(HostStatusState.DemoOnly)
+    val hostStatus: StateFlow<HostStatusState> = _hostStatus.asStateFlow()
+
+    private val _networkTestState = MutableStateFlow<NetworkTestState>(NetworkTestState.Idle)
+    val networkTestState: StateFlow<NetworkTestState> = _networkTestState.asStateFlow()
+
+    private val _events = MutableSharedFlow<UiEvent>(extraBufferCapacity = 8)
+    val events: SharedFlow<UiEvent> = _events.asSharedFlow()
+
+    private val _lastInputFeedback = MutableStateFlow("Ready — press any gamepad, key, or touch button")
+    val lastInputFeedback: StateFlow<String> = _lastInputFeedback.asStateFlow()
+
+    val isSteamLinkInstalled: Boolean
+        get() = LaunchBridge.isPackageInstalled(getApplication(), LaunchBridge.STEAM_LINK_PACKAGE)
+
+    val isMoonlightInstalled: Boolean
+        get() = LaunchBridge.isPackageInstalled(getApplication(), LaunchBridge.MOONLIGHT_PACKAGE)
+
+    val filteredHomeGames: StateFlow<List<GameEntity>> = combine(
+        allGames,
+        _selectedCategory,
+        _homeSearchQuery
+    ) { games, category, query ->
+        val q = query.trim().lowercase()
+        games.filter { game ->
+            val matchCategory = category == GameCategory.ALL || game.categoryEnum == category
+            val matchQuery = q.isEmpty() ||
+                game.title.lowercase().contains(q) ||
+                game.subtitle.lowercase().contains(q) ||
+                game.categoryEnum.label.lowercase().contains(q)
+            matchCategory && matchQuery
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    init {
+        controllerMonitor.start()
+        viewModelScope.launch {
+            repository.ensureSeeded()
+            val prefs = prefsManager.userPreferences.first()
+            if (prefs.cloudHostUrl.isNotBlank()) {
+                checkCloudHost()
+            }
+            if (prefs.steamId64.isNotBlank() && prefs.steamApiKey.isNotBlank()) {
+                syncSteamLibrary()
+            }
+        }
+    }
+
+    override fun onCleared() {
+        controllerMonitor.stop()
+        super.onCleared()
+    }
+
+    fun selectCategory(category: GameCategory) {
+        _selectedCategory.value = category
+    }
+
+    fun updateHomeSearch(query: String) {
+        _homeSearchQuery.value = query
+    }
+
+    fun toggleFavorite(game: GameEntity) {
+        viewModelScope.launch {
+            repository.toggleFavorite(game.id, game.isFavorite)
+            val msg = if (!game.isFavorite) "Added ${game.title} to Favorites" else "Removed from Favorites"
+            _events.tryEmit(UiEvent.ShowMessage(msg))
+        }
+    }
+
+    fun updateProfile(username: String, gamerTag: String) {
+        viewModelScope.launch {
+            prefsManager.updateProfile(username, gamerTag)
+            _events.tryEmit(UiEvent.ShowMessage("Profile saved"))
+        }
+    }
+
+    fun updateAvatarUri(uri: String) {
+        viewModelScope.launch {
+            prefsManager.updateAvatarUri(uri)
+            _events.tryEmit(UiEvent.ShowMessage("Profile picture updated"))
+        }
+    }
+
+    fun setMembershipTier(tier: MembershipTier) {
+        viewModelScope.launch {
+            prefsManager.setTier(tier)
+            _events.tryEmit(UiEvent.ShowMessage("Previewing ${tier.label} tier (demo — no charge)"))
+        }
+    }
+
+    fun setDemoMode(enabled: Boolean) {
+        viewModelScope.launch {
+            prefsManager.setDemoMode(enabled)
+            if (enabled) {
+                _hostStatus.value = HostStatusState.DemoOnly
+            } else {
+                checkCloudHost()
+            }
+        }
+    }
+
+    fun updateStreamingSettings(
+        quality: StreamQuality,
+        fps: Int,
+        bitrateMbps: Int,
+        touchOpacity: Float,
+        vibrationEnabled: Boolean
+    ) {
+        viewModelScope.launch {
+            prefsManager.updateStreamingSettings(quality, fps, bitrateMbps, touchOpacity, vibrationEnabled)
+            _events.tryEmit(UiEvent.ShowMessage("Streaming settings updated"))
+        }
+    }
+
+    fun saveAndSyncSteam(steamId64: String, apiKey: String) {
+        val cleanId = steamId64.trim()
+        val cleanKey = apiKey.trim()
+        if (cleanId.length < 10 || cleanKey.isEmpty()) {
+            _steamState.value = SteamConnectionState.Error("Enter both your SteamID64 and Steam Web API Key.")
+            return
+        }
+        viewModelScope.launch {
+            prefsManager.updateSteamCredentials(cleanId, cleanKey)
+            syncSteamLibrary()
+        }
+    }
+
+    fun disconnectSteam() {
+        viewModelScope.launch {
+            prefsManager.clearSteamCredentials()
+            _steamState.value = SteamConnectionState.Disconnected
+            _events.tryEmit(UiEvent.ShowMessage("Steam account disconnected"))
+        }
+    }
+
+    fun syncSteamLibrary() {
+        viewModelScope.launch {
+            val prefs = prefsManager.userPreferences.first()
+            if (prefs.steamId64.isBlank() || prefs.steamApiKey.isBlank()) {
+                _steamState.value = SteamConnectionState.Disconnected
+                return@launch
+            }
+            _steamState.value = SteamConnectionState.Syncing
+            try {
+                val summaryEnv = SteamWebApiClient.service.getPlayerSummaries(
+                    apiKey = prefs.steamApiKey,
+                    steamIds = prefs.steamId64
+                )
+                val player = summaryEnv.response?.players?.firstOrNull()
+                val gamesEnv = SteamWebApiClient.service.getOwnedGames(
+                    apiKey = prefs.steamApiKey,
+                    steamId = prefs.steamId64
+                )
+                val ownedGames = gamesEnv.response?.games.orEmpty()
+                val topOwned = ownedGames.sortedByDescending { it.playtimeForever ?: 0 }.take(25)
+                topOwned.forEach { steamGame ->
+                    val name = steamGame.name?.takeIf { it.isNotBlank() } ?: "Steam App #${steamGame.appId}"
+                    repository.markSteamOwned(
+                        appId = steamGame.appId,
+                        title = name,
+                        playtimeMinutes = steamGame.playtimeForever ?: 0
+                    )
+                }
+                _steamState.value = SteamConnectionState.Connected(
+                    personaName = player?.personaName ?: "Steam Gamer",
+                    steamId = prefs.steamId64,
+                    avatarUrl = player?.avatarFull.orEmpty(),
+                    ownedCount = gamesEnv.response?.gameCount ?: ownedGames.size,
+                    compatibleCount = topOwned.size
+                )
+                _events.tryEmit(UiEvent.ShowMessage("Synced ${ownedGames.size} Steam games"))
+            } catch (e: Exception) {
+                val msg = e.localizedMessage ?: "Failed to reach Steam Web API. Verify key and public game details."
+                _steamState.value = SteamConnectionState.Error(msg)
+                _events.tryEmit(UiEvent.ShowMessage("Steam sync failed", isError = true))
+            }
+        }
+    }
+
+    fun saveAndCheckCloudHost(url: String, hostName: String, hostUuid: String) {
+        viewModelScope.launch {
+            prefsManager.updateCloudHost(url, hostName, hostUuid)
+            checkCloudHost()
+        }
+    }
+
+    fun checkCloudHost() {
+        viewModelScope.launch {
+            val prefs = prefsManager.userPreferences.first()
+            if (prefs.cloudHostUrl.isBlank()) {
+                _hostStatus.value = HostStatusState.DemoOnly
+                return@launch
+            }
+            _hostStatus.value = HostStatusState.Checking
+            _hostStatus.value = networkProbe.checkCloudHost(prefs.cloudHostUrl, prefs.cloudHostName)
+        }
+    }
+
+    fun runNetworkSpeedTest() {
+        if (_networkTestState.value is NetworkTestState.Running) return
+        viewModelScope.launch {
+            _networkTestState.value = NetworkTestState.Running(0.08f, "Starting real probe...")
+            val result = networkProbe.runSpeedTest { progress, phase ->
+                _networkTestState.value = NetworkTestState.Running(progress, phase)
+            }
+            result.onSuccess { metrics ->
+                _networkTestState.value = NetworkTestState.Completed(metrics)
+            }.onFailure { err ->
+                _networkTestState.value = NetworkTestState.Failed(
+                    err.localizedMessage ?: "Unable to complete speed test (check internet connection)."
+                )
+            }
+        }
+    }
+
+    fun startGameSession(
+        game: GameEntity,
+        mode: GamingMode,
+        quality: StreamQuality,
+        forceDemo: Boolean = false
+    ) {
+        val ctx = getApplication<Application>()
+        val prefs = userPreferences.value
+
+        if (forceDemo) {
+            _events.tryEmit(UiEvent.OpenDemoHud(game.id, mode, quality))
+            return
+        }
+
+        when (mode) {
+            GamingMode.STEAM_PLAY -> {
+                val res = LaunchBridge.launchSteamLink(ctx, game.steamAppId, game.title)
+                handleLaunchResult(game, mode, quality, res)
+            }
+            GamingMode.CLOUD_STREAMING -> {
+                if (prefs.cloudHostUrl.isBlank() || prefs.demoModeEnabled) {
+                    _events.tryEmit(UiEvent.OpenDemoHud(game.id, mode, quality))
+                } else {
+                    val res = LaunchBridge.launchMoonlight(
+                        ctx,
+                        prefs.cloudHostName.ifBlank { prefs.cloudHostUrl },
+                        prefs.cloudHostUuid,
+                        game.sunshineAppName ?: game.title
+                    )
+                    handleLaunchResult(game, mode, quality, res)
+                }
+            }
+            GamingMode.ANDROID_NATIVE -> {
+                val pkg = game.androidPackage
+                if (pkg.isNullOrBlank()) {
+                    _events.tryEmit(UiEvent.OpenDemoHud(game.id, mode, quality))
+                } else {
+                    val res = LaunchBridge.launchAndroidGame(ctx, pkg, game.title)
+                    handleLaunchResult(game, mode, quality, res)
+                }
+            }
+            GamingMode.DEMO_PREVIEW -> {
+                _events.tryEmit(UiEvent.OpenDemoHud(game.id, mode, quality))
+            }
+        }
+    }
+
+    private fun handleLaunchResult(
+        game: GameEntity,
+        mode: GamingMode,
+        quality: StreamQuality,
+        res: LaunchBridge.LaunchResult
+    ) {
+        when (res) {
+            is LaunchBridge.LaunchResult.Launched -> {
+                _events.tryEmit(UiEvent.ShowMessage(res.message))
+                logSession(game, mode, quality, durationSeconds = 120, isDemo = false)
+            }
+            is LaunchBridge.LaunchResult.MissingApp -> {
+                _events.tryEmit(UiEvent.MissingAppDialog(res.appName, res.packageName))
+            }
+            is LaunchBridge.LaunchResult.Error -> {
+                _events.tryEmit(UiEvent.ShowMessage(res.message, isError = true))
+            }
+        }
+    }
+
+    fun openPlayStore(packageName: String) {
+        LaunchBridge.openPlayStore(getApplication(), packageName)
+    }
+
+    fun logSession(
+        game: GameEntity,
+        mode: GamingMode,
+        quality: StreamQuality,
+        durationSeconds: Int,
+        isDemo: Boolean
+    ) {
+        viewModelScope.launch {
+            repository.logSession(
+                gameId = game.id,
+                gameTitle = game.title,
+                mode = mode.label,
+                qualityLabel = quality.label,
+                durationSeconds = durationSeconds,
+                isDemo = isDemo
+            )
+        }
+    }
+
+    fun clearHistory() {
+        viewModelScope.launch {
+            repository.clearHistory()
+            _events.tryEmit(UiEvent.ShowMessage("Gaming history cleared"))
+        }
+    }
+
+    fun recordHardwareInput(label: String) {
+        _lastInputFeedback.value = label
+    }
+}

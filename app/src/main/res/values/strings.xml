@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">Play Verse Cloud Gaming</string>
+    <string name="brand_wordmark">PLAY VERSE</string>
+    <string name="brand_subtitle">CLOUD GAMING</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_library">Library</string>
+    <string name="nav_premium">Premium</string>
+    <string name="nav_profile">Profile</string>
+    <string name="mode_steam_play">STEAM PLAY</string>
+    <string name="mode_cloud_streaming">CLOUD STREAMING</string>
+    <string name="demo_mode_badge">DEMO MODE</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_search">Search games</string>
+    <string name="cd_notifications">Notifications</string>
+    <string name="cd_favorite">Toggle favorite</string>
+    <string name="cd_avatar">Gamer profile picture</string>
+    <string name="cd_play_verse_logo">Play Verse logo</string>
+</resources>

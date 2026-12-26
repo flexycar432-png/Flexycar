@@ -1,0 +1,6 @@
+{
+  "name": "Play Verse Cloud Gaming",
+  "description": "Premium black and neon-green native Android cloud gaming launcher with dual Steam Play and Sunshine/Moonlight Cloud Streaming modes, real network speed diagnostics, interactive touch and hardware controller Demo Mode, Room library persistence, and APK setup guide.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

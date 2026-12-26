@@ -1,0 +1,136 @@
+package com.example.data.launch
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+
+object LaunchBridge {
+    const val STEAM_LINK_PACKAGE = "com.valvesoftware.steamlink"
+    const val STEAM_LINK_ACTIVITY = "com.valvesoftware.steamlink.SteamShellActivity"
+
+    const val MOONLIGHT_PACKAGE = "com.limelight"
+    const val MOONLIGHT_SHORTCUT_ACTIVITY = "com.limelight.ShortcutTrampoline"
+
+    sealed interface LaunchResult {
+        data class Launched(val message: String) : LaunchResult
+        data class MissingApp(val appName: String, val packageName: String) : LaunchResult
+        data class Error(val message: String) : LaunchResult
+    }
+
+    fun isPackageInstalled(context: Context, packageName: String): Boolean {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.packageManager.getPackageInfo(
+                    packageName,
+                    PackageManager.PackageInfoFlags.of(0)
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.getPackageInfo(packageName, 0)
+            }
+            true
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        }
+    }
+
+    /**
+     * Launches the official Android Steam Link client and optionally copies the host
+     * steam://rungameid/<appId> shortcut so users can start the exact PC title.
+     */
+    fun launchSteamLink(context: Context, steamAppId: Int?, gameTitle: String): LaunchResult {
+        if (steamAppId != null) {
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            clipboard?.setPrimaryClip(
+                ClipData.newPlainText("Steam Launch URI", "steam://rungameid/$steamAppId")
+            )
+        }
+
+        if (!isPackageInstalled(context, STEAM_LINK_PACKAGE)) {
+            return LaunchResult.MissingApp("Steam Link", STEAM_LINK_PACKAGE)
+        }
+
+        return try {
+            val explicitIntent = Intent(Intent.ACTION_MAIN).apply {
+                component = ComponentName(STEAM_LINK_PACKAGE, STEAM_LINK_ACTIVITY)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(explicitIntent)
+            val suffix = if (steamAppId != null) " (copied steam://rungameid/$steamAppId)" else ""
+            LaunchResult.Launched("Opening Steam Link for $gameTitle$suffix")
+        } catch (_: Exception) {
+            val fallback = context.packageManager.getLaunchIntentForPackage(STEAM_LINK_PACKAGE)
+            if (fallback != null) {
+                fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(fallback)
+                LaunchResult.Launched("Opening Steam Link")
+            } else {
+                LaunchResult.Error("Could not launch Steam Link on this device.")
+            }
+        }
+    }
+
+    /**
+     * Launches open-source Moonlight Android directly into a paired Sunshine host/app.
+     */
+    fun launchMoonlight(
+        context: Context,
+        hostName: String,
+        hostUuid: String,
+        appName: String?
+    ): LaunchResult {
+        if (!isPackageInstalled(context, MOONLIGHT_PACKAGE)) {
+            return LaunchResult.MissingApp("Moonlight Game Streaming", MOONLIGHT_PACKAGE)
+        }
+
+        return try {
+            val intent = Intent(Intent.ACTION_MAIN).apply {
+                component = ComponentName(MOONLIGHT_PACKAGE, MOONLIGHT_SHORTCUT_ACTIVITY)
+                if (hostUuid.isNotBlank()) putExtra("UUID", hostUuid.trim())
+                if (hostName.isNotBlank()) putExtra("Name", hostName.trim())
+                if (!appName.isNullOrBlank()) putExtra("AppName", appName.trim())
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            LaunchResult.Launched("Launching Moonlight → ${hostName.ifBlank { "Host" }}")
+        } catch (_: Exception) {
+            val fallback = context.packageManager.getLaunchIntentForPackage(MOONLIGHT_PACKAGE)
+            if (fallback != null) {
+                fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(fallback)
+                LaunchResult.Launched("Opening Moonlight client")
+            } else {
+                LaunchResult.Error("Could not launch Moonlight on this device.")
+            }
+        }
+    }
+
+    fun launchAndroidGame(context: Context, packageName: String, gameTitle: String): LaunchResult {
+        val intent = context.packageManager.getLaunchIntentForPackage(packageName)
+            ?: return LaunchResult.MissingApp(gameTitle, packageName)
+        return try {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            LaunchResult.Launched("Launching $gameTitle")
+        } catch (e: Exception) {
+            LaunchResult.Error(e.localizedMessage ?: "Failed to launch $gameTitle")
+        }
+    }
+
+    fun openPlayStore(context: Context, packageName: String) {
+        val marketIntent = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val webIntent = Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse("https://play.google.com/store/apps/details?id=$packageName")
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        runCatching { context.startActivity(marketIntent) }
+            .onFailure { runCatching { context.startActivity(webIntent) } }
+    }
+}
