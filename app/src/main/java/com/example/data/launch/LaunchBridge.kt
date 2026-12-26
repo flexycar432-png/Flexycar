@@ -122,6 +122,48 @@ object LaunchBridge {
         }
     }
 
+    const val STEAM_APP_PACKAGE = "com.valvesoftware.android.steam.community"
+    const val STEAM_LOGIN_URL = "https://steamcommunity.com/login/home/"
+
+    /**
+     * Redirects directly to Valve's official Steam Mobile app or official Steam web login
+     * so users always enter their Steam ID & password safely on Valve's servers only.
+     */
+    fun openSteamLogin(context: Context): LaunchResult {
+        if (isPackageInstalled(context, STEAM_APP_PACKAGE)) {
+            val intent = context.packageManager.getLaunchIntentForPackage(STEAM_APP_PACKAGE)
+            if (intent != null) {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                return try {
+                    context.startActivity(intent)
+                    LaunchResult.Launched("Opening official Steam app for sign-in")
+                } catch (_: Exception) {
+                    openExternalUrl(context, STEAM_LOGIN_URL, "Opening official Steam login")
+                }
+            }
+        }
+        return openExternalUrl(context, STEAM_LOGIN_URL, "Redirecting to official Steam login")
+    }
+
+    /**
+     * Opens the real official Steam page for a specific game AppID.
+     */
+    fun openSteamGamePage(context: Context, steamAppId: Int, gameTitle: String): LaunchResult {
+        val url = "https://store.steampowered.com/app/$steamAppId/"
+        return openExternalUrl(context, url, "Opening $gameTitle on official Steam")
+    }
+
+    private fun openExternalUrl(context: Context, url: String, message: String): LaunchResult {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return try {
+            context.startActivity(intent)
+            LaunchResult.Launched(message)
+        } catch (e: Exception) {
+            LaunchResult.Error(e.localizedMessage ?: "Unable to open browser")
+        }
+    }
+
     fun openPlayStore(context: Context, packageName: String) {
         val marketIntent = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName"))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

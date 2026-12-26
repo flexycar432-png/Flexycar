@@ -73,6 +73,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.launch.LaunchBridge
 import com.example.data.launch.RealCloudServerCatalog
 import com.example.data.model.ConnectedInputDevices
 import com.example.data.model.GameEntity
@@ -120,7 +121,7 @@ fun GameDetailsScreen(
 
     var selectedMode by remember(game.id) {
         mutableStateOf(
-            if (game.platform == "ANDROID") GamingMode.ANDROID_NATIVE else GamingMode.CLOUD_STREAMING
+            if (game.platform == "ANDROID") GamingMode.ANDROID_NATIVE else GamingMode.STEAM_PLAY
         )
     }
     var selectedQuality by remember(prefs.defaultQuality) { mutableStateOf(prefs.defaultQuality) }
@@ -691,10 +692,51 @@ private fun SteamPlayConnectionPanel(
                 }
             }
 
+            val steamCtx = LocalContext.current
+
+            // Primary: Official Steam Account Sign-In Redirect (safe login strictly on Valve's official site/app)
+            Button(
+                onClick = { LaunchBridge.openSteamLogin(steamCtx) },
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = SteamCyan,
+                    contentColor = MaterialTheme.colorScheme.onTertiary
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("steam_official_login_btn")
+            ) {
+                Icon(Icons.Rounded.Link, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("SIGN IN WITH STEAM (OFFICIAL)", style = MaterialTheme.typography.labelLarge)
+            }
+
+            if (game.steamAppId != null) {
+                OutlinedButton(
+                    onClick = { LaunchBridge.openSteamGamePage(steamCtx, game.steamAppId, game.title) },
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, SteamCyan.copy(alpha = 0.75f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("steam_open_store_page_btn")
+                ) {
+                    Icon(Icons.Rounded.Computer, contentDescription = null, tint = SteamCyan, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("OPEN ${game.title.uppercase()} ON STEAM", color = SteamCyan, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+
             Text(
                 text = "Steam Link app: ${if (isSteamLinkInstalled) "Installed" else "Not installed (Play Store prompt ready)"}",
                 style = MaterialTheme.typography.labelSmall,
                 color = if (isSteamLinkInstalled) OnlineGreen else DemoAmber
+            )
+
+            Text(
+                text = "Note: Enter your Steam ID & password ONLY on Steam's official login page. Streaming the real PC game requires your signed-in Steam PC via Steam Link, or a real cloud PC server under Cloud Streaming.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -704,10 +746,8 @@ private fun SteamPlayConnectionPanel(
                     border = BorderStroke(1.dp, SteamCyan),
                     modifier = Modifier.weight(1f).testTag("steam_connect_btn")
                 ) {
-                    Icon(Icons.Rounded.Link, contentDescription = null, tint = SteamCyan, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        if (steamState is SteamConnectionState.Connected) "MANAGE" else "CONNECT",
+                        if (steamState is SteamConnectionState.Connected) "SYNCED" else "API SYNC",
                         color = SteamCyan,
                         style = MaterialTheme.typography.labelLarge
                     )
@@ -715,12 +755,12 @@ private fun SteamPlayConnectionPanel(
                 Button(
                     onClick = onLaunchSteam,
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = SteamCyan, contentColor = MaterialTheme.colorScheme.onTertiary),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
                     modifier = Modifier.weight(1.3f).testTag("start_steam_play_btn")
                 ) {
                     Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("START STEAM", style = MaterialTheme.typography.labelLarge)
+                    Text("LAUNCH STEAM LINK", style = MaterialTheme.typography.labelLarge.copy(fontSize = 11.sp))
                 }
             }
 
@@ -730,7 +770,7 @@ private fun SteamPlayConnectionPanel(
                 border = BorderStroke(1.dp, DemoAmber.copy(alpha = 0.7f)),
                 modifier = Modifier.fillMaxWidth().testTag("steam_demo_hud_btn")
             ) {
-                Text("Preview Controls in Local Demo Mode", color = DemoAmber, style = MaterialTheme.typography.labelLarge)
+                Text("Preview Xbox Controls (Local Demo)", color = DemoAmber, style = MaterialTheme.typography.labelLarge)
             }
         }
     }
