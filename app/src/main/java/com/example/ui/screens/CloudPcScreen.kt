@@ -7,15 +7,16 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.net.Uri
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,8 +36,10 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.Description
@@ -43,11 +47,16 @@ import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.SignalWifi4Bar
 import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.DesktopWindows
+import androidx.compose.material.icons.rounded.Keyboard
+import androidx.compose.material.icons.rounded.Mouse
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -59,25 +68,35 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -97,16 +116,23 @@ import com.example.ui.theme.DemoAmberBg
 import com.example.ui.theme.ErrorCrimson
 import com.example.ui.theme.OnlineGreen
 import com.example.ui.theme.SteamCyan
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 private enum class DesktopWindow(val title: String) {
+    RDP("Windows 10/11 RDP Connection"),
     NOTEPAD("Notepad — notes.txt"),
     CALCULATOR("Calculator"),
     EXPLORER("File Explorer — Play Verse"),
-    BROWSER("Web & Cloud Services"),
+    BROWSER("Microsoft Edge & Cloud Hub"),
     TASK_MANAGER("Task Manager & Network")
 }
 
@@ -118,11 +144,20 @@ private data class DesktopIconItem(
     val onOpen: () -> Unit
 )
 
+private val pcWallpapers = listOf(
+    "Horizon Race" to R.drawable.img_card_horizon_race,
+    "Coastal Heist" to R.drawable.img_hero_coastal_heist,
+    "Cyber Night" to R.drawable.img_card_cyber_night,
+    "Frontier Dusk" to R.drawable.img_card_western_frontier
+)
+
 /**
- * Full-screen landscape Gaming Cloud PC Desktop workspace.
- * Honestly labeled DEMO CLOUD PC when running locally without a live Windows/Sunshine host.
- * Includes working persistent Notepad, Calculator, File Explorer, Web/Cloud browser links,
- * Task Manager/Speed Test, Steam redirect, and 1-tap real PC streaming setup.
+ * Full-screen landscape Gaming Cloud PC Desktop workspace with:
+ * - Real Microsoft RDP (Windows 10/11) launch & TCP port reachability test
+ * - Touch-controlled virtual mouse cursor overlay + soft keyboard toggle
+ * - Switchable gaming wallpapers (default: Horizon Race — distinct from Cloud Phone!)
+ * - Working persistent Notepad, Calculator, File Explorer, Web/Microsoft 365 Hub, Speed Test
+ * - Honest DEMO CLOUD PC badge when no live remote Windows host is connected
  */
 @Composable
 fun CloudPcScreen(
@@ -140,10 +175,11 @@ fun CloudPcScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val keyboardController = LocalSoftwareKeyboardController.current
     val primary = MaterialTheme.colorScheme.primary
     val isLiveHost = hostStatus is HostStatusState.Online && !prefs.demoModeEnabled
 
-    // Auto-rotate into immersive landscape desktop mode
     DisposableEffect(context) {
         val activity = context.findPcActivity()
         val prev = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
@@ -151,20 +187,34 @@ fun CloudPcScreen(
         onDispose { activity?.requestedOrientation = prev }
     }
 
-    var activeWindow by remember { mutableStateOf<DesktopWindow?>(null) }
+    val pcPrefs = remember(context) {
+        context.getSharedPreferences("play_verse_cloud_pc_notes", Context.MODE_PRIVATE)
+    }
+
+    var activeWindow by remember { mutableStateOf<DesktopWindow?>(DesktopWindow.RDP) }
     var startMenuOpen by remember { mutableStateOf(false) }
     var showHostDialog by remember { mutableStateOf(false) }
+    var wallpaperIndex by remember { mutableIntStateOf(pcPrefs.getInt("wallpaper_idx", 0).coerceIn(0, pcWallpapers.lastIndex)) }
     var clock by remember { mutableStateOf(formatPcTime()) }
     var dateStr by remember { mutableStateOf(formatPcDate()) }
 
-    val notesPrefs = remember(context) {
-        context.getSharedPreferences("play_verse_cloud_pc_notes", Context.MODE_PRIVATE)
-    }
+    // Saved real Windows 10/11 RDP connection info
+    var rdpHost by remember { mutableStateOf(pcPrefs.getString("rdp_host", "").orEmpty()) }
+    var rdpPort by remember { mutableStateOf(pcPrefs.getString("rdp_port", "3389").orEmpty()) }
+    var rdpUser by remember { mutableStateOf(pcPrefs.getString("rdp_user", "").orEmpty()) }
+    var rdpStatusMsg by remember { mutableStateOf<String?>(null) }
+    var rdpTesting by remember { mutableStateOf(false) }
+    var rdpOnline by remember { mutableStateOf(false) }
+
+    // Touch-controlled virtual mouse cursor
+    var cursorEnabled by remember { mutableStateOf(true) }
+    var cursorPos by remember { mutableStateOf(Offset(420f, 220f)) }
+
     var notepadText by remember {
         mutableStateOf(
-            notesPrefs.getString(
+            pcPrefs.getString(
                 "notes_txt",
-                "Welcome to Play Verse Cloud PC!\n\n- Your notes are saved automatically on this device.\n- Connect a real Sunshine/Moonlight Windows PC to stream your full desktop.\n"
+                "Play Verse Cloud PC — Notepad\n\n- Type here with your phone or Bluetooth keyboard!\n- Drag anywhere to glide the mouse cursor.\n- Use Windows 10/11 RDP to connect a real PC or cloud VM.\n"
             ).orEmpty()
         )
     }
@@ -195,50 +245,111 @@ fun CloudPcScreen(
         )
     }
 
+    fun probeRdpPort() {
+        val h = rdpHost.trim()
+        val p = rdpPort.toIntOrNull() ?: 3389
+        if (h.isEmpty()) {
+            rdpStatusMsg = "Enter a Windows PC IP / hostname first."
+            rdpOnline = false
+            return
+        }
+        rdpTesting = true
+        rdpStatusMsg = "Testing TCP $h:$p ..."
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val t0 = System.nanoTime()
+                    Socket().use { s ->
+                        s.connect(InetSocketAddress(h, p), 3500)
+                    }
+                    ((System.nanoTime() - t0) / 1_000_000L).coerceAtLeast(1L)
+                }
+            }
+            rdpTesting = false
+            result.onSuccess { ms ->
+                rdpOnline = true
+                rdpStatusMsg = "RDP port $p reachable! (${ms}ms RTT)"
+            }.onFailure { err ->
+                rdpOnline = false
+                rdpStatusMsg = "Offline / unreachable: ${err.localizedMessage ?: "connection timed out"}"
+            }
+        }
+    }
+
+    fun launchRealRdp() {
+        val h = rdpHost.trim()
+        val p = rdpPort.toIntOrNull() ?: 3389
+        pcPrefs.edit()
+            .putString("rdp_host", h)
+            .putString("rdp_port", p.toString())
+            .putString("rdp_user", rdpUser.trim())
+            .apply()
+        val res = LaunchBridge.launchRdpConnection(context, h, p, rdpUser)
+        when (res) {
+            is LaunchBridge.LaunchResult.Launched -> rdpStatusMsg = res.message
+            is LaunchBridge.LaunchResult.MissingApp -> {
+                rdpStatusMsg = "Opening Play Store for ${res.appName}..."
+                LaunchBridge.openPlayStore(context, res.packageName)
+            }
+            is LaunchBridge.LaunchResult.Error -> rdpStatusMsg = res.message
+        }
+    }
+
     val desktopIcons = remember(primary) {
         listOf(
+            DesktopIconItem("pc_rdp", "Win RDP", Icons.Rounded.DesktopWindows, SteamCyan) {
+                activeWindow = DesktopWindow.RDP; startMenuOpen = false
+            },
             DesktopIconItem("pc_notepad", "Notepad", Icons.Outlined.Description, Color(0xFF90CAF9)) {
-                activeWindow = DesktopWindow.NOTEPAD
-                startMenuOpen = false
+                activeWindow = DesktopWindow.NOTEPAD; startMenuOpen = false
             },
             DesktopIconItem("pc_calc", "Calculator", Icons.Outlined.Calculate, primary) {
-                activeWindow = DesktopWindow.CALCULATOR
-                startMenuOpen = false
+                activeWindow = DesktopWindow.CALCULATOR; startMenuOpen = false
             },
             DesktopIconItem("pc_explorer", "My Games", Icons.Outlined.FolderOpen, DemoAmber) {
-                activeWindow = DesktopWindow.EXPLORER
-                startMenuOpen = false
+                activeWindow = DesktopWindow.EXPLORER; startMenuOpen = false
             },
-            DesktopIconItem("pc_browser", "Web / Edge", Icons.Outlined.Public, SteamCyan) {
-                activeWindow = DesktopWindow.BROWSER
-                startMenuOpen = false
+            DesktopIconItem("pc_browser", "Edge / Web", Icons.Outlined.Public, SteamCyan) {
+                activeWindow = DesktopWindow.BROWSER; startMenuOpen = false
             },
             DesktopIconItem("pc_steam", "Steam", Icons.Rounded.Computer, SteamCyan) {
                 LaunchBridge.openSteamLogin(context)
             },
             DesktopIconItem("pc_task", "Speed & Info", Icons.Outlined.Speed, OnlineGreen) {
-                activeWindow = DesktopWindow.TASK_MANAGER
-                startMenuOpen = false
-                onRunSpeedTest()
+                activeWindow = DesktopWindow.TASK_MANAGER; startMenuOpen = false; onRunSpeedTest()
             },
-            DesktopIconItem("pc_real", "Connect PC", Icons.Rounded.CloudQueue, primary) {
-                showHostDialog = true
+            DesktopIconItem("pc_wallpaper", "Wallpaper", Icons.Outlined.Wallpaper, DemoAmber) {
+                val next = (wallpaperIndex + 1) % pcWallpapers.size
+                wallpaperIndex = next
+                pcPrefs.edit().putInt("wallpaper_idx", next).apply()
             }
         )
     }
+
+    val currentWallpaper = pcWallpapers[wallpaperIndex]
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(Color(0xFF040706))
+            .pointerInput(cursorEnabled) {
+                if (cursorEnabled) {
+                    detectDragGestures { change, dragAmount ->
+                        change.consume()
+                        val nx = (cursorPos.x + dragAmount.x).coerceIn(0f, size.width.toFloat())
+                        val ny = (cursorPos.y + dragAmount.y).coerceIn(0f, size.height.toFloat())
+                        cursorPos = Offset(nx, ny)
+                    }
+                }
+            }
     ) {
-        // Gaming Desktop Wallpaper
+        // Fresh Gaming PC Wallpaper (default: Horizon Race supercar dusk)
         PlayVerseArtworkImage(
-            drawableRes = R.drawable.img_card_cyber_night,
-            contentDescription = "Cloud PC desktop wallpaper",
+            drawableRes = currentWallpaper.second,
+            contentDescription = "Cloud PC wallpaper: ${currentWallpaper.first}",
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(0.55f)
+                .alpha(0.62f)
         )
         Box(
             modifier = Modifier
@@ -246,9 +357,9 @@ fun CloudPcScreen(
                 .background(
                     Brush.linearGradient(
                         listOf(
-                            Color.Black.copy(alpha = 0.65f),
-                            Color(0xFF051109).copy(alpha = 0.45f),
-                            Color.Black.copy(alpha = 0.80f)
+                            Color.Black.copy(alpha = 0.56f),
+                            Color(0xFF051109).copy(alpha = 0.35f),
+                            Color.Black.copy(alpha = 0.78f)
                         )
                     )
                 )
@@ -259,30 +370,32 @@ fun CloudPcScreen(
                 .fillMaxSize()
                 .displayCutoutPadding()
         ) {
-            // Desktop Workspace Area
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
                     .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
-                // Honest mode badge top-right
                 StatusPill(
-                    text = if (isLiveHost) "LIVE HOST • ${(hostStatus as HostStatusState.Online).latencyMs}ms" else "DEMO CLOUD PC • LOCAL DESKTOP",
-                    dotColor = if (isLiveHost) OnlineGreen else DemoAmber,
-                    containerColor = if (isLiveHost) MaterialTheme.colorScheme.secondaryContainer else DemoAmberBg.copy(alpha = 0.92f),
-                    textColor = if (isLiveHost) OnlineGreen else DemoAmber,
+                    text = when {
+                        rdpOnline -> "RDP ONLINE"
+                        isLiveHost -> "LIVE HOST • ${(hostStatus as HostStatusState.Online).latencyMs}ms"
+                        else -> "DEMO CLOUD PC • LOCAL WORKSPACE"
+                    },
+                    dotColor = if (rdpOnline || isLiveHost) OnlineGreen else DemoAmber,
+                    containerColor = if (rdpOnline || isLiveHost) MaterialTheme.colorScheme.secondaryContainer else DemoAmberBg.copy(alpha = 0.92f),
+                    textColor = if (rdpOnline || isLiveHost) OnlineGreen else DemoAmber,
                     modifier = Modifier.align(Alignment.TopEnd)
                 )
 
-                // Desktop Icons Grid on the left
+                // Desktop Icons on the Left
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
                     modifier = Modifier
                         .width(196.dp)
                         .fillMaxHeight()
                         .align(Alignment.TopStart),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     items(desktopIcons, key = { it.id }) { item ->
@@ -290,60 +403,79 @@ fun CloudPcScreen(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable(onClick = item.onOpen)
-                                .padding(vertical = 6.dp, horizontal = 4.dp)
+                                .padding(vertical = 5.dp, horizontal = 4.dp)
                                 .testTag(item.id),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(46.dp)
+                                    .size(44.dp)
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(Color.Black.copy(alpha = 0.58f))
                                     .border(1.dp, item.accent.copy(alpha = 0.65f), RoundedCornerShape(12.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(item.icon, contentDescription = item.label, tint = item.accent, modifier = Modifier.size(24.dp))
+                                Icon(item.icon, contentDescription = item.label, tint = item.accent, modifier = Modifier.size(22.dp))
                             }
                             Text(
                                 text = item.label,
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = Color.White,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
                 }
 
-                // Active Desktop Window Overlay
+                // Active Desktop Window
                 androidx.compose.animation.AnimatedVisibility(
                     visible = activeWindow != null,
                     enter = fadeIn(),
                     exit = fadeOut(),
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .padding(start = 180.dp, end = 8.dp, top = 28.dp, bottom = 6.dp)
+                        .padding(start = 186.dp, end = 6.dp, top = 28.dp, bottom = 6.dp)
                 ) {
                     activeWindow?.let { win ->
                         DesktopWindowFrame(
                             title = win.title,
-                            accent = primary,
+                            accent = if (win == DesktopWindow.RDP) SteamCyan else primary,
                             onClose = { activeWindow = null }
                         ) {
                             when (win) {
+                                DesktopWindow.RDP -> RdpConnectionApp(
+                                    host = rdpHost,
+                                    port = rdpPort,
+                                    username = rdpUser,
+                                    statusMsg = rdpStatusMsg,
+                                    testing = rdpTesting,
+                                    online = rdpOnline,
+                                    isRdpAppInstalled = LaunchBridge.isPackageInstalled(context, LaunchBridge.RDP_PACKAGE),
+                                    onHostChange = { rdpHost = it },
+                                    onPortChange = { rdpPort = it },
+                                    onUserChange = { rdpUser = it },
+                                    onTestPort = { probeRdpPort() },
+                                    onLaunchRdp = { launchRealRdp() },
+                                    onOpenSunshine = { showHostDialog = true },
+                                    onOpenUrl = { url ->
+                                        runCatching {
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                        }
+                                    }
+                                )
                                 DesktopWindow.NOTEPAD -> NotepadApp(
                                     text = notepadText,
                                     onTextChange = {
                                         notepadText = it
-                                        notesPrefs.edit().putString("notes_txt", it).apply()
+                                        pcPrefs.edit().putString("notes_txt", it).apply()
                                     }
                                 )
                                 DesktopWindow.CALCULATOR -> CalculatorApp(accent = primary)
                                 DesktopWindow.EXPLORER -> ExplorerApp(
                                     games = allGames,
-                                    onOpenGame = { game -> onOpenGameDetails(game) }
+                                    onOpenGame = { onOpenGameDetails(it) }
                                 )
                                 DesktopWindow.BROWSER -> BrowserHubApp(
                                     context = context,
@@ -361,7 +493,7 @@ fun CloudPcScreen(
                     }
                 }
 
-                // Start Menu Popup
+                // Start Menu
                 androidx.compose.animation.AnimatedVisibility(
                     visible = startMenuOpen,
                     enter = slideInVertically { it / 2 } + fadeIn(),
@@ -370,11 +502,11 @@ fun CloudPcScreen(
                 ) {
                     Surface(
                         modifier = Modifier
-                            .width(300.dp)
+                            .width(308.dp)
                             .padding(bottom = 6.dp),
                         shape = RoundedCornerShape(14.dp),
                         color = Color(0xFF0E1411).copy(alpha = 0.97f),
-                        border = BorderStroke(1.dp, primary.copy(alpha = 0.5f))
+                        border = BorderStroke(1.dp, primary.copy(alpha = 0.55f))
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(
@@ -384,14 +516,17 @@ fun CloudPcScreen(
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     PlayVerseEmblem(size = 24.dp)
-                                    Text("Play Verse Cloud PC", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Color.White)
+                                    Column {
+                                        Text("Play Verse Cloud PC", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Color.White)
+                                        Text("Wallpaper: ${currentWallpaper.first}", style = MaterialTheme.typography.labelSmall, color = primary)
+                                    }
                                 }
                                 IconButton(onClick = onExit) {
                                     Icon(Icons.Rounded.PowerSettingsNew, contentDescription = "Exit Cloud PC", tint = ErrorCrimson)
                                 }
                             }
-                            desktopIcons.chunked(3).forEach { rowItems ->
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            desktopIcons.chunked(4).forEach { rowItems ->
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     rowItems.forEach { item ->
                                         Surface(
                                             modifier = Modifier
@@ -402,17 +537,14 @@ fun CloudPcScreen(
                                             color = Color.White.copy(alpha = 0.06f)
                                         ) {
                                             Column(
-                                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 2.dp),
                                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                verticalArrangement = Arrangement.spacedBy(3.dp)
                                             ) {
-                                                Icon(item.icon, contentDescription = item.label, tint = item.accent, modifier = Modifier.size(20.dp))
-                                                Text(item.label, style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Icon(item.icon, contentDescription = item.label, tint = item.accent, modifier = Modifier.size(18.dp))
+                                                Text(item.label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             }
                                         }
-                                    }
-                                    repeat(3 - rowItems.size) {
-                                        Spacer(modifier = Modifier.weight(1f))
                                     }
                                 }
                             }
@@ -437,7 +569,7 @@ fun CloudPcScreen(
                 }
             }
 
-            // Windows-style Gaming Taskbar
+            // Windows-style Taskbar with Mouse Cursor & Keyboard toggles
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -448,12 +580,11 @@ fun CloudPcScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 10.dp),
+                        .padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        // Start button
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Surface(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
@@ -463,34 +594,51 @@ fun CloudPcScreen(
                             color = if (startMenuOpen) primary.copy(alpha = 0.25f) else Color.Transparent
                         ) {
                             Box(modifier = Modifier.padding(8.dp)) {
-                                PlayVerseEmblem(size = 22.dp)
+                                PlayVerseEmblem(size = 20.dp)
                             }
                         }
+                        TaskbarIcon(Icons.Rounded.DesktopWindows, "RDP", activeWindow == DesktopWindow.RDP, SteamCyan) {
+                            activeWindow = DesktopWindow.RDP; startMenuOpen = false
+                        }
                         TaskbarIcon(Icons.Outlined.Description, "Notepad", activeWindow == DesktopWindow.NOTEPAD, Color(0xFF90CAF9)) {
-                            activeWindow = DesktopWindow.NOTEPAD
-                            startMenuOpen = false
+                            activeWindow = DesktopWindow.NOTEPAD; startMenuOpen = false
                         }
                         TaskbarIcon(Icons.Outlined.Calculate, "Calculator", activeWindow == DesktopWindow.CALCULATOR, primary) {
-                            activeWindow = DesktopWindow.CALCULATOR
-                            startMenuOpen = false
-                        }
-                        TaskbarIcon(Icons.Outlined.FolderOpen, "Games", activeWindow == DesktopWindow.EXPLORER, DemoAmber) {
-                            activeWindow = DesktopWindow.EXPLORER
-                            startMenuOpen = false
+                            activeWindow = DesktopWindow.CALCULATOR; startMenuOpen = false
                         }
                         TaskbarIcon(Icons.Outlined.Public, "Web", activeWindow == DesktopWindow.BROWSER, SteamCyan) {
-                            activeWindow = DesktopWindow.BROWSER
-                            startMenuOpen = false
-                        }
-                        TaskbarIcon(Icons.Outlined.Speed, "Network", activeWindow == DesktopWindow.TASK_MANAGER, OnlineGreen) {
-                            activeWindow = DesktopWindow.TASK_MANAGER
-                            startMenuOpen = false
+                            activeWindow = DesktopWindow.BROWSER; startMenuOpen = false
                         }
                     }
 
-                    // System Tray
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Icon(Icons.Outlined.SignalWifi4Bar, contentDescription = "Wi-Fi", tint = primary, modifier = Modifier.size(16.dp))
+                    // Right System Tray: Cursor toggle + Keyboard toggle + Clock + Power
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        IconButton(
+                            onClick = { cursorEnabled = !cursorEnabled },
+                            modifier = Modifier.testTag("pc_cursor_toggle")
+                        ) {
+                            Icon(
+                                Icons.Rounded.Mouse,
+                                contentDescription = "Toggle mouse cursor",
+                                tint = if (cursorEnabled) primary else Color.Gray,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                if (activeWindow == null) activeWindow = DesktopWindow.NOTEPAD
+                                keyboardController?.show()
+                            },
+                            modifier = Modifier.testTag("pc_keyboard_toggle")
+                        ) {
+                            Icon(
+                                Icons.Rounded.Keyboard,
+                                contentDescription = "Show keyboard",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Icon(Icons.Outlined.SignalWifi4Bar, contentDescription = "Wi-Fi", tint = primary, modifier = Modifier.size(15.dp))
                         Column(horizontalAlignment = Alignment.End) {
                             Text(clock, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = Color.White)
                             Text(dateStr, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -500,6 +648,142 @@ fun CloudPcScreen(
                         }
                     }
                 }
+            }
+        }
+
+        // Virtual Touch-Controlled Windows Mouse Cursor Overlay
+        if (cursorEnabled) {
+            VirtualMouseCursor(
+                offset = cursorPos,
+                accent = primary
+            )
+        }
+    }
+}
+
+@Composable
+private fun VirtualMouseCursor(offset: Offset, accent: Color) {
+    Canvas(
+        modifier = Modifier
+            .offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }
+            .size(26.dp)
+    ) {
+        val pointer = Path().apply {
+            moveTo(2f, 2f)
+            lineTo(2f, 44f)
+            lineTo(13f, 34f)
+            lineTo(22f, 48f)
+            lineTo(28f, 44f)
+            lineTo(19f, 30f)
+            lineTo(34f, 30f)
+            close()
+        }
+        drawPath(pointer, color = Color.White)
+        drawPath(pointer, color = accent, style = Stroke(width = 2.6f, join = StrokeJoin.Round))
+    }
+}
+
+@Composable
+private fun RdpConnectionApp(
+    host: String,
+    port: String,
+    username: String,
+    statusMsg: String?,
+    testing: Boolean,
+    online: Boolean,
+    isRdpAppInstalled: Boolean,
+    onHostChange: (String) -> Unit,
+    onPortChange: (String) -> Unit,
+    onUserChange: (String) -> Unit,
+    onTestPort: () -> Unit,
+    onLaunchRdp: () -> Unit,
+    onOpenSunshine: () -> Unit,
+    onOpenUrl: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = DemoAmberBg,
+            border = BorderStroke(1.dp, DemoAmber.copy(alpha = 0.55f))
+        ) {
+            Text(
+                text = "Honest Note: Play Verse cannot host a free 6-hr Windows 10/11 Ultimate VM inside the APK. Connect your real Windows 10/11 PC (free with Tailscale) or a real cloud Windows PC below via Microsoft RDP.",
+                style = MaterialTheme.typography.bodySmall,
+                color = DemoAmber,
+                modifier = Modifier.padding(8.dp)
+            )
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = host,
+                onValueChange = onHostChange,
+                label = { Text("Windows IP / Hostname") },
+                singleLine = true,
+                modifier = Modifier.weight(2f).testTag("rdp_host_input"),
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = SteamCyan, focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+            )
+            OutlinedTextField(
+                value = port,
+                onValueChange = onPortChange,
+                label = { Text("Port") },
+                singleLine = true,
+                modifier = Modifier.weight(0.8f),
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = SteamCyan, focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+            )
+        }
+
+        OutlinedTextField(
+            value = username,
+            onValueChange = onUserChange,
+            label = { Text("Windows Username (password entered inside Microsoft RDP)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = SteamCyan, focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+        )
+
+        if (statusMsg != null) {
+            Text(
+                text = statusMsg,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (online) OnlineGreen else DemoAmber
+            )
+        }
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = onTestPort,
+                border = BorderStroke(1.dp, SteamCyan),
+                modifier = Modifier.weight(1f).testTag("rdp_test_btn")
+            ) {
+                Text(if (testing) "TESTING..." else "CHECK PORT", color = SteamCyan, style = MaterialTheme.typography.labelSmall)
+            }
+            Button(
+                onClick = onLaunchRdp,
+                colors = ButtonDefaults.buttonColors(containerColor = SteamCyan, contentColor = Color.Black),
+                modifier = Modifier.weight(1.3f).testTag("rdp_connect_btn")
+            ) {
+                Text(
+                    if (isRdpAppInstalled) "CONNECT RDP" else "GET WIN APP / RDP",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                )
+            }
+        }
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedButton(onClick = onOpenSunshine, modifier = Modifier.weight(1f)) {
+                Text("Sunshine PC", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            }
+            OutlinedButton(onClick = { onOpenUrl("https://shadow.tech/") }, modifier = Modifier.weight(1f)) {
+                Text("Shadow PC", style = MaterialTheme.typography.labelSmall, color = Color.White)
+            }
+            OutlinedButton(onClick = { onOpenUrl("https://www.microsoft.com/windows-365") }, modifier = Modifier.weight(1f)) {
+                Text("Win 365", style = MaterialTheme.typography.labelSmall, color = SteamCyan)
             }
         }
     }
@@ -518,10 +802,10 @@ private fun TaskbarIcon(
             .clip(RoundedCornerShape(8.dp))
             .background(if (active) Color.White.copy(alpha = 0.12f) else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 7.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(19.dp))
         Spacer(modifier = Modifier.height(2.dp))
         Box(
             modifier = Modifier
@@ -696,7 +980,8 @@ private fun BrowserHubApp(context: Context, onOpenSteam: () -> Unit) {
     val links = listOf(
         "Official Steam Login" to "https://steamcommunity.com/login/home/",
         "Microsoft 365 Web (Word / Excel / Docs)" to "https://www.office.com/",
-        "Google Drive / Docs" to "https://docs.google.com/",
+        "Windows 365 Cloud PC" to "https://www.microsoft.com/windows-365",
+        "Shadow PC (Real Windows 11 Gaming PC)" to "https://shadow.tech/",
         "NVIDIA GeForce NOW" to RealCloudServerCatalog.servers[0].webUrl,
         "Xbox Cloud Gaming (Forza Horizon 5)" to RealCloudServerCatalog.servers[1].webUrl,
         "Boosteroid (Steam GTA V / RDR2)" to RealCloudServerCatalog.servers[2].webUrl
@@ -761,7 +1046,7 @@ private fun TaskManagerApp(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onRunTest, modifier = Modifier.weight(1f)) { Text("Speed Test") }
-            OutlinedButton(onClick = onConnectHost, modifier = Modifier.weight(1f)) { Text("Real PC Host") }
+            OutlinedButton(onClick = onConnectHost, modifier = Modifier.weight(1f)) { Text("Sunshine PC") }
             OutlinedButton(onClick = onLaunchMoonlight, modifier = Modifier.weight(1f)) { Text("Moonlight") }
         }
     }

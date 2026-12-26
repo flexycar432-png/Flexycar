@@ -164,6 +164,52 @@ object LaunchBridge {
         }
     }
 
+    const val RDP_PACKAGE = "com.microsoft.rdc.androidx"
+
+    /**
+     * Launches the official Microsoft Remote Desktop / Windows App using the real rdp:// URI scheme.
+     * Never fakes a Windows VM session or handles passwords inside Play Verse.
+     */
+    fun launchRdpConnection(
+        context: Context,
+        host: String,
+        port: Int = 3389,
+        username: String = ""
+    ): LaunchResult {
+        val cleanHost = host.trim()
+        if (cleanHost.isEmpty()) {
+            return LaunchResult.Error("Enter a valid Windows PC IP or hostname first.")
+        }
+        val params = buildString {
+            append("full%20address=s:")
+            append(Uri.encode("$cleanHost:$port"))
+            if (username.isNotBlank()) {
+                append("&username=s:")
+                append(Uri.encode(username.trim()))
+            }
+        }
+        val rdpIntent = Intent(Intent.ACTION_VIEW, Uri.parse("rdp://$params"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        return try {
+            context.startActivity(rdpIntent)
+            LaunchResult.Launched("Opening RDP → $cleanHost:$port")
+        } catch (_: Exception) {
+            if (isPackageInstalled(context, RDP_PACKAGE)) {
+                val appIntent = context.packageManager.getLaunchIntentForPackage(RDP_PACKAGE)
+                if (appIntent != null) {
+                    appIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(appIntent)
+                    LaunchResult.Launched("Opening Windows / Remote Desktop app")
+                } else {
+                    LaunchResult.MissingApp("Windows App (Microsoft RDP)", RDP_PACKAGE)
+                }
+            } else {
+                LaunchResult.MissingApp("Windows App (Microsoft RDP)", RDP_PACKAGE)
+            }
+        }
+    }
+
     fun openPlayStore(context: Context, packageName: String) {
         val marketIntent = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName"))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
