@@ -1,73 +1,89 @@
 package com.example.ui.screens
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.BatteryManager
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.outlined.SignalWifi4Bar
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Speed
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.BatteryFull
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.ChatBubble
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.Computer
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Mail
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SignalWifi4Bar
 import androidx.compose.material.icons.rounded.SportsEsports
-import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.R
 import com.example.data.model.ConnectedInputDevices
 import com.example.data.model.GameEntity
 import com.example.data.model.HostStatusState
@@ -76,9 +92,8 @@ import com.example.data.model.SteamConnectionState
 import com.example.data.model.UserPreferences
 import com.example.ui.components.CloudHostSetupDialog
 import com.example.ui.components.PlayVerseArtworkImage
-import com.example.ui.components.StatusPill
+import com.example.ui.components.PlayVerseEmblem
 import com.example.ui.theme.DemoAmber
-import com.example.ui.theme.DemoAmberBg
 import com.example.ui.theme.ErrorCrimson
 import com.example.ui.theme.OnlineGreen
 import com.example.ui.theme.SteamCyan
@@ -87,20 +102,29 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private data class CloudPhoneAppTile(
+private enum class PhoneOverlayApp {
+    BROWSER,
+    GAMES_DRAWER,
+    SPEED_TEST,
+    DEVICE_INFO
+}
+
+private data class PhoneAppShortcut(
     val id: String,
     val label: String,
-    val icon: ImageVector? = null,
-    val artworkRes: Int? = null,
-    val imageUrl: String? = null,
-    val accent: Color,
-    val onTap: () -> Unit
+    val bgColor: Color,
+    val onTap: () -> Unit,
+    val iconContent: @Composable () -> Unit
 )
 
 /**
- * Full-screen virtual Cloud Phone interface inside Play Verse.
- * Honestly labeled DEMO CLOUD PHONE when no live Sunshine/Moonlight host is connected,
- * while launching real Steam Link, Moonlight, speed tests, and controller HUD directly.
+ * Full-screen "Cloud Phone Demo" filling 100% of the user's real mobile display.
+ * Styled after the clean Pixel/Android home screen from the user's screenshot:
+ * - Luminous horizon-blue to obsidian abstract wallpaper
+ * - Live date header & real device battery % status bar
+ * - Gmail, Photos, YouTube, Steam Link, Moonlight, Settings, Games & Chrome
+ * - Bottom dock (Phone, Messages, Chrome, Play Verse) + Google Search bar
+ * - Real embedded WebView for Chrome/YouTube/Gmail/Search (stays INSIDE Cloud Phone!)
  */
 @Composable
 fun CloudPhoneScreen(
@@ -111,28 +135,45 @@ fun CloudPhoneScreen(
     networkTestState: NetworkTestState,
     connectedDevices: ConnectedInputDevices,
     onOpenGameDetails: (GameEntity) -> Unit,
-    onOpenGamepadTest: (GameEntity) -> Unit,
     onLaunchSteamLink: () -> Unit,
     onLaunchMoonlight: () -> Unit,
+    onOpenGamepadTest: (GameEntity) -> Unit,
     onRunSpeedTest: () -> Unit,
     onSaveCloudHost: (url: String, name: String, uuid: String) -> Unit,
     onExit: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    BackHandler(onBack = onExit)
+    val context = LocalContext.current
+    val batteryMgr = remember(context) { context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager }
+    var currentTime by remember { mutableStateOf(formatPhoneClock()) }
+    var currentDate by remember { mutableStateOf(formatPhoneDate()) }
+    var batteryPct by remember {
+        mutableIntStateOf(batteryMgr.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).coerceIn(1, 100))
+    }
 
-    val primary = MaterialTheme.colorScheme.primary
-    val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
-    var clockText by remember { mutableStateOf(currentClock()) }
-    var showSpeedOverlay by remember { mutableStateOf(false) }
-    var showRecentsOverlay by remember { mutableStateOf(false) }
+    var activeOverlay by remember { mutableStateOf<PhoneOverlayApp?>(null) }
+    var browserUrl by remember { mutableStateOf("https://www.google.com/") }
+    var browserTitle by remember { mutableStateOf("Chrome") }
     var showHostDialog by remember { mutableStateOf(false) }
+    var searchText by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         while (true) {
-            clockText = currentClock()
+            currentTime = formatPhoneClock()
+            currentDate = formatPhoneDate()
+            batteryPct = batteryMgr.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).coerceIn(1, 100)
             delay(15_000)
         }
+    }
+
+    fun openPhoneWeb(url: String, title: String) {
+        browserUrl = url
+        browserTitle = title
+        activeOverlay = PhoneOverlayApp.BROWSER
+    }
+
+    BackHandler {
+        if (activeOverlay != null) activeOverlay = null else onExit()
     }
 
     if (showHostDialog) {
@@ -145,420 +186,371 @@ fun CloudPhoneScreen(
         )
     }
 
-    val featuredApps = remember(allGames, primary, mutedColor) {
-        val topGames = allGames.take(4).map { game ->
-            CloudPhoneAppTile(
-                id = "cp_${game.id}",
-                label = when (game.id) {
-                    "gta_v" -> "GTA V"
-                    "forza_horizon_5" -> "Forza 5"
-                    "rdr2" -> "RDR 2"
-                    "cyberpunk_2077" -> "Cyberpunk"
-                    else -> game.title
-                },
-                artworkRes = game.drawableRes,
-                imageUrl = game.steamCoverUrl,
-                accent = Color(game.accentHex),
-                onTap = { onOpenGameDetails(game) }
-            )
-        }
-        val utilities = listOf(
-            CloudPhoneAppTile(
-                id = "cp_steam",
-                label = "Steam Link",
-                icon = Icons.Rounded.Computer,
-                accent = SteamCyan,
-                onTap = onLaunchSteamLink
-            ),
-            CloudPhoneAppTile(
-                id = "cp_moonlight",
-                label = "Moonlight",
-                icon = Icons.Rounded.CloudQueue,
-                accent = primary,
-                onTap = onLaunchMoonlight
-            ),
-            CloudPhoneAppTile(
-                id = "cp_gamepad",
-                label = "Controller",
-                icon = Icons.Rounded.SportsEsports,
-                accent = OnlineGreen,
-                onTap = {
-                    val target = allGames.firstOrNull() ?: return@CloudPhoneAppTile
-                    onOpenGamepadTest(target)
-                }
-            ),
-            CloudPhoneAppTile(
-                id = "cp_speed",
-                label = "Speed Test",
-                icon = Icons.Outlined.Speed,
-                accent = DemoAmber,
-                onTap = {
-                    showSpeedOverlay = true
-                    onRunSpeedTest()
-                }
-            ),
-            CloudPhoneAppTile(
-                id = "cp_settings",
-                label = "Host Setup",
-                icon = Icons.Rounded.Settings,
-                accent = mutedColor,
-                onTap = { showHostDialog = true }
-            )
-        )
-        topGames + utilities
-    }
-
     val isLiveHost = hostStatus is HostStatusState.Online && !prefs.demoModeEnabled
+
+    val homeApps = remember(allGames) {
+        listOf(
+            PhoneAppShortcut("cp_gmail", "Gmail", Color.White, { openPhoneWeb("https://mail.google.com/", "Gmail") }) {
+                Icon(Icons.Rounded.Mail, contentDescription = "Gmail", tint = Color(0xFFEA4335), modifier = Modifier.size(28.dp))
+            },
+            PhoneAppShortcut("cp_photos", "Photos", Color.White, {
+                runCatching {
+                    context.startActivity(Intent(Intent.ACTION_VIEW).apply {
+                        type = "image/*"
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    })
+                }.onFailure { openPhoneWeb("https://photos.google.com/", "Photos") }
+            }) {
+                Icon(Icons.Rounded.PhotoLibrary, contentDescription = "Photos", tint = Color(0xFF4285F4), modifier = Modifier.size(28.dp))
+            },
+            PhoneAppShortcut("cp_youtube", "YouTube", Color.White, { openPhoneWeb("https://m.youtube.com/", "YouTube") }) {
+                PcAppIcon("pc_youtube", size = 34.dp)
+            },
+            PhoneAppShortcut("cp_steam", "Steam Link", Color(0xFF1B2838), onLaunchSteamLink) {
+                PcAppIcon("pc_steam", size = 34.dp)
+            },
+            PhoneAppShortcut("cp_moonlight", "Moonlight", Color(0xFF0E2118), onLaunchMoonlight) {
+                Icon(Icons.Rounded.CloudQueue, contentDescription = "Moonlight", tint = OnlineGreen, modifier = Modifier.size(28.dp))
+            },
+            PhoneAppShortcut("cp_controller", "Controller", Color(0xFF10242E), {
+                allGames.firstOrNull()?.let(onOpenGamepadTest)
+            }) {
+                Icon(Icons.Rounded.SportsEsports, contentDescription = "Controller", tint = SteamCyan, modifier = Modifier.size(28.dp))
+            },
+            PhoneAppShortcut("cp_speed", "Speed Test", Color(0xFF231D0F), {
+                activeOverlay = PhoneOverlayApp.SPEED_TEST
+                onRunSpeedTest()
+            }) {
+                Icon(Icons.Outlined.Speed, contentDescription = "Speed Test", tint = DemoAmber, modifier = Modifier.size(28.dp))
+            },
+            PhoneAppShortcut("cp_settings", "Settings", Color(0xFF1B242B), { activeOverlay = PhoneOverlayApp.DEVICE_INFO }) {
+                Icon(Icons.Outlined.Settings, contentDescription = "Device Info", tint = Color(0xFFB0BEC5), modifier = Modifier.size(28.dp))
+            }
+        )
+    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black)
     ) {
-        // Virtual Cloud Phone full-bleed wallpaper
-        PlayVerseArtworkImage(
-            drawableRes = R.drawable.img_card_cyber_night,
-            contentDescription = "Cloud Phone wallpaper",
-            modifier = Modifier
-                .fillMaxSize()
-                .alpha(0.45f)
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color.Black.copy(alpha = 0.72f),
-                            Color(0xFF040D07).copy(alpha = 0.55f),
-                            Color.Black.copy(alpha = 0.94f)
-                        )
-                    )
-                )
-        )
+        // Luminous blue-horizon-to-obsidian Pixel-style abstract wallpaper (matches user screenshot)
+        CloudPhoneHorizonWallpaper(modifier = Modifier.fillMaxSize())
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .displayCutoutPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 18.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Virtual Phone Status Bar
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Top Status Bar + Date + Demo badge
+            Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        text = clockText,
-                        style = MaterialTheme.typography.labelLarge,
+                        text = currentTime,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
                         color = Color.White
                     )
-                    StatusPill(
-                        text = if (isLiveHost) "LIVE HOST • ${(hostStatus as HostStatusState.Online).latencyMs}ms" else "DEMO CLOUD PHONE",
-                        dotColor = if (isLiveHost) OnlineGreen else DemoAmber,
-                        containerColor = if (isLiveHost) MaterialTheme.colorScheme.secondaryContainer else DemoAmberBg,
-                        textColor = if (isLiveHost) OnlineGreen else DemoAmber
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Outlined.SignalWifi4Bar, contentDescription = "Network", tint = primary, modifier = Modifier.size(16.dp))
-                    Icon(Icons.Rounded.BatteryFull, contentDescription = "Virtual power", tint = Color.White, modifier = Modifier.size(16.dp))
-                    IconButton(
-                        onClick = onExit,
-                        modifier = Modifier.testTag("cloud_phone_exit_btn")
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = Color.Black.copy(alpha = 0.42f),
+                        border = BorderStroke(0.6.dp, if (isLiveHost) OnlineGreen else DemoAmber.copy(alpha = 0.65f))
                     ) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Exit Cloud Phone", tint = Color.White, modifier = Modifier.size(20.dp))
-                    }
-                }
-            }
-
-            // Virtual Cloud Phone Home Clock & Specs Widget
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    text = clockText,
-                    style = MaterialTheme.typography.displayLarge.copy(
-                        fontSize = 44.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 2.sp
-                    ),
-                    color = Color.White
-                )
-                Text(
-                    text = "PLAY VERSE  •  VIRTUAL CLOUD PHONE",
-                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 2.sp),
-                    color = primary
-                )
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color.Black.copy(alpha = 0.62f),
-                    border = BorderStroke(1.dp, primary.copy(alpha = 0.35f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        SpecMini("MODE", if (isLiveHost) "LIVE" else "DEMO", if (isLiveHost) OnlineGreen else DemoAmber)
-                        SpecMini("RES", prefs.defaultQuality.label, primary)
-                        SpecMini("INPUT", if (connectedDevices.hasGamepad) "PAD" else "TOUCH", SteamCyan)
-                        SpecMini("STEAM", if (steamState is SteamConnectionState.Connected) "ON" else "OFF", SteamCyan)
-                    }
-                }
-                if (!isLiveHost) {
-                    Text(
-                        text = "Local preview shell — connect a Sunshine/Moonlight host or Steam Link to stream real remote sessions.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 12.dp)
-                    )
-                }
-            }
-
-            // Virtual Phone App Icon Grid
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentPadding = PaddingValues(vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(featuredApps, key = { it.id }) { app ->
-                    Column(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable(onClick = app.onTap)
-                            .padding(vertical = 4.dp)
-                            .testTag(app.id),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(64.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(Color(0xFF101814))
-                                .border(1.5.dp, app.accent.copy(alpha = 0.72f), RoundedCornerShape(18.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (app.artworkRes != null) {
-                                PlayVerseArtworkImage(
-                                    drawableRes = app.artworkRes,
-                                    imageUrl = app.imageUrl,
-                                    contentDescription = app.label,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else if (app.icon != null) {
-                                Icon(
-                                    imageVector = app.icon,
-                                    contentDescription = app.label,
-                                    tint = app.accent,
-                                    modifier = Modifier.size(30.dp)
-                                )
-                            }
-                        }
                         Text(
-                            text = app.label,
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            text = if (isLiveHost) "LIVE HOST" else "CLOUD PHONE DEMO",
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isLiveHost) OnlineGreen else DemoAmber,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Icon(Icons.Rounded.SignalWifi4Bar, contentDescription = "Wi-Fi", tint = Color.White, modifier = Modifier.size(15.dp))
+                        Icon(Icons.Rounded.BatteryChargingFull, contentDescription = "Battery", tint = Color.White, modifier = Modifier.size(16.dp))
+                        Text("$batteryPct%", fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Color.White)
+                    }
                 }
+
+                // Live Date Header (matches screenshot top-left style)
+                Text(
+                    text = currentDate,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color.White.copy(alpha = 0.95f),
+                    modifier = Modifier.padding(top = 6.dp)
+                )
             }
 
-            // Virtual Android Phone Bottom Dock + Navigation Buttons
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
-                    color = Color.Black.copy(alpha = 0.65f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            // Center/Lower App Icons Grid (Gmail, Photos, YouTube + Cloud Gaming apps)
+            Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(4),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                    modifier = Modifier.fillMaxWidth().height(190.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(onClick = { showHostDialog = true }) {
-                            Icon(Icons.Rounded.Settings, contentDescription = "Host Settings", tint = Color.White)
-                        }
-                        IconButton(onClick = onLaunchSteamLink) {
-                            Icon(Icons.Rounded.Computer, contentDescription = "Steam Link", tint = SteamCyan)
-                        }
-                        IconButton(onClick = onLaunchMoonlight) {
-                            Icon(Icons.Rounded.CloudQueue, contentDescription = "Moonlight", tint = primary)
-                        }
-                        IconButton(onClick = { showSpeedOverlay = true; onRunSpeedTest() }) {
-                            Icon(Icons.Outlined.Speed, contentDescription = "Speed Test", tint = DemoAmber)
+                    items(homeApps, key = { it.id }) { app ->
+                        Column(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(onClick = app.onTap)
+                                .padding(vertical = 2.dp)
+                                .testTag(app.id),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(54.dp)
+                                    .clip(CircleShape)
+                                    .background(app.bgColor),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                app.iconContent()
+                            }
+                            Text(
+                                text = app.label,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center
+                            )
                         }
                     }
                 }
 
-                // Virtual Android 3-button nav strip (Back / Home / Recents)
+                // Bottom Dock: Phone, Messages, Chrome (in-app WebView), Play Verse (Games drawer)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = {
-                        when {
-                            showSpeedOverlay -> showSpeedOverlay = false
-                            showRecentsOverlay -> showRecentsOverlay = false
-                            else -> onExit()
+                    DockCircleButton(Color.White, "Phone", "cp_dock_phone", {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         }
                     }) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Virtual Back", tint = Color.White.copy(alpha = 0.85f))
+                        Icon(Icons.Rounded.Call, contentDescription = "Phone", tint = Color(0xFF1A73E8), modifier = Modifier.size(26.dp))
                     }
-                    IconButton(onClick = {
-                        showSpeedOverlay = false
-                        showRecentsOverlay = false
+                    DockCircleButton(Color.White, "Messages", "cp_dock_messages", {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("sms:")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }
                     }) {
-                        Icon(Icons.Rounded.Home, contentDescription = "Virtual Home", tint = primary)
+                        Icon(Icons.Rounded.ChatBubble, contentDescription = "Messages", tint = Color(0xFF1A73E8), modifier = Modifier.size(24.dp))
                     }
-                    IconButton(onClick = { showRecentsOverlay = !showRecentsOverlay }) {
-                        Icon(Icons.Rounded.ViewAgenda, contentDescription = "Virtual Apps", tint = Color.White.copy(alpha = 0.85f))
+                    DockCircleButton(Color.White, "Chrome", "cp_dock_chrome", {
+                        openPhoneWeb("https://www.google.com/", "Google Chrome")
+                    }) {
+                        PcAppIcon("pc_chrome", size = 34.dp)
                     }
-                }
-            }
-        }
-
-        // Inline Live Speed Test Overlay inside Cloud Phone
-        AnimatedVisibility(
-            visible = showSpeedOverlay,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.align(Alignment.Center)
-        ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp),
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.5.dp, primary)
-            ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Cloud Phone Speed Test", style = MaterialTheme.typography.titleMedium, color = primary)
-                        IconButton(onClick = { showSpeedOverlay = false }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White)
-                        }
-                    }
-                    when (networkTestState) {
-                        is NetworkTestState.Running -> {
-                            LinearProgressIndicator(
-                                progress = { networkTestState.progress },
-                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(999.dp)),
-                                color = primary
-                            )
-                            Text(networkTestState.phase, style = MaterialTheme.typography.bodySmall)
-                        }
-                        is NetworkTestState.Completed -> {
-                            val m = networkTestState.metrics
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                SpecMini("PING", "${m.pingMs}ms", primary)
-                                SpecMini("JITTER", "${m.jitterMs}ms", Color.White)
-                                SpecMini("DOWN", "${"%.1f".format(m.downloadMbps)}Mbps", OnlineGreen)
-                            }
-                            Text(m.verdict, style = MaterialTheme.typography.bodySmall, color = OnlineGreen)
-                        }
-                        is NetworkTestState.Failed -> {
-                            Text(networkTestState.reason, style = MaterialTheme.typography.bodySmall, color = ErrorCrimson)
-                        }
-                        NetworkTestState.Idle -> {
-                            Text("Tap Run Test to measure live latency and download speed.", style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                    Button(
-                        onClick = onRunSpeedTest,
-                        colors = ButtonDefaults.buttonColors(containerColor = primary, contentColor = MaterialTheme.colorScheme.onPrimary),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("RUN AGAIN")
+                    DockCircleButton(Color(0xFF0B140E), "Play Verse", "cp_dock_playverse", {
+                        activeOverlay = PhoneOverlayApp.GAMES_DRAWER
+                    }) {
+                        PlayVerseEmblem(size = 28.dp)
                     }
                 }
-            }
-        }
 
-        // Virtual Recents / Quick Switcher Overlay
-        AnimatedVisibility(
-            visible = showRecentsOverlay,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.align(Alignment.Center)
-        ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp),
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, SteamCyan)
-            ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                // Bottom Google Search Pill (opens search right inside in-app Chrome WebView!)
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color(0xFF222428).copy(alpha = 0.92f),
+                    border = BorderStroke(0.6.dp, Color.White.copy(alpha = 0.14f)),
+                    modifier = Modifier.fillMaxWidth().height(50.dp)
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Rounded.Apps, contentDescription = null, tint = SteamCyan)
-                            Text("Quick App Switcher", style = MaterialTheme.typography.titleMedium)
-                        }
-                        IconButton(onClick = { showRecentsOverlay = false }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White)
-                        }
-                    }
-                    allGames.take(3).forEach { game ->
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { showRecentsOverlay = false; onOpenGameDetails(game) },
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        Text("G", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF4285F4))
+                        BasicTextField(
+                            value = searchText,
+                            onValueChange = { searchText = it },
+                            singleLine = true,
+                            textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
+                            cursorBrush = SolidColor(Color(0xFF4285F4)),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = {
+                                val q = searchText.trim()
+                                val url = if (q.isEmpty()) "https://www.google.com/"
+                                else "https://www.google.com/search?q=${Uri.encode(q)}"
+                                openPhoneWeb(url, "Search")
+                            }),
+                            decorationBox = { inner ->
+                                if (searchText.isEmpty()) {
+                                    Text("Search Google...", color = Color.LightGray.copy(alpha = 0.7f), fontSize = 14.sp)
+                                }
+                                inner()
+                            },
+                            modifier = Modifier.weight(1f).testTag("cp_google_search")
+                        )
+                        IconButton(
+                            onClick = {
+                                val q = searchText.trim()
+                                val url = if (q.isEmpty()) "https://www.google.com/"
+                                else "https://www.google.com/search?q=${Uri.encode(q)}"
+                                openPhoneWeb(url, "Search")
+                            },
+                            modifier = Modifier.size(36.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Icon(Icons.Rounded.PhoneAndroid, contentDescription = null, tint = primary)
-                                Text(game.title, style = MaterialTheme.typography.titleSmall, color = Color.White)
-                            }
+                            Icon(Icons.Rounded.Search, contentDescription = "Search", tint = Color.White, modifier = Modifier.size(20.dp))
+                        }
+                        Icon(Icons.Rounded.Mic, contentDescription = "Voice search", tint = Color(0xFF34A853), modifier = Modifier.size(20.dp))
+                    }
+                }
+
+                // Navigation Gesture Bar (Back / Home / Exit)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = { if (activeOverlay != null) activeOverlay = null else onExit() }) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(20.dp))
+                    }
+                    Box(
+                        modifier = Modifier
+                            .width(108.dp)
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.82f))
+                            .clickable { activeOverlay = null }
+                    )
+                    IconButton(onClick = onExit, modifier = Modifier.testTag("cp_exit_btn")) {
+                        Icon(Icons.Outlined.Home, contentDescription = "Exit Cloud Phone", tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(20.dp))
+                    }
+                }
+            }
+        }
+
+        // Full-Screen In-Phone App Overlays (Browser stays INSIDE Cloud Phone!)
+        androidx.compose.animation.AnimatedVisibility(
+            visible = activeOverlay != null,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
+        ) {
+            Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF13161A)) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().background(Color(0xFF1E2228)).padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = when (activeOverlay) {
+                                PhoneOverlayApp.BROWSER -> browserTitle
+                                PhoneOverlayApp.GAMES_DRAWER -> "Play Verse Games (${allGames.size})"
+                                PhoneOverlayApp.SPEED_TEST -> "Cloud Network Test"
+                                PhoneOverlayApp.DEVICE_INFO -> "Cloud Phone Specs & Settings"
+                                null -> ""
+                            },
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp
+                        )
+                        IconButton(onClick = { activeOverlay = null }) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White)
                         }
                     }
-                    Button(
-                        onClick = onExit,
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = Color.White),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Exit Full-Screen Cloud Phone")
+                    Box(modifier = Modifier.fillMaxSize().weight(1f)) {
+                        when (activeOverlay) {
+                            PhoneOverlayApp.BROWSER -> InAppWebBrowser(
+                                initialUrl = browserUrl,
+                                isDark = true,
+                                brandAccent = SteamCyan
+                            )
+                            PhoneOverlayApp.GAMES_DRAWER -> LazyVerticalGrid(
+                                columns = GridCells.Fixed(2),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.fillMaxSize().padding(12.dp)
+                            ) {
+                                items(allGames, key = { "cpg_${it.id}" }) { game ->
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = Color(0xFF1E242B),
+                                        modifier = Modifier.clickable {
+                                            activeOverlay = null
+                                            onOpenGameDetails(game)
+                                        }
+                                    ) {
+                                        Column {
+                                            PlayVerseArtworkImage(
+                                                drawableRes = game.drawableRes,
+                                                imageUrl = game.steamCoverUrl,
+                                                contentDescription = game.title,
+                                                modifier = Modifier.fillMaxWidth().height(92.dp)
+                                            )
+                                            Column(modifier = Modifier.padding(8.dp)) {
+                                                Text(game.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text(game.platformEnum.label, color = SteamCyan, fontSize = 10.sp)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            PhoneOverlayApp.SPEED_TEST -> Column(
+                                modifier = Modifier.fillMaxSize().padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                when (networkTestState) {
+                                    is NetworkTestState.Running -> {
+                                        LinearProgressIndicator(progress = { networkTestState.progress }, modifier = Modifier.fillMaxWidth(), color = SteamCyan)
+                                        Text(networkTestState.phase, color = Color.White)
+                                    }
+                                    is NetworkTestState.Completed -> {
+                                        val m = networkTestState.metrics
+                                        Text("Ping: ${m.pingMs} ms • Jitter: ${m.jitterMs} ms", color = OnlineGreen, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                        Text("Download: ${"%.1f".format(m.downloadMbps)} Mbps", color = Color.White, fontSize = 14.sp)
+                                        Text(m.verdict, color = Color.LightGray, fontSize = 13.sp)
+                                    }
+                                    is NetworkTestState.Failed -> Text(networkTestState.reason, color = ErrorCrimson)
+                                    NetworkTestState.Idle -> Text("Tap below to test streaming speed.", color = Color.LightGray)
+                                }
+                                Button(onClick = onRunSpeedTest, colors = ButtonDefaults.buttonColors(containerColor = SteamCyan, contentColor = Color.Black)) {
+                                    Text("Run Speed Test Again")
+                                }
+                                OutlinedButton(onClick = { showHostDialog = true }) {
+                                    Text("Configure Cloud Host (Sunshine)", color = Color.White)
+                                }
+                            }
+                            PhoneOverlayApp.DEVICE_INFO -> {
+                                val hw = remember(context) { collectDeviceHardwareStats(context) }
+                                Column(
+                                    modifier = Modifier.fillMaxSize().padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Text("Cloud Phone Demo — Real Device Hardware", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+                                    Text("Model: ${hw.deviceName}", color = Color.White, fontSize = 12.sp)
+                                    Text("CPU: ${hw.cpuSummary}", color = Color.LightGray, fontSize = 12.sp)
+                                    Text("RAM: ${hw.ramSummary}", color = OnlineGreen, fontSize = 12.sp)
+                                    Text("Storage: ${hw.storageSummary}", color = SteamCyan, fontSize = 12.sp)
+                                    Text("Display: ${hw.displaySummary}", color = Color.LightGray, fontSize = 12.sp)
+                                    Text("Battery: $batteryPct% • Android ${hw.androidVersion}", color = Color.LightGray, fontSize = 12.sp)
+                                    Text(
+                                        "Input: Mouse=${if (connectedDevices.hasMouse) "Yes" else "Touch"} • KB=${if (connectedDevices.hasKeyboard) "Yes" else "Touch"} • Gamepad=${if (connectedDevices.hasGamepad) "Yes" else "None"}",
+                                        color = Color.LightGray,
+                                        fontSize = 11.sp
+                                    )
+                                    OutlinedButton(onClick = { showHostDialog = true }) {
+                                        Text("Pair Real Cloud Host", color = SteamCyan)
+                                    }
+                                }
+                            }
+                            null -> Unit
+                        }
                     }
                 }
             }
@@ -567,12 +559,61 @@ fun CloudPhoneScreen(
 }
 
 @Composable
-private fun SpecMini(label: String, value: String, color: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = color)
+private fun DockCircleButton(
+    bgColor: Color,
+    contentDescription: String,
+    tag: String,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(54.dp)
+            .clip(CircleShape)
+            .background(bgColor)
+            .border(1.dp, if (bgColor == Color.White) Color.Transparent else OnlineGreen.copy(alpha = 0.65f), CircleShape)
+            .clickable(onClick = onClick)
+            .testTag(tag),
+        contentAlignment = Alignment.Center
+    ) {
+        content()
     }
 }
 
-private fun currentClock(): String =
-    SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+@Composable
+private fun CloudPhoneHorizonWallpaper(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color(0xFFEDF3FD), Color(0xFFB3C8EC), Color(0xFF141824), Color(0xFF010205), Color.Black)
+            )
+        )
+        val wave = Path().apply {
+            moveTo(0f, h * 0.28f)
+            cubicTo(w * 0.35f, h * 0.36f, w * 0.55f, h * 0.14f, w, h * 0.12f)
+            lineTo(w, h)
+            lineTo(0f, h)
+            close()
+        }
+        drawPath(
+            path = wave,
+            brush = Brush.verticalGradient(
+                colors = listOf(Color(0xFF050810), Color(0xFF000103), Color.Black),
+                startY = h * 0.12f,
+                endY = h * 0.65f
+            )
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFF28559A).copy(alpha = 0.35f), Color.Transparent),
+                center = Offset(w * 0.4f, h * 0.85f),
+                radius = w * 0.7f
+            )
+        )
+    }
+}
+
+private fun formatPhoneClock(): String = SimpleDateFormat("h:mm", Locale.getDefault()).format(Date())
+private fun formatPhoneDate(): String = SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(Date())

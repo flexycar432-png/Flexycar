@@ -334,13 +334,13 @@ fun HomeScreen(
                         }
                         Column {
                             Text(
-                                text = "CLOUD PHONE",
-                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 11.sp),
+                                text = "CLOUD PHONE DEMO",
+                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 10.sp),
                                 color = MaterialTheme.colorScheme.primary,
                                 maxLines = 1
                             )
                             Text(
-                                text = "Virtual mobile",
+                                text = "Full-screen phone",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1

@@ -15,9 +15,11 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -40,6 +42,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ClearAll
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
@@ -53,6 +56,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.CropSquare
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Mouse
@@ -65,8 +69,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -75,7 +77,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -100,6 +104,7 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -110,6 +115,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.example.data.launch.LaunchBridge
 import com.example.data.model.ConnectedInputDevices
 import com.example.data.model.GameEntity
@@ -127,14 +133,43 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import kotlin.math.roundToInt
 
+private data class WinInstance(
+    val id: DesktopWindow,
+    val isMinimized: Boolean = false,
+    val isMaximized: Boolean = false,
+    val offsetX: Float = 246f,
+    val offsetY: Float = 18f,
+    val widthDp: Float = 430f,
+    val heightDp: Float = 258f,
+    val zOrder: Int = 1,
+    val initialUrl: String = "https://www.google.com/"
+)
+
+private fun iconForWindow(win: DesktopWindow): String = when (win) {
+    DesktopWindow.THIS_PC -> "pc_this_pc"
+    DesktopWindow.RECYCLE_BIN -> "pc_recycle_bin"
+    DesktopWindow.STORE -> "pc_ms_store"
+    DesktopWindow.CHROME -> "pc_chrome"
+    DesktopWindow.EDGE -> "pc_edge"
+    DesktopWindow.YOUTUBE -> "pc_youtube"
+    DesktopWindow.NOTEPAD -> "pc_notepad"
+    DesktopWindow.CALCULATOR -> "pc_calc"
+    DesktopWindow.PAINT -> "pc_paint"
+    DesktopWindow.TERMINAL -> "pc_terminal"
+    DesktopWindow.MY_GAMES -> "pc_explorer"
+    DesktopWindow.RDP -> "pc_rdp"
+    DesktopWindow.TASK_MANAGER -> "pc_task"
+    DesktopWindow.SETTINGS -> "pc_settings"
+}
+
 /**
- * Authentic Windows 11-inspired Cloud PC desktop workspace (zero neon styling):
- * - Real multi-color PC icons (Chrome, Edge, YouTube, MS Store, This PC, Recycle Bin, Paint, Terminal, Settings)
- * - In-app embedded WebView for Chrome, Edge, YouTube & Microsoft 365 (stays INSIDE Cloud PC!)
- * - Working persistent Desktop files/folders, Recycle Bin, Right-click/long-press context menu
- * - A-to-Z Windows 11 Settings (System, Devices, Network, Personalization, Apps, Accounts, Time, Gaming, Update)
- * - Light/Dark Fluent Mica theme & working window Maximize / Restore / Close buttons
- * - Single custom cursor hiding Android's default white pointer when a mouse connects
+ * Windows 11-inspired Cloud PC with TRUE multi-window floating manager:
+ * - Multiple windows open at once, draggable title bars, resizable bottom-right grip
+ * - Keep-alive Minimize (YouTube / Chrome / Notepad NEVER lose tabs or state when minimized!)
+ * - Maximize / Restore / Close / Close All windows
+ * - Real embedded WebView (Chrome, Edge, YouTube, MS Store links stay inside Cloud PC)
+ * - Real CPU/RAM/Storage/Battery specs in Settings & Task Manager
+ * - Authentic multi-color PC icons & zero neon styling
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -154,6 +189,7 @@ fun CloudPcScreen(
 ) {
     val context = LocalContext.current
     val view = LocalView.current
+    val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val keyboardController = LocalSoftwareKeyboardController.current
     val isLiveHost = hostStatus is HostStatusState.Online && !prefs.demoModeEnabled
@@ -181,9 +217,10 @@ fun CloudPcScreen(
     var wallpaperIndex by remember { mutableIntStateOf(CloudPcStorage.loadWallpaperIndex(pcPrefs)) }
     val palette = remember(themeMode) { winPalette(themeMode == PcThemeMode.DARK) }
 
-    var activeWindow by remember { mutableStateOf<DesktopWindow?>(null) }
-    var windowMaximized by remember { mutableStateOf(false) }
-    var browserTargetUrl by remember { mutableStateOf("https://www.google.com/") }
+    // Multi-window state list (minimized windows STAY composed & alive!)
+    val openWindows = remember { mutableStateListOf<WinInstance>() }
+    var topZ by remember { mutableIntStateOf(1) }
+
     var startMenuOpen by remember { mutableStateOf(false) }
     var searchOpen by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
@@ -232,36 +269,102 @@ fun CloudPcScreen(
         CloudPcStorage.saveUserItems(pcPrefs, next)
     }
 
+    fun bringToFront(id: DesktopWindow) {
+        val idx = openWindows.indexOfFirst { it.id == id }
+        if (idx >= 0) {
+            topZ++
+            openWindows[idx] = openWindows[idx].copy(isMinimized = false, zOrder = topZ)
+        }
+    }
+
+    fun openWindow(win: DesktopWindow, customUrl: String? = null) {
+        startMenuOpen = false
+        searchOpen = false
+        contextMenuPos = null
+        selectedItemForMenu = null
+        val defaultUrl = customUrl ?: when (win) {
+            DesktopWindow.CHROME -> "https://www.google.com/"
+            DesktopWindow.EDGE -> "https://www.office.com/"
+            DesktopWindow.YOUTUBE -> "https://m.youtube.com/"
+            else -> "https://www.google.com/"
+        }
+        val idx = openWindows.indexOfFirst { it.id == win }
+        topZ++
+        if (idx >= 0) {
+            val cur = openWindows[idx]
+            openWindows[idx] = cur.copy(
+                isMinimized = false,
+                zOrder = topZ,
+                initialUrl = if (customUrl != null) customUrl else cur.initialUrl
+            )
+        } else {
+            val cascade = (openWindows.size % 4) * 18f
+            val compactW = when (win) {
+                DesktopWindow.CALCULATOR -> 240f
+                DesktopWindow.YOUTUBE, DesktopWindow.CHROME, DesktopWindow.EDGE -> 450f
+                else -> 430f
+            }
+            val compactH = when (win) {
+                DesktopWindow.CALCULATOR -> 265f
+                else -> 252f
+            }
+            openWindows.add(
+                WinInstance(
+                    id = win,
+                    offsetX = 242f + cascade,
+                    offsetY = 14f + cascade,
+                    widthDp = compactW,
+                    heightDp = compactH,
+                    zOrder = topZ,
+                    initialUrl = defaultUrl
+                )
+            )
+        }
+    }
+
+    fun toggleTaskbarWindow(win: DesktopWindow) {
+        val existing = openWindows.firstOrNull { it.id == win }
+        val highestVisibleZ = openWindows.filter { !it.isMinimized }.maxOfOrNull { it.zOrder } ?: -1
+        if (existing == null) {
+            openWindow(win)
+        } else if (existing.isMinimized || existing.zOrder < highestVisibleZ) {
+            bringToFront(win)
+        } else {
+            // Clicking the active frontmost taskbar icon minimizes it WITHOUT losing its tab/state!
+            val idx = openWindows.indexOfFirst { it.id == win }
+            if (idx >= 0) openWindows[idx] = existing.copy(isMinimized = true)
+        }
+    }
+
+    fun minimizeWindow(win: DesktopWindow) {
+        val idx = openWindows.indexOfFirst { it.id == win }
+        if (idx >= 0) openWindows[idx] = openWindows[idx].copy(isMinimized = true)
+    }
+
+    fun toggleMaximize(win: DesktopWindow) {
+        val idx = openWindows.indexOfFirst { it.id == win }
+        if (idx >= 0) {
+            topZ++
+            val cur = openWindows[idx]
+            openWindows[idx] = cur.copy(isMaximized = !cur.isMaximized, isMinimized = false, zOrder = topZ)
+        }
+    }
+
+    fun closeWindow(win: DesktopWindow) {
+        openWindows.removeAll { it.id == win }
+    }
+
+    fun closeAllWindows() {
+        openWindows.clear()
+        startMenuOpen = false
+        contextMenuPos = null
+    }
+
     fun triggerRefresh() {
         contextMenuPos = null
         selectedItemForMenu = null
         desktopRefreshing = true
-        scope.launch {
-            delay(200)
-            desktopRefreshing = false
-        }
-    }
-
-    fun openInAppBrowser(url: String, window: DesktopWindow = DesktopWindow.CHROME) {
-        browserTargetUrl = url
-        activeWindow = window
-        startMenuOpen = false
-        searchOpen = false
-        contextMenuPos = null
-    }
-
-    fun openWindow(win: DesktopWindow) {
-        when (win) {
-            DesktopWindow.CHROME -> browserTargetUrl = "https://www.google.com/"
-            DesktopWindow.EDGE -> browserTargetUrl = "https://www.office.com/"
-            DesktopWindow.YOUTUBE -> browserTargetUrl = "https://m.youtube.com/"
-            else -> Unit
-        }
-        activeWindow = win
-        startMenuOpen = false
-        searchOpen = false
-        contextMenuPos = null
-        selectedItemForMenu = null
+        scope.launch { delay(200); desktopRefreshing = false }
     }
 
     fun moveToRecycleBin(item: DesktopUserItem) {
@@ -272,13 +375,10 @@ fun CloudPcScreen(
     fun openUserItem(item: DesktopUserItem) {
         if (item.type == UserItemType.TEXT_FILE) {
             activeNoteId = item.id
-            activeWindow = DesktopWindow.NOTEPAD
+            openWindow(DesktopWindow.NOTEPAD)
         } else {
-            activeWindow = DesktopWindow.THIS_PC
+            openWindow(DesktopWindow.THIS_PC)
         }
-        startMenuOpen = false
-        searchOpen = false
-        contextMenuPos = null
     }
 
     fun probeRdpPort() {
@@ -326,12 +426,13 @@ fun CloudPcScreen(
     }
 
     BackHandler {
+        val topVisible = openWindows.filter { !it.isMinimized }.maxByOrNull { it.zOrder }
         when {
             contextMenuPos != null -> contextMenuPos = null
             selectedItemForMenu != null -> selectedItemForMenu = null
             searchOpen -> searchOpen = false
             startMenuOpen -> startMenuOpen = false
-            activeWindow != null -> activeWindow = null
+            topVisible != null -> minimizeWindow(topVisible.id)
             else -> onExit()
         }
     }
@@ -351,14 +452,7 @@ fun CloudPcScreen(
             onDismissRequest = { createDialogType = null },
             containerColor = palette.card,
             title = { Text(if (type == UserItemType.FOLDER) "New Folder" else "New Text Document", color = palette.textPrimary) },
-            text = {
-                OutlinedTextField(
-                    value = createNameDraft,
-                    onValueChange = { createNameDraft = it },
-                    label = { Text("Name") },
-                    singleLine = true
-                )
-            },
+            text = { OutlinedTextField(value = createNameDraft, onValueChange = { createNameDraft = it }, label = { Text("Name") }, singleLine = true) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -366,12 +460,8 @@ fun CloudPcScreen(
                         val finalName = if (type == UserItemType.TEXT_FILE && !raw.endsWith(".txt", true)) "$raw.txt" else raw
                         val created = DesktopUserItem(name = finalName, type = type, content = "")
                         persistItems(userItems + created)
-                        createDialogType = null
-                        createNameDraft = ""
-                        if (type == UserItemType.TEXT_FILE) {
-                            activeNoteId = created.id
-                            activeWindow = DesktopWindow.NOTEPAD
-                        }
+                        createDialogType = null; createNameDraft = ""
+                        if (type == UserItemType.TEXT_FILE) { activeNoteId = created.id; openWindow(DesktopWindow.NOTEPAD) }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = palette.accent)
                 ) { Text("Create", color = Color.White) }
@@ -385,14 +475,7 @@ fun CloudPcScreen(
             onDismissRequest = { renameTarget = null },
             containerColor = palette.card,
             title = { Text("Rename", color = palette.textPrimary) },
-            text = {
-                OutlinedTextField(
-                    value = renameDraft,
-                    onValueChange = { renameDraft = it },
-                    label = { Text("New name") },
-                    singleLine = true
-                )
-            },
+            text = { OutlinedTextField(value = renameDraft, onValueChange = { renameDraft = it }, label = { Text("New name") }, singleLine = true) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -424,14 +507,14 @@ fun CloudPcScreen(
             DesktopSystemIcon("pc_paint", "Paint", DesktopWindow.PAINT) { openWindow(DesktopWindow.PAINT) },
             DesktopSystemIcon("pc_calc", "Calculator", DesktopWindow.CALCULATOR) { openWindow(DesktopWindow.CALCULATOR) },
             DesktopSystemIcon("pc_terminal", "Terminal", DesktopWindow.TERMINAL) { openWindow(DesktopWindow.TERMINAL) },
-            DesktopSystemIcon("pc_steam", "Steam", null) { openInAppBrowser("https://store.steampowered.com/", DesktopWindow.CHROME) },
+            DesktopSystemIcon("pc_steam", "Steam", null) { openWindow(DesktopWindow.CHROME, "https://store.steampowered.com/") },
             DesktopSystemIcon("pc_rdp", "Win RDP", DesktopWindow.RDP) { openWindow(DesktopWindow.RDP) },
             DesktopSystemIcon("pc_task", "Task Mgr", DesktopWindow.TASK_MANAGER) { openWindow(DesktopWindow.TASK_MANAGER); onRunSpeedTest() },
             DesktopSystemIcon("pc_settings", "Settings", DesktopWindow.SETTINGS) { openWindow(DesktopWindow.SETTINGS) }
         )
     }
 
-    val taskbarBg = if (palette.isDark) Color(0xFF1C2026).copy(alpha = 0.88f) else Color(0xFFF3F6FB).copy(alpha = 0.88f)
+    val taskbarBg = if (palette.isDark) Color(0xFF1C2026).copy(alpha = 0.88f) else Color(0xFFF3F6FB).copy(alpha = 0.90f)
     val taskbarBorder = if (palette.isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.12f)
 
     Box(
@@ -439,10 +522,7 @@ fun CloudPcScreen(
             .fillMaxSize()
             .onSizeChanged { rootSize = it }
             .background(Color(0xFFB3D2F2))
-            .pointerHoverIcon(
-                icon = if (cursorEnabled) hiddenComposePointer else defaultPointerIcon,
-                overrideDescendants = true
-            )
+            .pointerHoverIcon(icon = if (cursorEnabled) hiddenComposePointer else defaultPointerIcon, overrideDescendants = true)
             .pointerInput(cursorEnabled) {
                 var wasSecondaryDown = false
                 awaitPointerEventScope {
@@ -463,9 +543,7 @@ fun CloudPcScreen(
                         }
                         val secondaryDown = event.buttons.isSecondaryPressed
                         if (secondaryDown && !wasSecondaryDown) {
-                            selectedItemForMenu = null
-                            startMenuOpen = false
-                            searchOpen = false
+                            selectedItemForMenu = null; startMenuOpen = false; searchOpen = false
                             contextMenuPos = pos
                         }
                         wasSecondaryDown = secondaryDown
@@ -473,62 +551,39 @@ fun CloudPcScreen(
                 }
             }
     ) {
-        // Wallpaper Layer
         if (currentWallpaper.drawableRes == null) {
             WindowsBloomWallpaper(modifier = Modifier.fillMaxSize(), isDark = palette.isDark)
         } else {
-            PlayVerseArtworkImage(
-                drawableRes = currentWallpaper.drawableRes,
-                contentDescription = currentWallpaper.label,
-                modifier = Modifier.fillMaxSize()
-            )
+            PlayVerseArtworkImage(drawableRes = currentWallpaper.drawableRes, contentDescription = currentWallpaper.label, modifier = Modifier.fillMaxSize())
         }
 
         Column(modifier = Modifier.fillMaxSize().displayCutoutPadding()) {
-            // Desktop Workspace Area
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
                     .combinedClickable(
                         interactionSource = null,
                         indication = null,
-                        onClick = {
-                            contextMenuPos = null
-                            selectedItemForMenu = null
-                            startMenuOpen = false
-                            searchOpen = false
-                        },
-                        onLongClick = {
-                            startMenuOpen = false
-                            searchOpen = false
-                            selectedItemForMenu = null
-                            contextMenuPos = cursorPos
-                        }
+                        onClick = { contextMenuPos = null; selectedItemForMenu = null; startMenuOpen = false; searchOpen = false },
+                        onLongClick = { startMenuOpen = false; searchOpen = false; selectedItemForMenu = null; contextMenuPos = cursorPos }
                     )
                     .padding(horizontal = 8.dp, vertical = 6.dp)
             ) {
-                // Subtle honest status badge (top-right, Windows Mica style)
+                val deskWidthDp = maxWidth.value
+                val deskHeightDp = maxHeight.value
+
+                // Subtle honest status badge
                 Surface(
                     shape = RoundedCornerShape(999.dp),
                     color = if (palette.isDark) Color(0xFF1F1F1F).copy(alpha = 0.78f) else Color.White.copy(alpha = 0.80f),
                     border = BorderStroke(0.6.dp, taskbarBorder),
                     modifier = Modifier.align(Alignment.TopEnd)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier.size(6.dp).clip(CircleShape).background(if (rdpOnline || isLiveHost) WinSuccessGreen else WinWarnAmber)
-                        )
+                    Row(modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(if (rdpOnline || isLiveHost) WinSuccessGreen else WinWarnAmber))
                         Text(
-                            text = when {
-                                rdpOnline -> "RDP Connected"
-                                isLiveHost -> "Live Host"
-                                else -> "Demo PC Workspace"
-                            },
+                            text = if (rdpOnline) "RDP Connected" else if (isLiveHost) "Live Host" else "Demo PC • ${openWindows.size} Open",
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Medium,
                             color = palette.textPrimary
@@ -536,7 +591,7 @@ fun CloudPcScreen(
                     }
                 }
 
-                // Desktop Icons on the Left (authentic multi-color PC icons!)
+                // Left Desktop Icons Grid
                 if (showDesktopIcons) {
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(3),
@@ -549,116 +604,114 @@ fun CloudPcScreen(
                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         items(systemIcons, key = { it.id }) { item ->
-                            DesktopShortcutTile(
-                                label = item.label,
-                                iconId = item.id,
-                                hasTrash = recycleCount > 0,
-                                badgeCount = item.badgeCount,
-                                isDark = palette.isDark,
-                                testTag = item.id,
-                                onClick = item.onOpen,
-                                onLongClick = { contextMenuPos = cursorPos; selectedItemForMenu = null }
-                            )
+                            DesktopShortcutTile(item.label, item.id, recycleCount > 0, item.badgeCount, palette.isDark, item.id, item.onOpen) {
+                                contextMenuPos = cursorPos; selectedItemForMenu = null
+                            }
                         }
                         items(desktopUserItems, key = { "u_${it.id}" }) { userItem ->
                             DesktopShortcutTile(
-                                label = userItem.name,
-                                iconId = if (userItem.type == UserItemType.FOLDER) "user_folder" else "user_file",
-                                hasTrash = false,
-                                badgeCount = 0,
-                                isDark = palette.isDark,
-                                testTag = "user_item_${userItem.id}",
-                                onClick = { openUserItem(userItem) },
-                                onLongClick = { contextMenuPos = null; selectedItemForMenu = userItem }
-                            )
+                                userItem.name,
+                                if (userItem.type == UserItemType.FOLDER) "user_folder" else "user_file",
+                                false, 0, palette.isDark, "user_item_${userItem.id}",
+                                { openUserItem(userItem) }
+                            ) { contextMenuPos = null; selectedItemForMenu = userItem }
                         }
                     }
                 }
 
-                // Active Windows 11 App Window (supports Maximize / Restore!)
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = activeWindow != null,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .then(
-                            if (windowMaximized || !showDesktopIcons) Modifier.fillMaxSize()
-                            else Modifier.fillMaxSize().padding(start = 240.dp, end = 4.dp, top = 22.dp, bottom = 2.dp)
-                        )
-                ) {
-                    activeWindow?.let { win ->
+                // Multi-Window Floating Layer (all open windows stay alive in memory even when minimized!)
+                openWindows.forEach { winState ->
+                    key(winState.id) {
                         val activeNote = userItems.firstOrNull { it.id == activeNoteId && !it.inRecycleBin }
                             ?: userItems.firstOrNull { it.type == UserItemType.TEXT_FILE && !it.inRecycleBin }
-                        val isBrowser = win == DesktopWindow.CHROME || win == DesktopWindow.EDGE || win == DesktopWindow.YOUTUBE
-                        Win11WindowFrame(
-                            title = if (win == DesktopWindow.NOTEPAD && activeNote != null) "${activeNote.name} — Notepad" else win.title,
-                            iconId = when (win) {
-                                DesktopWindow.THIS_PC -> "pc_this_pc"
-                                DesktopWindow.RECYCLE_BIN -> "pc_recycle_bin"
-                                DesktopWindow.STORE -> "pc_ms_store"
-                                DesktopWindow.CHROME -> "pc_chrome"
-                                DesktopWindow.EDGE -> "pc_edge"
-                                DesktopWindow.YOUTUBE -> "pc_youtube"
-                                DesktopWindow.NOTEPAD -> "pc_notepad"
-                                DesktopWindow.CALCULATOR -> "pc_calc"
-                                DesktopWindow.PAINT -> "pc_paint"
-                                DesktopWindow.TERMINAL -> "pc_terminal"
-                                DesktopWindow.MY_GAMES -> "pc_explorer"
-                                DesktopWindow.RDP -> "pc_rdp"
-                                DesktopWindow.TASK_MANAGER -> "pc_task"
-                                DesktopWindow.SETTINGS -> "pc_settings"
-                            },
-                            palette = palette,
-                            isMaximized = windowMaximized,
-                            noPadding = isBrowser,
-                            onMinimize = { activeWindow = null },
-                            onToggleMaximize = { windowMaximized = !windowMaximized },
-                            onClose = { activeWindow = null; windowMaximized = false }
+                        val isBrowser = winState.id == DesktopWindow.CHROME || winState.id == DesktopWindow.EDGE || winState.id == DesktopWindow.YOUTUBE
+
+                        val windowModifier = if (winState.isMinimized) {
+                            Modifier.size(0.dp).alpha(0f)
+                        } else if (winState.isMaximized) {
+                            Modifier.fillMaxSize().zIndex(winState.zOrder.toFloat())
+                        } else {
+                            val clampedW = winState.widthDp.coerceIn(220f, deskWidthDp.coerceAtLeast(220f))
+                            val clampedH = winState.heightDp.coerceIn(170f, deskHeightDp.coerceAtLeast(170f))
+                            val clampedX = winState.offsetX.coerceIn(0f, (deskWidthDp - clampedW).coerceAtLeast(0f))
+                            val clampedY = winState.offsetY.coerceIn(0f, (deskHeightDp - clampedH).coerceAtLeast(0f))
+                            Modifier
+                                .offset(x = clampedX.dp, y = clampedY.dp)
+                                .size(width = clampedW.dp, height = clampedH.dp)
+                                .zIndex(winState.zOrder.toFloat())
+                        }
+
+                        Box(
+                            modifier = windowModifier.pointerInput(winState.id) {
+                                awaitPointerEventScope {
+                                    while (true) {
+                                        val ev = awaitPointerEvent(PointerEventPass.Initial)
+                                        if (ev.type == PointerEventType.Press && !winState.isMinimized) {
+                                            bringToFront(winState.id)
+                                        }
+                                    }
+                                }
+                            }
                         ) {
-                            when (win) {
-                                DesktopWindow.THIS_PC -> ThisPcApp(
-                                    context = context,
-                                    palette = palette,
-                                    userItems = userItems,
-                                    gamesCount = allGames.size,
-                                    onOpenItem = { openUserItem(it) },
-                                    onOpenGames = { activeWindow = DesktopWindow.MY_GAMES },
-                                    onOpenRecycleBin = { activeWindow = DesktopWindow.RECYCLE_BIN },
-                                    onDeleteItem = { moveToRecycleBin(it) }
-                                )
-                                DesktopWindow.RECYCLE_BIN -> RecycleBinApp(
-                                    palette = palette,
-                                    trashedItems = userItems.filter { it.inRecycleBin },
-                                    onRestore = { item -> persistItems(userItems.map { if (it.id == item.id) it.copy(inRecycleBin = false) else it }) },
-                                    onDeleteForever = { item -> persistItems(userItems.filterNot { it.id == item.id }) },
-                                    onEmptyAll = { persistItems(userItems.filterNot { it.inRecycleBin }) }
-                                )
-                                DesktopWindow.STORE -> MicrosoftStoreApp(
-                                    context = context,
-                                    palette = palette,
-                                    onOpenInBrowser = { url -> openInAppBrowser(url, DesktopWindow.CHROME) }
-                                )
-                                DesktopWindow.CHROME -> InAppWebBrowser(
-                                    initialUrl = browserTargetUrl,
-                                    isDark = palette.isDark,
-                                    brandAccent = Color(0xFF4285F4)
-                                )
-                                DesktopWindow.EDGE -> InAppWebBrowser(
-                                    initialUrl = browserTargetUrl,
-                                    isDark = palette.isDark,
-                                    brandAccent = Color(0xFF0078D4)
-                                )
-                                DesktopWindow.YOUTUBE -> InAppWebBrowser(
-                                    initialUrl = "https://m.youtube.com/",
-                                    isDark = palette.isDark,
-                                    brandAccent = Color(0xFFFF0000)
-                                )
-                                DesktopWindow.NOTEPAD -> NotepadApp(
-                                    palette = palette,
-                                    fileName = activeNote?.name ?: "notes.txt",
-                                    text = activeNote?.content.orEmpty(),
-                                    onTextChange = { txt ->
+                            DraggableResizableWindow(
+                                title = if (winState.id == DesktopWindow.NOTEPAD && activeNote != null) "${activeNote.name} — Notepad" else winState.id.title,
+                                iconId = iconForWindow(winState.id),
+                                palette = palette,
+                                isMaximized = winState.isMaximized,
+                                noPadding = isBrowser,
+                                onDrag = { dxPx, dyPx ->
+                                    if (!winState.isMaximized) {
+                                        val dx = with(density) { dxPx.toDp().value }
+                                        val dy = with(density) { dyPx.toDp().value }
+                                        val idx = openWindows.indexOfFirst { it.id == winState.id }
+                                        if (idx >= 0) {
+                                            val cur = openWindows[idx]
+                                            openWindows[idx] = cur.copy(
+                                                offsetX = (cur.offsetX + dx).coerceIn(0f, (deskWidthDp - cur.widthDp).coerceAtLeast(0f)),
+                                                offsetY = (cur.offsetY + dy).coerceIn(0f, (deskHeightDp - cur.heightDp).coerceAtLeast(0f))
+                                            )
+                                        }
+                                    }
+                                },
+                                onResize = { dwPx, dhPx ->
+                                    if (!winState.isMaximized) {
+                                        val dw = with(density) { dwPx.toDp().value }
+                                        val dh = with(density) { dhPx.toDp().value }
+                                        val idx = openWindows.indexOfFirst { it.id == winState.id }
+                                        if (idx >= 0) {
+                                            val cur = openWindows[idx]
+                                            openWindows[idx] = cur.copy(
+                                                widthDp = (cur.widthDp + dw).coerceIn(220f, deskWidthDp.coerceAtLeast(220f)),
+                                                heightDp = (cur.heightDp + dh).coerceIn(170f, deskHeightDp.coerceAtLeast(170f))
+                                            )
+                                        }
+                                    }
+                                },
+                                onMinimize = { minimizeWindow(winState.id) },
+                                onToggleMaximize = { toggleMaximize(winState.id) },
+                                onClose = { closeWindow(winState.id) }
+                            ) {
+                                when (winState.id) {
+                                    DesktopWindow.THIS_PC -> ThisPcApp(
+                                        context, palette, userItems, allGames.size,
+                                        { openUserItem(it) },
+                                        { openWindow(DesktopWindow.MY_GAMES) },
+                                        { openWindow(DesktopWindow.RECYCLE_BIN) },
+                                        { moveToRecycleBin(it) }
+                                    )
+                                    DesktopWindow.RECYCLE_BIN -> RecycleBinApp(
+                                        palette, userItems.filter { it.inRecycleBin },
+                                        { item -> persistItems(userItems.map { if (it.id == item.id) it.copy(inRecycleBin = false) else it }) },
+                                        { item -> persistItems(userItems.filterNot { it.id == item.id }) },
+                                        { persistItems(userItems.filterNot { it.inRecycleBin }) }
+                                    )
+                                    DesktopWindow.STORE -> MicrosoftStoreApp(context, palette) { url ->
+                                        openWindow(DesktopWindow.CHROME, url)
+                                    }
+                                    DesktopWindow.CHROME -> InAppWebBrowser(winState.initialUrl, palette.isDark, Color(0xFF4285F4))
+                                    DesktopWindow.EDGE -> InAppWebBrowser(winState.initialUrl, palette.isDark, Color(0xFF0078D4))
+                                    DesktopWindow.YOUTUBE -> InAppWebBrowser("https://m.youtube.com/", palette.isDark, Color(0xFFFF0000))
+                                    DesktopWindow.NOTEPAD -> NotepadApp(palette, activeNote?.name ?: "notes.txt", activeNote?.content.orEmpty()) { txt ->
                                         if (activeNote != null) {
                                             persistItems(userItems.map { if (it.id == activeNote.id) it.copy(content = txt) else it })
                                         } else {
@@ -667,78 +720,50 @@ fun CloudPcScreen(
                                             persistItems(userItems + created)
                                         }
                                     }
-                                )
-                                DesktopWindow.CALCULATOR -> CalculatorApp(palette = palette)
-                                DesktopWindow.PAINT -> PaintApp(palette = palette)
-                                DesktopWindow.TERMINAL -> TerminalApp(
-                                    userItems = userItems,
-                                    onCreateItem = { name, type ->
-                                        persistItems(userItems + DesktopUserItem(name = name, type = type))
-                                    },
-                                    onDeleteByName = { target ->
-                                        val match = userItems.firstOrNull { it.name.equals(target, true) && !it.inRecycleBin }
-                                        if (match != null) { moveToRecycleBin(match); true } else false
-                                    }
-                                )
-                                DesktopWindow.MY_GAMES -> GamesExplorerApp(palette = palette, games = allGames, onOpenGame = onOpenGameDetails)
-                                DesktopWindow.RDP -> RdpConnectionApp(
-                                    palette = palette,
-                                    host = rdpHost,
-                                    port = rdpPort,
-                                    username = rdpUser,
-                                    statusMsg = rdpStatusMsg,
-                                    testing = rdpTesting,
-                                    online = rdpOnline,
-                                    isRdpAppInstalled = LaunchBridge.isPackageInstalled(context, LaunchBridge.RDP_PACKAGE),
-                                    onHostChange = { rdpHost = it },
-                                    onPortChange = { rdpPort = it },
-                                    onUserChange = { rdpUser = it },
-                                    onTestPort = { probeRdpPort() },
-                                    onLaunchRdp = { launchRealRdp() },
-                                    onOpenSunshine = { showHostDialog = true },
-                                    onOpenUrlInBrowser = { url -> openInAppBrowser(url, DesktopWindow.CHROME) }
-                                )
-                                DesktopWindow.TASK_MANAGER -> TaskManagerApp(
-                                    context = context,
-                                    palette = palette,
-                                    networkTestState = networkTestState,
-                                    connectedDevices = connectedDevices,
-                                    onRunTest = onRunSpeedTest,
-                                    onConnectHost = { showHostDialog = true },
-                                    onLaunchMoonlight = onLaunchMoonlight
-                                )
-                                DesktopWindow.SETTINGS -> WindowsSettingsApp(
-                                    context = context,
-                                    palette = palette,
-                                    themeMode = themeMode,
-                                    wallpaperIndex = wallpaperIndex,
-                                    cursorEnabled = cursorEnabled,
-                                    cursorStyle = cursorStyle,
-                                    showDesktopIcons = showDesktopIcons,
-                                    connectedDevices = connectedDevices,
-                                    rdpUser = rdpUser,
-                                    rdpHost = rdpHost,
-                                    onSelectTheme = { m -> themeMode = m; CloudPcStorage.saveThemeMode(pcPrefs, m) },
-                                    onSelectWallpaper = { idx -> wallpaperIndex = idx; CloudPcStorage.saveWallpaperIndex(pcPrefs, idx) },
-                                    onToggleCursor = { cursorEnabled = it },
-                                    onSelectCursorStyle = { s -> cursorStyle = s; CloudPcStorage.saveCursorStyle(pcPrefs, s) },
-                                    onToggleDesktopIcons = { show -> showDesktopIcons = show; CloudPcStorage.saveShowDesktopIcons(pcPrefs, show) },
-                                    onRunSpeedTest = onRunSpeedTest,
-                                    onOpenRdp = { activeWindow = DesktopWindow.RDP },
-                                    onLaunchSteamLink = onLaunchSteamLink,
-                                    onLaunchMoonlight = onLaunchMoonlight
-                                )
+                                    DesktopWindow.CALCULATOR -> CalculatorApp(palette)
+                                    DesktopWindow.PAINT -> PaintApp(palette)
+                                    DesktopWindow.TERMINAL -> TerminalApp(
+                                        userItems,
+                                        { name, type -> persistItems(userItems + DesktopUserItem(name = name, type = type)) },
+                                        { target ->
+                                            val m = userItems.firstOrNull { it.name.equals(target, true) && !it.inRecycleBin }
+                                            if (m != null) { moveToRecycleBin(m); true } else false
+                                        }
+                                    )
+                                    DesktopWindow.MY_GAMES -> GamesExplorerApp(palette, allGames, onOpenGameDetails)
+                                    DesktopWindow.RDP -> RdpConnectionApp(
+                                        palette, rdpHost, rdpPort, rdpUser, rdpStatusMsg, rdpTesting, rdpOnline,
+                                        LaunchBridge.isPackageInstalled(context, LaunchBridge.RDP_PACKAGE),
+                                        { rdpHost = it }, { rdpPort = it }, { rdpUser = it },
+                                        { probeRdpPort() }, { launchRealRdp() }, { showHostDialog = true },
+                                        { url -> openWindow(DesktopWindow.CHROME, url) }
+                                    )
+                                    DesktopWindow.TASK_MANAGER -> TaskManagerApp(
+                                        context, palette, networkTestState, connectedDevices,
+                                        onRunSpeedTest, { showHostDialog = true }, onLaunchMoonlight
+                                    )
+                                    DesktopWindow.SETTINGS -> WindowsSettingsApp(
+                                        context, palette, themeMode, wallpaperIndex, cursorEnabled, cursorStyle, showDesktopIcons,
+                                        connectedDevices, rdpUser, rdpHost,
+                                        { m -> themeMode = m; CloudPcStorage.saveThemeMode(pcPrefs, m) },
+                                        { idx -> wallpaperIndex = idx; CloudPcStorage.saveWallpaperIndex(pcPrefs, idx) },
+                                        { cursorEnabled = it },
+                                        { s -> cursorStyle = s; CloudPcStorage.saveCursorStyle(pcPrefs, s) },
+                                        { show -> showDesktopIcons = show; CloudPcStorage.saveShowDesktopIcons(pcPrefs, show) },
+                                        onRunSpeedTest, { openWindow(DesktopWindow.RDP) }, onLaunchSteamLink, onLaunchMoonlight
+                                    )
+                                }
                             }
                         }
                     }
                 }
 
-                // Centered Windows 11 Start Menu
+                // Start Menu (always above open windows)
                 androidx.compose.animation.AnimatedVisibility(
                     visible = startMenuOpen,
                     enter = slideInVertically { it / 2 } + fadeIn(),
                     exit = slideOutVertically { it / 2 } + fadeOut(),
-                    modifier = Modifier.align(Alignment.BottomCenter)
+                    modifier = Modifier.align(Alignment.BottomCenter).zIndex(999f)
                 ) {
                     Surface(
                         modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(0.78f).padding(bottom = 6.dp),
@@ -747,26 +772,27 @@ fun CloudPcScreen(
                         border = BorderStroke(1.dp, palette.border),
                         shadowElevation = 14.dp
                     ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text("Pinned", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
-                                TextButton(onClick = onExit) {
-                                    Text("Exit Cloud PC", fontSize = 11.sp, color = WinDangerRed)
+                                Row {
+                                    if (openWindows.isNotEmpty()) {
+                                        TextButton(onClick = { closeAllWindows() }) {
+                                            Text("Close All (${openWindows.size})", fontSize = 10.sp, color = palette.accent)
+                                        }
+                                    }
+                                    TextButton(onClick = onExit) { Text("Exit PC", fontSize = 10.sp, color = WinDangerRed) }
                                 }
                             }
                             systemIcons.chunked(5).forEach { rowItems ->
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     rowItems.forEach { item ->
                                         Column(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .clickable { item.onOpen() }
-                                                .padding(vertical = 6.dp, horizontal = 2.dp),
+                                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable { item.onOpen() }.padding(vertical = 5.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
                                         ) {
-                                            PcAppIcon(item.id, size = 26.dp, hasTrash = recycleCount > 0)
+                                            PcAppIcon(item.id, size = 24.dp, hasTrash = recycleCount > 0)
                                             Text(item.label, fontSize = 9.sp, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
                                     }
@@ -776,12 +802,12 @@ fun CloudPcScreen(
                     }
                 }
 
-                // Centered Search Popup
+                // Search Popup
                 androidx.compose.animation.AnimatedVisibility(
                     visible = searchOpen,
                     enter = fadeIn(),
                     exit = fadeOut(),
-                    modifier = Modifier.align(Alignment.BottomCenter)
+                    modifier = Modifier.align(Alignment.BottomCenter).zIndex(999f)
                 ) {
                     Surface(
                         modifier = Modifier.width(340.dp).padding(bottom = 6.dp),
@@ -794,21 +820,13 @@ fun CloudPcScreen(
                             OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, placeholder = { Text("Search apps, files, games...") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                             LazyColumn(modifier = Modifier.height(132.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 items(systemIcons.filter { it.label.contains(searchQuery, true) }.take(5)) { item ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable { item.onOpen() }.padding(6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
+                                    Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable { item.onOpen() }.padding(6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         PcAppIcon(item.id, size = 20.dp)
                                         Text(item.label, fontSize = 12.sp, color = palette.textPrimary)
                                     }
                                 }
                                 items(allGames.filter { it.title.contains(searchQuery, true) }.take(4)) { g ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable { searchOpen = false; onOpenGameDetails(g) }.padding(6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
+                                    Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable { searchOpen = false; onOpenGameDetails(g) }.padding(6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         PcAppIcon("pc_explorer", size = 20.dp)
                                         Text(g.title, fontSize = 12.sp, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
@@ -818,10 +836,10 @@ fun CloudPcScreen(
                     }
                 }
 
-                // Selected Desktop File / Folder Options Popup
+                // Selected Desktop Item Menu
                 selectedItemForMenu?.let { item ->
                     Surface(
-                        modifier = Modifier.align(Alignment.Center).width(220.dp),
+                        modifier = Modifier.align(Alignment.Center).width(220.dp).zIndex(1000f),
                         shape = RoundedCornerShape(10.dp),
                         color = palette.card,
                         border = BorderStroke(1.dp, palette.border),
@@ -831,53 +849,56 @@ fun CloudPcScreen(
                             Text(item.name, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary, modifier = Modifier.padding(8.dp))
                             HorizontalDivider(color = palette.border)
                             ContextMenuItem("Open", Icons.Outlined.Description, palette.accent, palette.textPrimary) { openUserItem(item) }
-                            ContextMenuItem("Rename", Icons.Rounded.Edit, palette.textPrimary, palette.textPrimary) {
-                                renameDraft = item.name; renameTarget = item; selectedItemForMenu = null
-                            }
-                            ContextMenuItem("Move to Recycle Bin", Icons.Rounded.DeleteOutline, WinDangerRed, palette.textPrimary) {
-                                moveToRecycleBin(item)
-                            }
+                            ContextMenuItem("Rename", Icons.Rounded.Edit, palette.textPrimary, palette.textPrimary) { renameDraft = item.name; renameTarget = item; selectedItemForMenu = null }
+                            ContextMenuItem("Move to Recycle Bin", Icons.Rounded.DeleteOutline, WinDangerRed, palette.textPrimary) { moveToRecycleBin(item) }
                         }
                     }
                 }
             }
 
-            // Authentic Windows 11 Centered Taskbar (Mica light / dark)
-            Surface(
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                color = taskbarBg,
-                border = BorderStroke(0.6.dp, taskbarBorder)
-            ) {
+            // Centered Windows 11 Taskbar showing live open / minimized indicators!
+            Surface(modifier = Modifier.fillMaxWidth().height(48.dp), color = taskbarBg, border = BorderStroke(0.6.dp, taskbarBorder)) {
                 Box(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
                     Row(
                         modifier = Modifier.align(Alignment.Center).horizontalScroll(rememberScrollState()),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        TaskbarAppButton("pc_start", "Start", startMenuOpen, palette, "pc_start_btn") {
+                        TaskbarAppButton("pc_start", "Start", startMenuOpen, false, palette, "pc_start_btn") {
                             startMenuOpen = !startMenuOpen; searchOpen = false; contextMenuPos = null
                         }
                         IconButton(onClick = { searchOpen = !searchOpen; startMenuOpen = false; contextMenuPos = null }, modifier = Modifier.size(38.dp).testTag("pc_search_btn")) {
                             Icon(Icons.Rounded.Search, contentDescription = "Search", tint = palette.textPrimary, modifier = Modifier.size(20.dp))
                         }
-                        TaskbarAppButton("pc_this_pc", "This PC", activeWindow == DesktopWindow.THIS_PC, palette) { openWindow(DesktopWindow.THIS_PC) }
-                        TaskbarAppButton("pc_chrome", "Chrome", activeWindow == DesktopWindow.CHROME, palette) { openWindow(DesktopWindow.CHROME) }
-                        TaskbarAppButton("pc_edge", "Edge", activeWindow == DesktopWindow.EDGE, palette) { openWindow(DesktopWindow.EDGE) }
-                        TaskbarAppButton("pc_youtube", "YouTube", activeWindow == DesktopWindow.YOUTUBE, palette) { openWindow(DesktopWindow.YOUTUBE) }
-                        TaskbarAppButton("pc_ms_store", "Store", activeWindow == DesktopWindow.STORE, palette) { openWindow(DesktopWindow.STORE) }
-                        TaskbarAppButton("pc_notepad", "Notepad", activeWindow == DesktopWindow.NOTEPAD, palette) { openWindow(DesktopWindow.NOTEPAD) }
-                        TaskbarAppButton("pc_settings", "Settings", activeWindow == DesktopWindow.SETTINGS, palette) { openWindow(DesktopWindow.SETTINGS) }
+                        listOf(
+                            DesktopWindow.THIS_PC to "This PC",
+                            DesktopWindow.CHROME to "Chrome",
+                            DesktopWindow.EDGE to "Edge",
+                            DesktopWindow.YOUTUBE to "YouTube",
+                            DesktopWindow.STORE to "Store",
+                            DesktopWindow.NOTEPAD to "Notepad",
+                            DesktopWindow.SETTINGS to "Settings"
+                        ).forEach { (win, label) ->
+                            val state = openWindows.firstOrNull { it.id == win }
+                            val isOpen = state != null
+                            val isFocused = state != null && !state.isMinimized
+                            TaskbarAppButton(iconForWindow(win), label, isFocused, isOpen, palette) { toggleTaskbarWindow(win) }
+                        }
+                        // Dynamically show any other open window on taskbar (Paint, Terminal, Calc, RDP, Task Mgr, Games)
+                        openWindows.filter {
+                            it.id !in setOf(DesktopWindow.THIS_PC, DesktopWindow.CHROME, DesktopWindow.EDGE, DesktopWindow.YOUTUBE, DesktopWindow.STORE, DesktopWindow.NOTEPAD, DesktopWindow.SETTINGS)
+                        }.forEach { extra ->
+                            TaskbarAppButton(iconForWindow(extra.id), extra.id.title, !extra.isMinimized, true, palette) {
+                                toggleTaskbarWindow(extra.id)
+                            }
+                        }
                     }
 
-                    Row(
-                        modifier = Modifier.align(Alignment.CenterEnd),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
+                    Row(modifier = Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         IconButton(onClick = { cursorEnabled = !cursorEnabled }, modifier = Modifier.size(34.dp).testTag("pc_cursor_toggle")) {
                             Icon(Icons.Rounded.Mouse, contentDescription = "Toggle custom cursor", tint = if (cursorEnabled) palette.accent else palette.textSecondary, modifier = Modifier.size(16.dp))
                         }
-                        IconButton(onClick = { if (activeWindow == null) activeWindow = DesktopWindow.NOTEPAD; keyboardController?.show() }, modifier = Modifier.size(34.dp).testTag("pc_keyboard_toggle")) {
+                        IconButton(onClick = { if (openWindows.isEmpty()) openWindow(DesktopWindow.NOTEPAD); keyboardController?.show() }, modifier = Modifier.size(34.dp).testTag("pc_keyboard_toggle")) {
                             Icon(Icons.Rounded.Keyboard, contentDescription = "Keyboard", tint = palette.textPrimary, modifier = Modifier.size(16.dp))
                         }
                         Icon(Icons.Outlined.SignalWifi4Bar, contentDescription = "Wi-Fi", tint = palette.textPrimary, modifier = Modifier.size(15.dp))
@@ -894,14 +915,15 @@ fun CloudPcScreen(
             }
         }
 
-        // Authentic Windows 11 Right-Click / Long-Press Context Menu
+        // Right-Click / Long-Press Context Menu
         contextMenuPos?.let { rawPos ->
             val maxX = (rootSize.width - 560).coerceAtLeast(16)
-            val maxY = (rootSize.height - 680).coerceAtLeast(16)
+            val maxY = (rootSize.height - 720).coerceAtLeast(16)
             Surface(
                 modifier = Modifier
                     .offset { IntOffset(rawPos.x.roundToInt().coerceIn(8, maxX), rawPos.y.roundToInt().coerceIn(8, maxY)) }
                     .width(214.dp)
+                    .zIndex(1200f)
                     .testTag("pc_context_menu"),
                 shape = RoundedCornerShape(10.dp),
                 color = palette.card.copy(alpha = 0.97f),
@@ -921,6 +943,9 @@ fun CloudPcScreen(
                     ContextMenuItem("Open Terminal", Icons.Outlined.Terminal, palette.textPrimary, palette.textPrimary) { openWindow(DesktopWindow.TERMINAL) }
                     ContextMenuItem("This PC", Icons.Rounded.Computer, palette.accent, palette.textPrimary) { openWindow(DesktopWindow.THIS_PC) }
                     ContextMenuItem("Recycle Bin ($recycleCount)", Icons.Outlined.Delete, palette.accent, palette.textPrimary) { openWindow(DesktopWindow.RECYCLE_BIN) }
+                    if (openWindows.isNotEmpty()) {
+                        ContextMenuItem("Close All Windows", Icons.Outlined.ClearAll, WinDangerRed, palette.textPrimary) { closeAllWindows() }
+                    }
                     ContextMenuItem("Next Wallpaper", Icons.Outlined.Wallpaper, Color(0xFF00897B), palette.textPrimary) {
                         val next = (wallpaperIndex + 1) % pcWallpaperOptions.size
                         wallpaperIndex = next
@@ -932,7 +957,6 @@ fun CloudPcScreen(
             }
         }
 
-        // Single Custom Mouse Cursor Overlay (tip anchored at (0,0))
         if (cursorEnabled) {
             VirtualMouseCursor(offset = cursorPos, style = cursorStyle)
         }
@@ -940,16 +964,97 @@ fun CloudPcScreen(
 }
 
 @Composable
+private fun DraggableResizableWindow(
+    title: String,
+    iconId: String,
+    palette: WinPalette,
+    isMaximized: Boolean,
+    noPadding: Boolean,
+    onDrag: (Float, Float) -> Unit,
+    onResize: (Float, Float) -> Unit,
+    onMinimize: () -> Unit,
+    onToggleMaximize: () -> Unit,
+    onClose: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        shape = RoundedCornerShape(if (isMaximized) 4.dp else 10.dp),
+        color = palette.surface,
+        border = BorderStroke(1.dp, palette.border),
+        shadowElevation = 12.dp
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Draggable Windows 11 Title Bar
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(34.dp)
+                        .background(palette.surfaceAlt)
+                        .pointerInput(isMaximized) {
+                            if (!isMaximized) {
+                                detectDragGestures { change, dragAmount ->
+                                    change.consume()
+                                    onDrag(dragAmount.x, dragAmount.y)
+                                }
+                            }
+                        }
+                        .padding(start = 10.dp, end = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.weight(1f)) {
+                        PcAppIcon(iconId = iconId, size = 15.dp)
+                        Text(title, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onMinimize, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Rounded.Remove, contentDescription = "Minimize window", tint = palette.textPrimary, modifier = Modifier.size(15.dp))
+                        }
+                        IconButton(onClick = onToggleMaximize, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Rounded.CropSquare, contentDescription = "Maximize or restore window", tint = palette.textPrimary, modifier = Modifier.size(13.dp))
+                        }
+                        IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Close window", tint = WinDangerRed, modifier = Modifier.size(15.dp))
+                        }
+                    }
+                }
+                Box(modifier = Modifier.fillMaxSize().then(if (noPadding) Modifier else Modifier.padding(10.dp))) {
+                    content()
+                }
+            }
+
+            // Bottom-Right Resize Grip Handle when floating
+            if (!isMaximized) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(22.dp)
+                        .pointerInput(Unit) {
+                            detectDragGestures { change, dragAmount ->
+                                change.consume()
+                                onResize(dragAmount.x, dragAmount.y)
+                            }
+                        },
+                    contentAlignment = Alignment.BottomEnd
+                ) {
+                    Icon(Icons.Rounded.DragHandle, contentDescription = "Resize window", tint = palette.textSecondary.copy(alpha = 0.65f), modifier = Modifier.size(13.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun WindowsBloomWallpaper(modifier: Modifier = Modifier, isDark: Boolean) {
     Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
+        val w = size.width; val h = size.height
         drawRect(
             brush = Brush.linearGradient(
                 colors = if (isDark) listOf(Color(0xFF030B1A), Color(0xFF051833), Color(0xFF020914))
                 else listOf(Color(0xFFCAE1F8), Color(0xFFB3D2F2), Color(0xFF9EC5EE)),
-                start = Offset.Zero,
-                end = Offset(w, h)
+                start = Offset.Zero, end = Offset(w, h)
             )
         )
         val p1 = Path().apply {
@@ -980,69 +1085,32 @@ private fun WindowsBloomWallpaper(modifier: Modifier = Modifier, isDark: Boolean
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DesktopShortcutTile(
-    label: String,
-    iconId: String,
-    hasTrash: Boolean,
-    badgeCount: Int,
-    isDark: Boolean,
-    testTag: String,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit
+    label: String, iconId: String, hasTrash: Boolean, badgeCount: Int, isDark: Boolean, testTag: String,
+    onClick: () -> Unit, onLongClick: () -> Unit
 ) {
     Column(
-        modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(vertical = 2.dp, horizontal = 2.dp)
-            .testTag(testTag),
+        modifier = Modifier.clip(RoundedCornerShape(6.dp)).combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(2.dp).testTag(testTag),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Box {
             PcAppIcon(iconId = iconId, size = 32.dp, hasTrash = hasTrash)
             if (badgeCount > 0) {
-                Box(
-                    modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-3).dp).size(15.dp).clip(CircleShape).background(WinDangerRed),
-                    contentAlignment = Alignment.Center
-                ) {
+                Box(modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-3).dp).size(15.dp).clip(CircleShape).background(WinDangerRed), contentAlignment = Alignment.Center) {
                     Text(badgeCount.coerceAtMost(9).toString(), color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
-        Surface(
-            shape = RoundedCornerShape(3.dp),
-            color = if (isDark) Color.Black.copy(alpha = 0.45f) else Color.Black.copy(alpha = 0.30f)
-        ) {
-            Text(
-                text = label,
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Medium,
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 3.dp, vertical = 1.dp)
-            )
+        Surface(shape = RoundedCornerShape(3.dp), color = if (isDark) Color.Black.copy(alpha = 0.45f) else Color.Black.copy(alpha = 0.30f)) {
+            Text(label, fontSize = 9.sp, fontWeight = FontWeight.Medium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 3.dp, vertical = 1.dp))
         }
     }
 }
 
 @Composable
-private fun ContextMenuItem(
-    label: String,
-    icon: ImageVector,
-    iconTint: Color,
-    textColor: Color,
-    tag: String? = null,
-    onClick: () -> Unit
-) {
+private fun ContextMenuItem(label: String, icon: ImageVector, iconTint: Color, textColor: Color, tag: String? = null, onClick: () -> Unit) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(6.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 7.dp)
-            .then(if (tag != null) Modifier.testTag(tag) else Modifier),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 7.dp).then(if (tag != null) Modifier.testTag(tag) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -1055,7 +1123,8 @@ private fun ContextMenuItem(
 private fun TaskbarAppButton(
     iconId: String,
     label: String,
-    active: Boolean,
+    focused: Boolean,
+    isOpen: Boolean,
     palette: WinPalette,
     tag: String? = null,
     onClick: () -> Unit
@@ -1063,99 +1132,39 @@ private fun TaskbarAppButton(
     Column(
         modifier = Modifier
             .clip(RoundedCornerShape(6.dp))
-            .background(if (active) palette.accent.copy(alpha = 0.14f) else Color.Transparent)
+            .background(if (focused) palette.accent.copy(alpha = 0.16f) else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 7.dp, vertical = 6.dp)
             .then(if (tag != null) Modifier.testTag(tag) else Modifier),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        PcAppIcon(iconId = iconId, size = 22.dp)
+        PcAppIcon(iconId = iconId, size = 21.dp)
         Spacer(modifier = Modifier.height(2.dp))
-        Box(modifier = Modifier.width(if (active) 12.dp else 0.dp).height(2.dp).clip(CircleShape).background(palette.accent))
-    }
-}
-
-@Composable
-private fun Win11WindowFrame(
-    title: String,
-    iconId: String,
-    palette: WinPalette,
-    isMaximized: Boolean,
-    noPadding: Boolean,
-    onMinimize: () -> Unit,
-    onToggleMaximize: () -> Unit,
-    onClose: () -> Unit,
-    content: @Composable () -> Unit
-) {
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        shape = RoundedCornerShape(if (isMaximized) 4.dp else 10.dp),
-        color = palette.surface,
-        border = BorderStroke(1.dp, palette.border),
-        shadowElevation = 12.dp
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            // Authentic Windows 11 Title Bar with Minimize / Maximize / Close
-            Row(
-                modifier = Modifier.fillMaxWidth().height(36.dp).background(palette.surfaceAlt).padding(start = 10.dp, end = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-                    PcAppIcon(iconId = iconId, size = 16.dp)
-                    Text(title, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onMinimize, modifier = Modifier.size(34.dp)) {
-                        Icon(Icons.Rounded.Remove, contentDescription = "Minimize", tint = palette.textPrimary, modifier = Modifier.size(15.dp))
-                    }
-                    IconButton(onClick = onToggleMaximize, modifier = Modifier.size(34.dp)) {
-                        Icon(Icons.Rounded.CropSquare, contentDescription = "Maximize", tint = palette.textPrimary, modifier = Modifier.size(14.dp))
-                    }
-                    IconButton(onClick = onClose, modifier = Modifier.size(34.dp)) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Close", tint = WinDangerRed, modifier = Modifier.size(16.dp))
-                    }
-                }
-            }
-            Box(modifier = Modifier.fillMaxSize().then(if (noPadding) Modifier else Modifier.padding(10.dp))) {
-                content()
-            }
-        }
+        Box(
+            modifier = Modifier
+                .width(if (focused) 14.dp else if (isOpen) 6.dp else 0.dp)
+                .height(2.dp)
+                .clip(CircleShape)
+                .background(if (focused) palette.accent else palette.textSecondary)
+        )
     }
 }
 
 @Composable
 private fun VirtualMouseCursor(offset: Offset, style: PcCursorStyle) {
-    Canvas(
-        modifier = Modifier
-            .offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }
-            .size(28.dp)
-    ) {
-        val w = size.width
-        val h = size.height
+    Canvas(modifier = Modifier.offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }.size(28.dp)) {
+        val w = size.width; val h = size.height
         val pointer = Path().apply {
-            moveTo(0f, 0f)
-            lineTo(0f, h * 0.78f)
-            lineTo(w * 0.24f, h * 0.59f)
-            lineTo(w * 0.41f, h * 0.88f)
-            lineTo(w * 0.53f, h * 0.81f)
-            lineTo(w * 0.36f, h * 0.52f)
-            lineTo(w * 0.64f, h * 0.52f)
-            close()
+            moveTo(0f, 0f); lineTo(0f, h * 0.78f); lineTo(w * 0.24f, h * 0.59f)
+            lineTo(w * 0.41f, h * 0.88f); lineTo(w * 0.53f, h * 0.81f)
+            lineTo(w * 0.36f, h * 0.52f); lineTo(w * 0.64f, h * 0.52f); close()
         }
         if (style == PcCursorStyle.CLASSIC_WHITE) {
             drawPath(pointer, color = Color.White)
             drawPath(pointer, color = Color(0xFF1A1A1A), style = Stroke(width = 2.6f, join = StrokeJoin.Round))
         } else {
-            drawPath(
-                pointer,
-                brush = Brush.linearGradient(listOf(Color.White, SteamCyan, Color(0xFF00E676)), start = Offset.Zero, end = Offset(w * 0.6f, h * 0.85f))
-            )
-            drawPath(
-                pointer,
-                brush = Brush.linearGradient(listOf(SteamCyan, Color(0xFF00E676)), start = Offset.Zero, end = Offset(w * 0.6f, h * 0.85f)),
-                style = Stroke(width = 3.0f, join = StrokeJoin.Round)
-            )
+            drawPath(pointer, brush = Brush.linearGradient(listOf(Color.White, SteamCyan, Color(0xFF00E676)), start = Offset.Zero, end = Offset(w * 0.6f, h * 0.85f)))
+            drawPath(pointer, brush = Brush.linearGradient(listOf(SteamCyan, Color(0xFF00E676)), start = Offset.Zero, end = Offset(w * 0.6f, h * 0.85f)), style = Stroke(width = 3.0f, join = StrokeJoin.Round))
         }
     }
 }

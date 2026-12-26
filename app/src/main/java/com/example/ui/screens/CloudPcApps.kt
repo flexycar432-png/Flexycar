@@ -688,26 +688,29 @@ internal fun TaskManagerApp(
     onConnectHost: () -> Unit,
     onLaunchMoonlight: () -> Unit
 ) {
-    val ramMetrics = remember(context) {
-        runCatching {
-            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-            val mi = ActivityManager.MemoryInfo()
-            am.getMemoryInfo(mi)
-            val used = (mi.totalMem - mi.availMem).toFloat()
-            val ratio = (used / mi.totalMem.coerceAtLeast(1L)).coerceIn(0f, 1f)
-            Triple(ratio, "%.1f GB".format(used / 1_073_741_824.0), "%.1f GB".format(mi.totalMem / 1_073_741_824.0))
-        }.getOrDefault(Triple(0.4f, "?", "?"))
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val hw = remember(context) { collectDeviceHardwareStats(context) }
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Surface(shape = RoundedCornerShape(8.dp), color = palette.card, border = BorderStroke(0.7.dp, palette.border)) {
             Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Memory (Real Device RAM): ${ramMetrics.second} / ${ramMetrics.third}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
-                LinearProgressIndicator(progress = { ramMetrics.first }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)), color = palette.accent)
+                Text("CPU — ${hw.cpuSummary}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+                Text("Display: ${hw.displaySummary}  •  Battery: ${hw.batteryPct}%  •  Kernel: ${hw.kernelVersion}", fontSize = 10.sp, color = palette.textSecondary)
+            }
+        }
+        Surface(shape = RoundedCornerShape(8.dp), color = palette.card, border = BorderStroke(0.7.dp, palette.border)) {
+            Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Memory (RAM): ${hw.ramSummary}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+                LinearProgressIndicator(progress = { hw.ramRatio }, modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp)), color = palette.accent)
+            }
+        }
+        Surface(shape = RoundedCornerShape(8.dp), color = palette.card, border = BorderStroke(0.7.dp, palette.border)) {
+            Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Disk (Storage): ${hw.storageSummary}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+                LinearProgressIndicator(progress = { hw.storageRatio }, modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp)), color = if (hw.storageRatio > 0.85f) WinDangerRed else WinSuccessGreen)
             }
         }
         Text(
             "Input: Gamepad=${if (connectedDevices.hasGamepad) "Connected" else "None"} • Keyboard=${if (connectedDevices.hasKeyboard) "Connected" else "Touch"} • Mouse=${if (connectedDevices.hasMouse) "Connected" else "Touch"}",
-            fontSize = 11.sp,
+            fontSize = 10.sp,
             color = palette.textPrimary
         )
         when (networkTestState) {
@@ -721,7 +724,7 @@ internal fun TaskManagerApp(
                 Text(m.verdict, fontSize = 10.sp, color = palette.textSecondary)
             }
             is NetworkTestState.Failed -> Text(networkTestState.reason, fontSize = 11.sp, color = WinDangerRed)
-            NetworkTestState.Idle -> Text("Run speed test to check cloud streaming latency.", fontSize = 11.sp, color = palette.textSecondary)
+            NetworkTestState.Idle -> Text("Run speed test to check cloud streaming latency.", fontSize = 10.sp, color = palette.textSecondary)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onRunTest, colors = ButtonDefaults.buttonColors(containerColor = palette.accent), modifier = Modifier.weight(1f)) {
@@ -759,10 +762,11 @@ internal fun WindowsSettingsApp(
     val audioMgr = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val maxVol = remember(audioMgr) { audioMgr.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
     var volumeLevel by remember { mutableFloatStateOf(audioMgr.getStreamVolume(AudioManager.STREAM_MUSIC) / maxVol.toFloat()) }
+    val hw = remember(context) { collectDeviceHardwareStats(context) }
 
     Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         // Left Windows 11 Settings Sidebar
-        LazyColumn(modifier = Modifier.width(142.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        LazyColumn(modifier = Modifier.width(138.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             items(SettingsSection.entries) { item ->
                 val selected = item == section
                 Surface(
@@ -784,6 +788,18 @@ internal fun WindowsSettingsApp(
             Text(section.label, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
             when (section) {
                 SettingsSection.SYSTEM -> {
+                    SettingsCard(palette, "Processor (CPU)", hw.cpuSummary) {
+                        Text("Kernel: ${hw.kernelVersion}  •  Battery: ${hw.batteryPct}%", fontSize = 10.sp, color = palette.textSecondary)
+                    }
+                    SettingsCard(palette, "Installed Memory (RAM)", hw.ramSummary) {
+                        LinearProgressIndicator(progress = { hw.ramRatio }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)), color = palette.accent)
+                    }
+                    SettingsCard(palette, "Storage (Local Disk C:)", hw.storageSummary) {
+                        LinearProgressIndicator(progress = { hw.storageRatio }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)), color = if (hw.storageRatio > 0.85f) WinDangerRed else WinSuccessGreen)
+                    }
+                    SettingsCard(palette, "Display", hw.displaySummary) {
+                        Text("Device: ${hw.deviceName} • Android ${hw.androidVersion}", fontSize = 10.sp, color = palette.textSecondary)
+                    }
                     SettingsCard(palette, "Sound — Master Volume", "${(volumeLevel * 100).toInt()}%") {
                         Slider(
                             value = volumeLevel,
@@ -793,9 +809,6 @@ internal fun WindowsSettingsApp(
                             },
                             colors = SliderDefaults.colors(thumbColor = palette.accent, activeTrackColor = palette.accent)
                         )
-                    }
-                    SettingsCard(palette, "Device Specifications", "${Build.MANUFACTURER} ${Build.MODEL}") {
-                        Text("OS: Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}) • Play Verse Cloud PC Workspace", fontSize = 10.sp, color = palette.textSecondary)
                     }
                 }
                 SettingsSection.DEVICES -> {
