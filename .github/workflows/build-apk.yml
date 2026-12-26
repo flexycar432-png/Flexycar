@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 jobs:
-  build-debug-apk:
+  build-apk:
     runs-on: ubuntu-latest
 
     steps:
@@ -29,12 +29,13 @@ jobs:
         run: |
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
           sdkmanager "platform-tools" "build-tools;36.0.0" "platforms;android-36" || true
-          sdkmanager "platforms;android-37.0" "platforms;android-37" || true
+          sdkmanager --channel=0 "platforms;android-37.0" || true
+          sdkmanager --channel=0 "platforms;android-37" || true
 
-      - name: Prepare debug keystore
+      - name: Prepare debug signing keystore
         run: |
           if [ -f "debug.keystore.base64" ]; then
-            base64 -d debug.keystore.base64 > debug.keystore
+            tr -d '\n\r ' < debug.keystore.base64 | base64 -d > debug.keystore
             echo "Restored debug.keystore from debug.keystore.base64"
           elif [ ! -f "debug.keystore" ]; then
             keytool -genkey -v \
@@ -52,41 +53,44 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build Debug APK
+      - name: Build Signed Debug APK
         run: |
-          if [ -f "./gradlew" ]; then
+          if [ -f "./gradlew" ] && [ -f "gradle/wrapper/gradle-wrapper.jar" ]; then
             chmod +x ./gradlew
-            ./gradlew :app:assembleDebug --no-daemon
+            ./gradlew :app:assembleDebug --no-daemon --stacktrace
           else
-            gradle :app:assembleDebug --no-daemon
+            gradle :app:assembleDebug --no-daemon --stacktrace
           fi
 
-      - name: Prepare named APK
+      - name: Prepare Release Asset APK
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk Play-Verse-Cloud-Gaming.apk
+          cp app/build/outputs/apk/debug/app-debug.apk Play-Verse-Cloud-Gaming-v1.0-signed.apk
+          ls -lh Play-Verse-Cloud-Gaming-v1.0-signed.apk
+          sha256sum Play-Verse-Cloud-Gaming-v1.0-signed.apk
 
       - name: Upload APK as Workflow Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Play-Verse-Cloud-Gaming-APK
-          path: Play-Verse-Cloud-Gaming.apk
+          name: Play-Verse-Cloud-Gaming-v1.0-signed
+          path: Play-Verse-Cloud-Gaming-v1.0-signed.apk
           retention-days: 30
 
-      - name: Publish Direct Download APK to GitHub Releases
+      - name: Publish APK under GitHub Releases -> Assets
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest-apk
-          name: Play Verse Cloud Gaming (Latest APK)
+          tag_name: v1.0.0
+          name: Play Verse Cloud Gaming v1.0.0
           body: |
-            ## Play Verse Cloud Gaming — Android APK
+            ## Play Verse Cloud Gaming (Android 10+ Full Screen)
 
-            Click the APK file below to download directly in Chrome and install on Android 10+:
-            - **Direct Download Link:** https://github.com/${{ github.repository }}/releases/latest/download/Play-Verse-Cloud-Gaming.apk
-          files: Play-Verse-Cloud-Gaming.apk
+            Scroll down to **Assets** and tap **`Play-Verse-Cloud-Gaming-v1.0-signed.apk`** to download directly to Chrome Downloads and install on your phone.
+
+            - **Direct Chrome Download:** https://github.com/${{ github.repository }}/releases/latest/download/Play-Verse-Cloud-Gaming-v1.0-signed.apk
+          files: Play-Verse-Cloud-Gaming-v1.0-signed.apk
           make_latest: true
 
-      - name: Write Direct Download Link to Summary
+      - name: Summary
         run: |
           echo "### Play Verse Cloud Gaming APK Ready!" >> $GITHUB_STEP_SUMMARY
-          echo "Direct Chrome Download Link:" >> $GITHUB_STEP_SUMMARY
-          echo "https://github.com/${{ github.repository }}/releases/latest/download/Play-Verse-Cloud-Gaming.apk" >> $GITHUB_STEP_SUMMARY
+          echo "Open **Releases -> Assets** and tap \`Play-Verse-Cloud-Gaming-v1.0-signed.apk\`." >> $GITHUB_STEP_SUMMARY
+          echo "Direct link: https://github.com/${{ github.repository }}/releases/latest/download/Play-Verse-Cloud-Gaming-v1.0-signed.apk" >> $GITHUB_STEP_SUMMARY

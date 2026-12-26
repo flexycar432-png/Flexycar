@@ -1,19 +1,16 @@
 # Play Verse Cloud Gaming
 
-Native Android cloud gaming launcher built with **Kotlin** and **Jetpack Compose**.
+Native Android cloud gaming launcher built with **Kotlin** and **Jetpack Compose** (true full-screen edge-to-edge for Android 10+).
 
-## Direct APK Download (Chrome / Android 10+)
+## Direct APK Download (GitHub Releases → Assets)
 
-After pushing this repository to GitHub, GitHub Actions automatically builds and publishes the installable APK to **Releases**:
+1. Open the **Releases** page of this repository.
+2. Scroll down to **Assets**.
+3. Tap **`Play-Verse-Cloud-Gaming-v1.0-signed.apk`** — Chrome downloads it straight into your Downloads folder.
+4. Open the file on your phone, allow **Install unknown apps** if asked, and enjoy **Play Verse Cloud Gaming** in full screen.
 
-1. Open the **Releases** section of this GitHub repository.
-2. Tap **`Play-Verse-Cloud-Gaming.apk`** — Chrome will immediately download it to your Downloads folder.
-3. Open the downloaded file and allow **Install unknown apps** if prompted.
-
-Your permanent direct Chrome download URL is:
+Direct download link (after the GitHub Action finishes):
 
 ```
-https://github.com/<YOUR-USERNAME>/<YOUR-REPO>/releases/latest/download/Play-Verse-Cloud-Gaming.apk
+https://github.com/<YOUR-USERNAME>/<YOUR-REPO>/releases/latest/download/Play-Verse-Cloud-Gaming-v1.0-signed.apk
 ```
-
-*(If the Releases tab is empty, open the **Actions** tab → **Build Play Verse APK** → wait 2–3 minutes for the green checkmark or tap **Run workflow**.)*
