@@ -2,15 +2,16 @@
 
 Native Android cloud gaming launcher built with **Kotlin** and **Jetpack Compose** (true full-screen edge-to-edge for Android 10+).
 
-## Direct APK Download (GitHub Releases → Assets)
+## Direct APK Download (Tap the blue link below)
 
-1. Open the **Releases** page of this repository.
-2. Scroll down to **Assets**.
-3. Tap **`Play-Verse-Cloud-Gaming-v1.0-signed.apk`** — Chrome downloads it straight into your Downloads folder.
-4. Open the file on your phone, allow **Install unknown apps** if asked, and enjoy **Play Verse Cloud Gaming** in full screen.
+[Download Play-Verse-Cloud-Gaming-v1.0-signed.apk](./Play-Verse-Cloud-Gaming-v1.0-signed.apk?raw=1)
 
-Direct download link (after the GitHub Action finishes):
+- **File:** `Play-Verse-Cloud-Gaming-v1.0-signed.apk` (29 MB)
+- **SHA-256:** `0d080eefc20698652cbef27e51c2c7ae5ab0ace5a7e8c7627d5148c967de386d`
+- **Minimum Android:** Android 7.0+ (optimized for Android 10+ Full Screen)
 
-```
-https://github.com/<YOUR-USERNAME>/<YOUR-REPO>/releases/latest/download/Play-Verse-Cloud-Gaming-v1.0-signed.apk
-```
+### How to Install on Your Phone
+1. Tap the blue link above (**Download Play-Verse-Cloud-Gaming-v1.0-signed.apk**) — Chrome will immediately download the APK into your **Downloads** folder.
+2. Open the downloaded `.apk` file.
+3. If prompted, allow **Install unknown apps** for Chrome / Files, then tap **Install**.
+4. Open **Play Verse Cloud Gaming** — it runs in full screen on your mobile display.
