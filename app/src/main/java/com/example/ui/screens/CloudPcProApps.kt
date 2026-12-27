@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import android.annotation.SuppressLint
+import android.webkit.WebView
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -68,6 +70,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 
@@ -195,18 +198,20 @@ internal fun ExeRunnerApp(
     }
 }
 
+@SuppressLint("SetJavaScriptEnabled")
 @Composable
 internal fun CodeStudioApp(palette: WinPalette) {
-    val tabs = listOf("main.py", "index.html", "App.kt")
+    val tabs = listOf("index.html", "main.py", "App.kt")
     var activeTab by remember { mutableIntStateOf(0) }
     val codeBuffers = remember {
         mutableStateListOf(
-            "# Play Verse Code Studio (Python)\nname = 'RTX 5060 Rig'\nram_gb = 16\nprint(f'Ready on {name} with {ram_gb} GB DDR5!')\nfor i in range(1, 4):\n    print('Frame check', i, '-> 120 FPS')",
-            "<html>\n  <body>\n    <h1>Hello Cloud PC!</h1>\n    <p>Edit code here and tap Run.</p>\n  </body>\n</html>",
-            "fun main() {\n    val gpu = \"RTX 5060\"\n    val cpu = \"Ryzen 7 7800X3D\"\n    println(\"Coding inside Play Verse: \$gpu / \$cpu\")\n}"
+            "<html>\n  <body style='font-family:sans-serif;background:#111827;color:#38bdf8;padding:12px;'>\n    <h3 style='margin:0 0 6px;'>Hello Cloud PC!</h3>\n    <p id='msg' style='color:#e5e7eb;font-size:13px;'>Edit HTML/CSS/JS and tap Run.</p>\n    <button onclick=\"document.getElementById('msg').innerText='Live JS executed!'\" style='background:#22c55e;color:#000;border:0;padding:6px 10px;border-radius:6px;font-weight:bold;'>Click Me</button>\n  </body>\n</html>",
+            "# Python Sandbox (lightweight)\nname = 'Cloud PC'\nram_gb = 16\nprint(f'Ready on {name}!')\nprint('RAM:', ram_gb, 'GB')",
+            "fun main() {\n    println(\"Hello from Play Verse Code Studio!\")\n}"
         )
     }
     var outputLog by remember { mutableStateOf("Console ready. Tap Run ▶ to execute preview.") }
+    var htmlPreview by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize().background(Color(0xFF1E1E1E)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -226,20 +231,60 @@ internal fun CodeStudioApp(palette: WinPalette) {
             Button(
                 onClick = {
                     val src = codeBuffers[activeTab]
-                    outputLog = when (activeTab) {
-                        0 -> buildString {
-                            append("> python main.py\n")
-                            val prints = Regex("print\\((.*?)\\)").findAll(src).map { it.groupValues[1].trim().trim('\'', '"') }.toList()
-                            if (prints.isEmpty()) append("(Executed cleanly — 0 errors)") else prints.forEach { append("$it\n") }
+                    when (activeTab) {
+                        0 -> {
+                            htmlPreview = src
+                            outputLog = "> Live HTML/CSS/JS preview rendered (${src.length} chars)."
                         }
-                        1 -> "> HTML preview OK (${src.length} chars, tags valid: ${src.contains("<html") && src.contains("</html>")})"
-                        else -> "> kotlinc App.kt\nCoding inside Play Verse: RTX 5060 / Ryzen 7 7800X3D (Demo output)"
+                        1 -> {
+                            htmlPreview = null
+                            val vars = mutableMapOf<String, String>()
+                            src.lines().forEach { raw ->
+                                val line = raw.trim()
+                                if (line.contains("=") && !line.startsWith("#") && !line.startsWith("print(") && !line.contains("==")) {
+                                    val (k, v) = line.split("=", limit = 2)
+                                    vars[k.trim()] = v.trim().trim('\'', '"')
+                                }
+                            }
+                            val prints = Regex("print\\((.*?)\\)").findAll(src).map { match ->
+                                val arg = match.groupValues[1].trim()
+                                if (arg.startsWith("f'") || arg.startsWith("f\"")) {
+                                    var text = arg.drop(2).dropLast(1)
+                                    vars.forEach { (k, v) -> text = text.replace("{$k}", v) }
+                                    text
+                                } else {
+                                    arg.split(",").joinToString(" ") { part ->
+                                        val tok = part.trim()
+                                        vars[tok] ?: tok.trim('\'', '"')
+                                    }
+                                }
+                            }.toList()
+                            outputLog = buildString {
+                                append("> python main.py (sandbox)\n")
+                                if (prints.isEmpty()) append("(0 print statements found)") else prints.forEach { append("$it\n") }
+                            }
+                        }
+                        else -> {
+                            htmlPreview = null
+                            val prints = Regex("println\\((.*?)\\)").findAll(src).map {
+                                it.groupValues[1].trim().trim('"')
+                            }.toList()
+                            outputLog = buildString {
+                                append("> kotlinc App.kt (preview)\n")
+                                if (prints.isEmpty()) append("(Use Win RDP for full Kotlin/JVM compiler)") else prints.forEach { append("$it\n") }
+                            }
+                        }
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = WinSuccessGreen)
             ) {
                 Icon(Icons.Rounded.PlayArrow, contentDescription = "Run", tint = Color.White, modifier = Modifier.size(14.dp))
                 Text("Run", fontSize = 10.sp, color = Color.White)
+            }
+            if (htmlPreview != null) {
+                OutlinedButton(onClick = { htmlPreview = null }) {
+                    Text("Close Preview", fontSize = 9.sp, color = Color.White)
+                }
             }
         }
         Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFF141416), modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -251,10 +296,29 @@ internal fun CodeStudioApp(palette: WinPalette) {
                 modifier = Modifier.fillMaxSize().padding(10.dp).verticalScroll(rememberScrollState())
             )
         }
-        Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFF0C0C0C), modifier = Modifier.fillMaxWidth().height(64.dp)) {
-            Row(modifier = Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Rounded.Terminal, contentDescription = null, tint = Color(0xFF4ADE80), modifier = Modifier.size(14.dp))
-                Text(outputLog, color = Color(0xFF4ADE80), fontFamily = FontFamily.Monospace, fontSize = 10.sp, modifier = Modifier.verticalScroll(rememberScrollState()))
+        val activeHtml = htmlPreview
+        if (activeHtml != null && activeTab == 0) {
+            Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFF0C0C0C), modifier = Modifier.fillMaxWidth().height(92.dp)) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        WebView(ctx).apply {
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            loadDataWithBaseURL(null, activeHtml, "text/html", "UTF-8", null)
+                        }
+                    },
+                    update = { wv ->
+                        wv.loadDataWithBaseURL(null, activeHtml, "text/html", "UTF-8", null)
+                    }
+                )
+            }
+        } else {
+            Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFF0C0C0C), modifier = Modifier.fillMaxWidth().height(64.dp)) {
+                Row(modifier = Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Rounded.Terminal, contentDescription = null, tint = Color(0xFF4ADE80), modifier = Modifier.size(14.dp))
+                    Text(outputLog, color = Color(0xFF4ADE80), fontFamily = FontFamily.Monospace, fontSize = 10.sp, modifier = Modifier.verticalScroll(rememberScrollState()))
+                }
             }
         }
     }

@@ -356,28 +356,29 @@ fun CloudPcScreen(
                 initialUrl = if (customUrl != null) customUrl else cur.initialUrl
             )
         } else {
-            val cascade = (openWindows.size % 4) * 18f
+            val cascade = (openWindows.size % 5) * 16f
             val compactW = when (win) {
-                DesktopWindow.CALCULATOR -> 240f
+                DesktopWindow.CALCULATOR -> 215f
+                DesktopWindow.NOTEPAD, DesktopWindow.READER_STUDIO -> 310f
                 DesktopWindow.GAME_RUNNER, DesktopWindow.SETTINGS, DesktopWindow.REGISTRY_EDITOR,
                 DesktopWindow.CONTROL_PANEL, DesktopWindow.EPIC_GAMES, DesktopWindow.UBISOFT_STORE,
-                DesktopWindow.XBOX_STORE, DesktopWindow.BLUESTACKS -> 540f
-                DesktopWindow.YOUTUBE, DesktopWindow.CHROME, DesktopWindow.EDGE -> 450f
-                else -> 430f
+                DesktopWindow.XBOX_STORE, DesktopWindow.BLUESTACKS, DesktopWindow.CODE_STUDIO -> 410f
+                DesktopWindow.YOUTUBE, DesktopWindow.CHROME, DesktopWindow.EDGE -> 375f
+                else -> 360f
             }
             val compactH = when (win) {
-                DesktopWindow.CALCULATOR -> 265f
+                DesktopWindow.CALCULATOR -> 235f
                 DesktopWindow.GAME_RUNNER, DesktopWindow.SETTINGS, DesktopWindow.REGISTRY_EDITOR,
                 DesktopWindow.CONTROL_PANEL, DesktopWindow.EPIC_GAMES, DesktopWindow.UBISOFT_STORE,
-                DesktopWindow.XBOX_STORE, DesktopWindow.BLUESTACKS -> 295f
-                else -> 252f
+                DesktopWindow.XBOX_STORE, DesktopWindow.BLUESTACKS, DesktopWindow.CODE_STUDIO -> 248f
+                else -> 220f
             }
             openWindows.add(
                 WinInstance(
                     id = win,
-                    isMaximized = win == DesktopWindow.GAME_RUNNER || win == DesktopWindow.BLUESTACKS,
-                    offsetX = 242f + cascade,
-                    offsetY = 14f + cascade,
+                    isMaximized = false,
+                    offsetX = 110f + cascade,
+                    offsetY = 16f + cascade,
                     widthDp = compactW,
                     heightDp = compactH,
                     zOrder = topZ,
@@ -412,6 +413,34 @@ fun CloudPcScreen(
             topZ++
             val cur = openWindows[idx]
             openWindows[idx] = cur.copy(isMaximized = !cur.isMaximized, isMinimized = false, zOrder = topZ)
+        }
+    }
+
+    fun cycleWindowSize(win: DesktopWindow, deskW: Float, deskH: Float) {
+        val idx = openWindows.indexOfFirst { it.id == win }
+        if (idx >= 0) {
+            val cur = openWindows[idx]
+            val maxW = deskW.coerceAtLeast(200f)
+            val maxH = deskH.coerceAtLeast(160f)
+            val next = when {
+                cur.isMaximized || cur.widthDp > maxW * 0.72f -> cur.copy(
+                    isMaximized = false,
+                    widthDp = (maxW * 0.42f).coerceIn(180f, maxW),
+                    heightDp = (maxH * 0.54f).coerceIn(140f, maxH)
+                )
+                cur.widthDp < maxW * 0.52f -> cur.copy(
+                    isMaximized = false,
+                    widthDp = (maxW * 0.62f).coerceIn(220f, maxW),
+                    heightDp = (maxH * 0.72f).coerceIn(170f, maxH)
+                )
+                else -> cur.copy(
+                    isMaximized = false,
+                    widthDp = (maxW * 0.84f).coerceIn(260f, maxW),
+                    heightDp = (maxH * 0.88f).coerceIn(200f, maxH)
+                )
+            }
+            topZ++
+            openWindows[idx] = next.copy(isMinimized = false, zOrder = topZ)
         }
     }
 
@@ -837,8 +866,8 @@ fun CloudPcScreen(
                         } else if (winState.isMaximized) {
                             Modifier.fillMaxSize().zIndex(winState.zOrder.toFloat())
                         } else {
-                            val clampedW = winState.widthDp.coerceIn(220f, deskWidthDp.coerceAtLeast(220f))
-                            val clampedH = winState.heightDp.coerceIn(170f, deskHeightDp.coerceAtLeast(170f))
+                            val clampedW = winState.widthDp.coerceIn(160f, deskWidthDp.coerceAtLeast(160f))
+                            val clampedH = winState.heightDp.coerceIn(125f, deskHeightDp.coerceAtLeast(125f))
                             val clampedX = winState.offsetX.coerceIn(0f, (deskWidthDp - clampedW).coerceAtLeast(0f))
                             val clampedY = winState.offsetY.coerceIn(0f, (deskHeightDp - clampedH).coerceAtLeast(0f))
                             Modifier
@@ -887,12 +916,13 @@ fun CloudPcScreen(
                                         if (idx >= 0) {
                                             val cur = openWindows[idx]
                                             openWindows[idx] = cur.copy(
-                                                widthDp = (cur.widthDp + dw).coerceIn(220f, deskWidthDp.coerceAtLeast(220f)),
-                                                heightDp = (cur.heightDp + dh).coerceIn(170f, deskHeightDp.coerceAtLeast(170f))
+                                                widthDp = (cur.widthDp + dw).coerceIn(160f, deskWidthDp.coerceAtLeast(160f)),
+                                                heightDp = (cur.heightDp + dh).coerceIn(125f, deskHeightDp.coerceAtLeast(125f))
                                             )
                                         }
                                     }
                                 },
+                                onCycleSize = { cycleWindowSize(winState.id, deskWidthDp, deskHeightDp) },
                                 onMinimize = { minimizeWindow(winState.id) },
                                 onToggleMaximize = { toggleMaximize(winState.id) },
                                 onClose = { closeWindow(winState.id) }
@@ -1344,6 +1374,7 @@ fun CloudPcScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DraggableResizableWindow(
     title: String,
@@ -1353,6 +1384,7 @@ private fun DraggableResizableWindow(
     noPadding: Boolean,
     onDrag: (Float, Float) -> Unit,
     onResize: (Float, Float) -> Unit,
+    onCycleSize: () -> Unit,
     onMinimize: () -> Unit,
     onToggleMaximize: () -> Unit,
     onClose: () -> Unit,
@@ -1367,12 +1399,18 @@ private fun DraggableResizableWindow(
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Draggable Windows 11 Title Bar
+                // Draggable Windows 11 Title Bar (double-tap to maximize/restore!)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(34.dp)
+                        .height(36.dp)
                         .background(palette.surfaceAlt)
+                        .combinedClickable(
+                            interactionSource = null,
+                            indication = null,
+                            onClick = {},
+                            onDoubleClick = onToggleMaximize
+                        )
                         .pointerInput(isMaximized) {
                             if (!isMaximized) {
                                 detectDragGestures { change, dragAmount ->
@@ -1390,6 +1428,23 @@ private fun DraggableResizableWindow(
                         Text(title, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        // One-tap S / M / L window resize cycle button
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color = palette.accent.copy(alpha = 0.14f),
+                            modifier = Modifier
+                                .padding(end = 3.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .clickable(onClick = onCycleSize)
+                        ) {
+                            Text(
+                                text = "Size",
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.accent,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                            )
+                        }
                         IconButton(onClick = onMinimize, modifier = Modifier.size(32.dp)) {
                             Icon(Icons.Rounded.Remove, contentDescription = "Minimize window", tint = palette.textPrimary, modifier = Modifier.size(15.dp))
                         }
@@ -1406,12 +1461,40 @@ private fun DraggableResizableWindow(
                 }
             }
 
-            // Bottom-Right Resize Grip Handle when floating
             if (!isMaximized) {
+                // Right-edge resize drag strip
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .width(12.dp)
+                        .fillMaxHeight()
+                        .padding(vertical = 36.dp)
+                        .pointerInput(Unit) {
+                            detectDragGestures { change, dragAmount ->
+                                change.consume()
+                                onResize(dragAmount.x, 0f)
+                            }
+                        }
+                )
+                // Bottom-edge resize drag strip
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(12.dp)
+                        .padding(horizontal = 32.dp)
+                        .pointerInput(Unit) {
+                            detectDragGestures { change, dragAmount ->
+                                change.consume()
+                                onResize(0f, dragAmount.y)
+                            }
+                        }
+                )
+                // Easy-to-grab Bottom-Right Corner Resize Grip Handle
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .size(22.dp)
+                        .size(36.dp)
                         .pointerInput(Unit) {
                             detectDragGestures { change, dragAmount ->
                                 change.consume()
@@ -1420,7 +1503,11 @@ private fun DraggableResizableWindow(
                         },
                     contentAlignment = Alignment.BottomEnd
                 ) {
-                    Icon(Icons.Rounded.DragHandle, contentDescription = "Resize window", tint = palette.textSecondary.copy(alpha = 0.65f), modifier = Modifier.size(13.dp))
+                    Canvas(modifier = Modifier.size(16.dp).padding(2.dp)) {
+                        val c = palette.accent.copy(alpha = 0.85f)
+                        drawLine(c, Offset(size.width, 0f), Offset(0f, size.height), strokeWidth = 2.6f)
+                        drawLine(c, Offset(size.width, size.height * 0.45f), Offset(size.width * 0.45f, size.height), strokeWidth = 2.6f)
+                    }
                 }
             }
         }

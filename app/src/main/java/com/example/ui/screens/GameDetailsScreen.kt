@@ -74,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.launch.LaunchBridge
+import com.example.data.launch.RealCloudServer
 import com.example.data.launch.RealCloudServerCatalog
 import com.example.data.model.ConnectedInputDevices
 import com.example.data.model.GameEntity
@@ -115,6 +116,7 @@ fun GameDetailsScreen(
     onRunSpeedTest: () -> Unit,
     onSelectTier: (MembershipTier) -> Unit,
     onStartGame: (mode: GamingMode, quality: StreamQuality, forceDemo: Boolean) -> Unit,
+    onOpenCloudWeb: (RealCloudServer) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
@@ -475,6 +477,7 @@ fun GameDetailsScreen(
                         onRunSpeedTest = onRunSpeedTest,
                         onStartCloud = { onStartGame(GamingMode.CLOUD_STREAMING, selectedQuality, false) },
                         onStartDemo = { onStartGame(GamingMode.CLOUD_STREAMING, selectedQuality, true) },
+                        onOpenCloudWeb = onOpenCloudWeb,
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
@@ -792,6 +795,7 @@ private fun CloudStreamingConnectionPanel(
     onRunSpeedTest: () -> Unit,
     onStartCloud: () -> Unit,
     onStartDemo: () -> Unit,
+    onOpenCloudWeb: (RealCloudServer) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val primary = MaterialTheme.colorScheme.primary
@@ -997,44 +1001,127 @@ private fun CloudStreamingConnectionPanel(
                 )
             }
 
-            // Real Official Cloud Gaming Servers (GeForce NOW, Xbox Cloud Gaming, Boosteroid)
+            // Real Official Cloud Gaming Servers (GeForce NOW, Xbox Cloud, JioGamesCloud, Boosteroid, Luna, Shadow PC)
             val ctx = LocalContext.current
             val recommendedServers = remember(game.id) {
                 RealCloudServerCatalog.recommendedForGame(game)
             }
+
+            // Native Android launch option for hybrid titles like Minecraft PE/Bedrock
+            if (game.platform == "BOTH" && !game.androidPackage.isNullOrBlank()) {
+                val pkg = game.androidPackage
+                val installed = remember(pkg) { LaunchBridge.isPackageInstalled(ctx, pkg) }
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = OnlineGreen.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, OnlineGreen.copy(alpha = 0.55f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(Icons.Rounded.Android, contentDescription = null, tint = OnlineGreen, modifier = Modifier.size(16.dp))
+                                Text(
+                                    text = if (installed) "Native Android App Installed" else "Play Native on Android",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            Text(
+                                text = if (installed) "Launch ${game.title} directly on this device." else "Install from Google Play Store for native mobile gameplay.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Button(
+                            onClick = {
+                                if (installed) LaunchBridge.launchAndroidGame(ctx, pkg, game.title)
+                                else LaunchBridge.openPlayStore(ctx, pkg)
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = OnlineGreen),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.testTag("native_android_launch_btn")
+                        ) {
+                            Text(
+                                text = if (installed) "LAUNCH" else "PLAY STORE",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = Color.Black
+                            )
+                        }
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = "REAL CLOUD GAMING SERVERS",
                 style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 1.sp),
                 color = primary
             )
-            Text(
-                text = "Sign in directly with your own Steam or Xbox account on the official service (never share passwords in chat).",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "AAA PC games (GTA V, Minecraft Java, Cyberpunk, etc.) stream from real cloud GPUs — not locally inside this APK. Pick a free-tier service (GeForce NOW, Xbox Cloud), a nearby server (JioGamesCloud), or pair your own free Sunshine/Moonlight PC.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(10.dp)
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 recommendedServers.forEach { server ->
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { RealCloudServerCatalog.openServer(ctx, server) }
                             .testTag("real_server_${server.id}"),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        border = BorderStroke(1.dp, primary.copy(alpha = 0.45f))
+                        border = BorderStroke(1.dp, if (server.isFreeTier) OnlineGreen.copy(alpha = 0.55f) else primary.copy(alpha = 0.4f))
                     ) {
-                        Row(
+                        Column(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = server.name,
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    if (server.isFreeTier) {
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = OnlineGreen.copy(alpha = 0.18f)
+                                        ) {
+                                            Text(
+                                                text = "FREE TIER",
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = OnlineGreen,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                }
                                 Text(
-                                    text = server.name,
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    text = "Region: ${server.region}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = SteamCyan
                                 )
                                 Text(
                                     text = server.subtitle,
@@ -1047,16 +1134,40 @@ private fun CloudStreamingConnectionPanel(
                                     color = primary
                                 )
                             }
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = primary
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(
-                                    text = "OPEN",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
+                                Button(
+                                    onClick = { onOpenCloudWeb(server) },
+                                    shape = RoundedCornerShape(8.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("play_in_app_${server.id}")
+                                ) {
+                                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "PLAY IN APP",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold)
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = { RealCloudServerCatalog.openServer(ctx, server) },
+                                    shape = RoundedCornerShape(8.dp),
+                                    border = BorderStroke(1.dp, primary.copy(alpha = 0.6f)),
+                                    modifier = Modifier.testTag("open_external_${server.id}")
+                                ) {
+                                    Text(
+                                        text = "OPEN APP/WEB",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = primary
+                                    )
+                                }
                             }
                         }
                     }

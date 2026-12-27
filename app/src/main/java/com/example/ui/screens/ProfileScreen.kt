@@ -108,6 +108,7 @@ fun ProfileScreen(
     onSaveStreamingSettings: (StreamQuality, Int, Int, Float, Boolean) -> Unit,
     onRunSpeedTest: () -> Unit,
     onClearHistory: () -> Unit,
+    onSwitchAccount: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val primary = MaterialTheme.colorScheme.primary
@@ -293,17 +294,31 @@ fun ProfileScreen(
                         Text("Account & Host Settings", style = MaterialTheme.typography.titleMedium)
                     }
 
-                    // Multi-provider Sign In / Guest Mode row
-                    Button(
-                        onClick = { showAccountLogin = true },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = primary),
-                        border = BorderStroke(1.dp, primary.copy(alpha = 0.5f)),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.fillMaxWidth().testTag("profile_signin_btn")
+                    // Multi-provider Sign In / Switch Account row
+                    val providerText = prefs.authProvider.ifBlank { "Guest" }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Rounded.Person, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Sign In (Google / GitHub / Facebook / WeChat / Guest)", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Button(
+                            onClick = { showAccountLogin = true },
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = primary),
+                            border = BorderStroke(1.dp, primary.copy(alpha = 0.5f)),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f).testTag("profile_signin_btn")
+                        ) {
+                            Icon(Icons.Rounded.Person, contentDescription = null, modifier = Modifier.size(17.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Account ($providerText)", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        OutlinedButton(
+                            onClick = onSwitchAccount,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, primary.copy(alpha = 0.55f)),
+                            modifier = Modifier.testTag("profile_switch_account_btn")
+                        ) {
+                            Text("Sign Out", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = primary)
+                        }
                     }
 
                     // Steam Account row

@@ -47,6 +47,7 @@ internal enum class IosSettingsPage(val title: String) {
     CAMERA("Camera"),
     PRIVACY("Privacy & Security"),
     CLOUD_GAMES("Cloud Gaming"),
+    CONTROL_CENTER("Control Center"),
     ACCESSIBILITY("Accessibility")
 }
 
@@ -88,7 +89,12 @@ internal data class IosDemoPrefs(
     val faceIdUnlock: Boolean = true,
     val autoUpdates: Boolean = true,
     val screenTimeEnabled: Boolean = true,
-    val demoCacheGb: Float = 18.6f
+    val demoCacheGb: Float = 18.6f,
+    val orientationLocked: Boolean = false,
+    val showCcInStatusBar: Boolean = true,
+    val swipeDownCcEnabled: Boolean = true,
+    val showFlashlightInCc: Boolean = true,
+    val showMediaInCc: Boolean = true
 )
 
 internal fun loadIosDemoPrefs(sp: SharedPreferences): IosDemoPrefs {
@@ -132,7 +138,12 @@ internal fun loadIosDemoPrefs(sp: SharedPreferences): IosDemoPrefs {
         faceIdUnlock = sp.getBoolean("faceIdUnlock", true),
         autoUpdates = sp.getBoolean("autoUpdates", true),
         screenTimeEnabled = sp.getBoolean("screenTimeEnabled", true),
-        demoCacheGb = sp.getFloat("demoCacheGb", 18.6f).coerceIn(0f, 30f)
+        demoCacheGb = sp.getFloat("demoCacheGb", 18.6f).coerceIn(0f, 30f),
+        orientationLocked = sp.getBoolean("orientationLocked", false),
+        showCcInStatusBar = sp.getBoolean("showCcInStatusBar", true),
+        swipeDownCcEnabled = sp.getBoolean("swipeDownCcEnabled", true),
+        showFlashlightInCc = sp.getBoolean("showFlashlightInCc", true),
+        showMediaInCc = sp.getBoolean("showMediaInCc", true)
     )
 }
 
@@ -176,5 +187,10 @@ internal fun saveIosDemoPrefs(sp: SharedPreferences, next: IosDemoPrefs) {
         .putBoolean("autoUpdates", next.autoUpdates)
         .putBoolean("screenTimeEnabled", next.screenTimeEnabled)
         .putFloat("demoCacheGb", next.demoCacheGb)
+        .putBoolean("orientationLocked", next.orientationLocked)
+        .putBoolean("showCcInStatusBar", next.showCcInStatusBar)
+        .putBoolean("swipeDownCcEnabled", next.swipeDownCcEnabled)
+        .putBoolean("showFlashlightInCc", next.showFlashlightInCc)
+        .putBoolean("showMediaInCc", next.showMediaInCc)
         .apply()
 }

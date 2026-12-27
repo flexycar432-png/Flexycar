@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.SportsEsports
@@ -96,6 +97,7 @@ fun DemoStreamHudScreen(
     connectedDevices: ConnectedInputDevices,
     lastInputFeedback: String,
     onTouchInput: (String) -> Unit,
+    onOpenCloudServer: () -> Unit = {},
     onExit: (elapsedSeconds: Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -138,20 +140,10 @@ fun DemoStreamHudScreen(
     val mm = (elapsedSeconds / 60).toString().padStart(2, '0')
     val ss = (elapsedSeconds % 60).toString().padStart(2, '0')
 
-    var clickCount by remember { mutableIntStateOf(0) }
-
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black)
-            .pointerInput(Unit) {
-                detectTapGestures(
-                    onTap = { offset ->
-                        clickCount++
-                        onTouchInput("Interactive Action #${clickCount} at (${offset.x.toInt()}, ${offset.y.toInt()})")
-                    }
-                )
-            }
     ) {
         PlayVerseArtworkImage(
             drawableRes = game.drawableRes,
@@ -159,25 +151,8 @@ fun DemoStreamHudScreen(
             contentDescription = game.title,
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(0.84f)
+                .alpha(0.62f)
         )
-        // Interactive live gameplay particle / block simulation overlay
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            // Draw interactive crosshair in center
-            drawCircle(color = Color.Green.copy(alpha = 0.6f), radius = 6f, center = Offset(w / 2f, h / 2f), style = Stroke(width = 2f))
-            drawCircle(color = Color.White.copy(alpha = 0.8f), radius = 2f, center = Offset(w / 2f, h / 2f))
-            // Draw active hit/action feedback ripples
-            if (clickCount > 0) {
-                drawCircle(
-                    color = Color.Cyan.copy(alpha = 0.4f),
-                    radius = (clickCount * 18f) % 120f,
-                    center = Offset(w / 2f + ((clickCount * 13) % 200f) - 100f, h / 2f + ((clickCount * 17) % 140f) - 70f),
-                    style = Stroke(width = 3f)
-                )
-            }
-        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -250,21 +225,51 @@ fun DemoStreamHudScreen(
                     }
                 }
 
-                IconButton(
-                    onClick = { onExit(elapsedSeconds.coerceAtLeast(1)) },
-                    modifier = Modifier.testTag("demo_hud_exit_btn")
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Surface(
-                        shape = CircleShape,
-                        color = Color.Black.copy(alpha = 0.72f),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f))
+                        onClick = onOpenCloudServer,
+                        shape = RoundedCornerShape(999.dp),
+                        color = primary,
+                        modifier = Modifier.testTag("demo_hud_open_cloud_btn")
                     ) {
-                        Icon(
-                            Icons.Rounded.Close,
-                            contentDescription = "Exit controller HUD",
-                            tint = Color.White,
-                            modifier = Modifier.padding(7.dp).size(18.dp)
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                Icons.Rounded.CloudQueue,
+                                contentDescription = "Open Real Cloud Server",
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "OPEN CLOUD SERVER",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                        }
+                    }
+
+                    IconButton(
+                        onClick = { onExit(elapsedSeconds.coerceAtLeast(1)) },
+                        modifier = Modifier.testTag("demo_hud_exit_btn")
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color.Black.copy(alpha = 0.72f),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f))
+                        ) {
+                            Icon(
+                                Icons.Rounded.Close,
+                                contentDescription = "Exit controller HUD",
+                                tint = Color.White,
+                                modifier = Modifier.padding(7.dp).size(18.dp)
+                            )
+                        }
                     }
                 }
             }

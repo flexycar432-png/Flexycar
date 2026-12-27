@@ -35,6 +35,8 @@ class PreferencesManager(private val context: Context) {
         val BITRATE_MBPS = intPreferencesKey("bitrate_mbps")
         val TOUCH_OPACITY = floatPreferencesKey("touch_opacity")
         val VIBRATION_ENABLED = booleanPreferencesKey("vibration_enabled")
+        val HAS_SIGNED_IN = booleanPreferencesKey("has_signed_in")
+        val AUTH_PROVIDER = stringPreferencesKey("auth_provider")
     }
 
     val userPreferences: Flow<UserPreferences> = context.playVerseDataStore.data.map { p ->
@@ -42,6 +44,8 @@ class PreferencesManager(private val context: Context) {
             username = p[Keys.USERNAME] ?: "ApexPlayer",
             gamerTag = p[Keys.GAMER_TAG] ?: "#PV2049",
             avatarUri = p[Keys.AVATAR_URI] ?: "",
+            hasSignedIn = p[Keys.HAS_SIGNED_IN] ?: false,
+            authProvider = p[Keys.AUTH_PROVIDER] ?: "",
             steamId64 = p[Keys.STEAM_ID_64] ?: "",
             steamApiKey = p[Keys.STEAM_API_KEY] ?: "",
             cloudHostUrl = p[Keys.CLOUD_HOST_URL] ?: "",
@@ -66,6 +70,30 @@ class PreferencesManager(private val context: Context) {
 
     suspend fun updateAvatarUri(uri: String) {
         context.playVerseDataStore.edit { p -> p[Keys.AVATAR_URI] = uri }
+    }
+
+    suspend fun completeSignIn(
+        username: String,
+        gamerTag: String,
+        provider: String,
+        avatarUri: String = ""
+    ) {
+        context.playVerseDataStore.edit { p ->
+            p[Keys.HAS_SIGNED_IN] = true
+            p[Keys.AUTH_PROVIDER] = provider
+            p[Keys.USERNAME] = username.trim().ifBlank { "ApexPlayer" }
+            p[Keys.GAMER_TAG] = gamerTag.trim().ifBlank { "#PV2049" }
+            if (avatarUri.isNotBlank()) {
+                p[Keys.AVATAR_URI] = avatarUri
+            }
+        }
+    }
+
+    suspend fun clearSignIn() {
+        context.playVerseDataStore.edit { p ->
+            p[Keys.HAS_SIGNED_IN] = false
+            p[Keys.AUTH_PROVIDER] = ""
+        }
     }
 
     suspend fun updateSteamCredentials(steamId64: String, apiKey: String) {

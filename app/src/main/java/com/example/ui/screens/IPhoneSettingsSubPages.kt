@@ -38,6 +38,10 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Wallpaper
+import androidx.compose.material.icons.rounded.FlashlightOn
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.SwipeDown
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.Button
@@ -449,6 +453,36 @@ internal fun IosSecondarySettingsContent(
                 item {
                     IosSectionCard(card) {
                         IosToggleRow("Bold Text", Icons.Rounded.BrightnessHigh, IosBlue, iosPrefs.boldText, fg) { onUpdatePrefs(iosPrefs.copy(boldText = it)) }
+                    }
+                }
+            }
+            IosSettingsPage.CONTROL_CENTER -> {
+                item { Text("ACCESS", color = sub, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp)) }
+                item {
+                    IosSectionCard(card) {
+                        IosToggleRow("Swipe Down from Top", Icons.Rounded.SwipeDown, IosBlue, iosPrefs.swipeDownCcEnabled, fg) {
+                            onUpdatePrefs(iosPrefs.copy(swipeDownCcEnabled = it))
+                        }
+                        IosToggleRow("Status Bar Button", Icons.Rounded.Tune, Color(0xFF636366), iosPrefs.showCcInStatusBar, fg) {
+                            onUpdatePrefs(iosPrefs.copy(showCcInStatusBar = it))
+                        }
+                        IosToggleRow("Dynamic Island Notch", Icons.Rounded.DarkMode, Color(0xFF5E5CE6), iosPrefs.dynamicIslandEnabled, fg) {
+                            onUpdatePrefs(iosPrefs.copy(dynamicIslandEnabled = it))
+                        }
+                    }
+                }
+                item { Text("INCLUDED CONTROLS", color = sub, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp)) }
+                item {
+                    IosSectionCard(card) {
+                        IosToggleRow("Flashlight (Real Torch)", Icons.Rounded.FlashlightOn, IosAmber, iosPrefs.showFlashlightInCc, fg) {
+                            onUpdatePrefs(iosPrefs.copy(showFlashlightInCc = it))
+                        }
+                        IosToggleRow("Now Playing Card", Icons.Rounded.MusicNote, IosRed, iosPrefs.showMediaInCc, fg) {
+                            onUpdatePrefs(iosPrefs.copy(showMediaInCc = it))
+                        }
+                        IosToggleRow("Rotation Lock", Icons.Rounded.Check, IosGreen, iosPrefs.orientationLocked, fg) {
+                            onUpdatePrefs(iosPrefs.copy(orientationLocked = it))
+                        }
                     }
                 }
             }

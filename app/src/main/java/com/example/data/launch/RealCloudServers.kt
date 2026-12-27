@@ -8,8 +8,10 @@ import com.example.data.model.GameEntity
 data class RealCloudServer(
     val id: String,
     val name: String,
+    val region: String,
     val subtitle: String,
     val tierInfo: String,
+    val isFreeTier: Boolean,
     val webUrl: String,
     val packageName: String? = null
 )
@@ -19,35 +21,74 @@ object RealCloudServerCatalog {
         RealCloudServer(
             id = "geforce_now",
             name = "NVIDIA GeForce NOW",
-            subtitle = "Connect your Steam account • Real RTX servers",
-            tierInfo = "Free tier available",
+            region = "US / EU / Asia (JP & SG)",
+            subtitle = "Connect your Steam account • Real RTX cloud GPUs",
+            tierInfo = "Free tier available (1-hr sessions)",
+            isFreeTier = true,
             webUrl = "https://play.geforcenow.com",
             packageName = "com.nvidia.geforcenow"
         ),
         RealCloudServer(
             id = "xbox_cloud",
             name = "Xbox Cloud Gaming",
-            subtitle = "Real Forza Horizon 5 & Game Pass cloud servers",
-            tierInfo = "Xbox account / Game Pass",
+            region = "Global • US / EU / Asia",
+            subtitle = "Real Forza Horizon 5, Minecraft Legends & Fortnite",
+            tierInfo = "Fortnite Free • Game Pass Ultimate",
+            isFreeTier = true,
             webUrl = "https://www.xbox.com/play",
+            packageName = null
+        ),
+        RealCloudServer(
+            id = "jiogames_cloud",
+            name = "JioGamesCloud",
+            region = "India / South Asia (Low Ping)",
+            subtitle = "Nearby regional cloud gaming servers for Nepal & India",
+            tierInfo = "Account required • Regional cloud",
+            isFreeTier = false,
+            webUrl = "https://games.jio.com/cloud",
             packageName = null
         ),
         RealCloudServer(
             id = "boosteroid",
             name = "Boosteroid",
-            subtitle = "Real Steam GTA V, RDR2, Forza & Cyberpunk",
-            tierInfo = "Paid subscription",
+            region = "Europe / North America",
+            subtitle = "Real Steam GTA V, RDR2, Cyberpunk & Minecraft Java",
+            tierInfo = "Paid subscription (full Steam library)",
+            isFreeTier = false,
             webUrl = "https://cloud.boosteroid.com",
+            packageName = null
+        ),
+        RealCloudServer(
+            id = "amazon_luna",
+            name = "Amazon Luna",
+            region = "US / EU / UK",
+            subtitle = "Instant browser cloud streaming with controller support",
+            tierInfo = "Prime / Luna+ subscription",
+            isFreeTier = false,
+            webUrl = "https://luna.amazon.com",
+            packageName = null
+        ),
+        RealCloudServer(
+            id = "shadow_pc",
+            name = "Shadow Cloud PC",
+            region = "US / EU",
+            subtitle = "Full dedicated Windows Cloud PC — install Steam, Minecraft & GTA V",
+            tierInfo = "Paid monthly Windows PC",
+            isFreeTier = false,
+            webUrl = "https://shadow.tech",
             packageName = null
         )
     )
 
     fun recommendedForGame(game: GameEntity): List<RealCloudServer> {
-        return when (game.id) {
-            "forza_horizon_5" -> listOf(servers[1], servers[2], servers[0])
-            "gta_v", "rdr2" -> listOf(servers[2], servers[0], servers[1])
-            else -> servers
+        val byId = servers.associateBy { it.id }
+        val order = when (game.id) {
+            "minecraft_java_bedrock" -> listOf("xbox_cloud", "boosteroid", "shadow_pc", "geforce_now", "jiogames_cloud", "amazon_luna")
+            "forza_horizon_5" -> listOf("xbox_cloud", "boosteroid", "geforce_now", "jiogames_cloud", "shadow_pc", "amazon_luna")
+            "gta_v", "rdr2" -> listOf("boosteroid", "shadow_pc", "geforce_now", "xbox_cloud", "jiogames_cloud", "amazon_luna")
+            else -> listOf("geforce_now", "boosteroid", "xbox_cloud", "jiogames_cloud", "amazon_luna", "shadow_pc")
         }
+        return order.mapNotNull { byId[it] }
     }
 
     /**

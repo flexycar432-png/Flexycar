@@ -1,7 +1,9 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +47,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.Wifi
@@ -70,6 +73,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -147,7 +151,12 @@ internal fun IPhoneSettingsApp(
         )
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(bg)) {
+    BackHandler(enabled = page != IosSettingsPage.ROOT) {
+        page = parentPage(page)
+    }
+
+    Box(modifier = Modifier.fillMaxSize().background(bg)) {
+        Column(modifier = Modifier.fillMaxSize()) {
         // iOS Navigation Header
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
@@ -257,6 +266,7 @@ internal fun IPhoneSettingsApp(
                         val usedGb = IosDemoSpecs.totalUsedGb(iosPrefs.demoCacheGb)
                         IosSectionCard(card) {
                             if (show("General")) IosNavRow("General", Icons.Rounded.Settings, Color(0xFF8E8E93), "", fg, sub) { page = IosSettingsPage.GENERAL }
+                            if (show("Control Center")) IosNavRow("Control Center", Icons.Rounded.Tune, Color(0xFF636366), if (iosPrefs.swipeDownCcEnabled) "On" else "Tap", fg, sub) { page = IosSettingsPage.CONTROL_CENTER }
                             if (show("About")) IosNavRow("About", Icons.Rounded.Info, Color(0xFF64D2FF), "iOS 18.4", fg, sub) { page = IosSettingsPage.ABOUT }
                             if (show("iPhone Storage")) IosNavRow("iPhone Storage", Icons.Rounded.Storage, IosAmber, "%.0f / 512 GB".format(usedGb), fg, sub) { page = IosSettingsPage.STORAGE }
                             if (show("Display & Brightness")) IosNavRow("Display & Brightness", Icons.Rounded.BrightnessHigh, IosBlue, if (isDark) "Dark" else "Light", fg, sub) { page = IosSettingsPage.DISPLAY }
@@ -481,6 +491,31 @@ internal fun IPhoneSettingsApp(
                 onRunSpeedTest = onRunSpeedTest,
                 onOpenHostDialog = onOpenHostDialog,
                 onOpenGames = onOpenGames
+            )
+        }
+        }
+
+        // Authentic iOS Left-Edge Swipe-Right to go back inside Settings sub-pages
+        if (page != IosSettingsPage.ROOT) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .width(26.dp)
+                    .fillMaxHeight()
+                    .pointerInput(page) {
+                        var totalX = 0f
+                        detectHorizontalDragGestures(
+                            onDragStart = { totalX = 0f },
+                            onDragCancel = { totalX = 0f },
+                            onDragEnd = {
+                                if (totalX > 56f) page = parentPage(page)
+                                totalX = 0f
+                            },
+                            onHorizontalDrag = { _, dx ->
+                                totalX = (totalX + dx).coerceAtLeast(0f)
+                            }
+                        )
+                    }
             )
         }
     }

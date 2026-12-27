@@ -28,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,6 +78,8 @@ fun SplashScreen(
     val secondary = MaterialTheme.colorScheme.secondary
     val bg = MaterialTheme.colorScheme.background
 
+    val currentOnFinished by rememberUpdatedState(onFinished)
+
     LaunchedEffect(Unit) {
         val steps = 32
         for (i in 1..steps) {
@@ -84,7 +87,7 @@ fun SplashScreen(
             progress = i / steps.toFloat()
         }
         delay(220)
-        onFinished()
+        currentOnFinished()
     }
 
     Box(

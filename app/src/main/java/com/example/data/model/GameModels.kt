@@ -81,6 +81,10 @@ data class GameEntity(
 
     val steamCoverUrl: String?
         get() = steamAppId?.let { "https://cdn.cloudflare.steamstatic.com/steam/apps/$it/header.jpg" }
+            ?: when (id) {
+                "minecraft_java_bedrock" -> "https://cdn.cloudflare.steamstatic.com/steam/apps/1672970/header.jpg"
+                else -> null
+            }
 
     val drawableRes: Int
         get() = when (artworkKey) {
@@ -166,6 +170,8 @@ data class UserPreferences(
     val username: String = "ApexPlayer",
     val gamerTag: String = "#PV2049",
     val avatarUri: String = "",
+    val hasSignedIn: Boolean = false,
+    val authProvider: String = "",
     val steamId64: String = "",
     val steamApiKey: String = "",
     val cloudHostUrl: String = "",

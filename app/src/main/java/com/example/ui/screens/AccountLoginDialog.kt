@@ -63,10 +63,11 @@ private data class SignInProviderOption(
 
 private val signInProviders = listOf(
     SignInProviderOption("google", "Continue with Google", Color(0xFF4285F4), Icons.Rounded.AccountCircle, "https://accounts.google.com/"),
+    SignInProviderOption("discord", "Continue with Discord", Color(0xFF6B4EFF), Icons.Rounded.Forum, "https://discord.com/login"),
+    SignInProviderOption("wechat", "Continue with WeChat", Color(0xFF07C160), Icons.Rounded.Forum, "https://login.weixin.qq.com/"),
     SignInProviderOption("gmail", "Sign up with Gmail", Color(0xFFEA4335), Icons.Rounded.Email, "https://accounts.google.com/signup"),
     SignInProviderOption("github", "Continue with GitHub", Color(0xFF24292E), Icons.Rounded.Code, "https://github.com/login"),
-    SignInProviderOption("facebook", "Continue with Facebook", Color(0xFF1877F2), Icons.Rounded.Public, "https://www.facebook.com/login/"),
-    SignInProviderOption("wechat", "Continue with WeChat", Color(0xFF07C160), Icons.Rounded.Forum, "https://www.wechat.com/")
+    SignInProviderOption("facebook", "Continue with Facebook", Color(0xFF1877F2), Icons.Rounded.Public, "https://www.facebook.com/login/")
 )
 
 /**

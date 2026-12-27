@@ -2,6 +2,8 @@ package com.example.ui.screens
 
 import android.content.Context
 import android.content.Intent
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.net.Uri
 import android.os.BatteryManager
@@ -16,6 +18,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,6 +59,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SignalCellularAlt
 import androidx.compose.material.icons.rounded.SignalWifi4Bar
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Button
@@ -71,6 +75,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -86,6 +91,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -190,10 +196,41 @@ fun CloudPhoneScreen(
     var visibleTaskId by remember { mutableStateOf<IosAppId?>(null) }
 
     var controlCenterOpen by remember { mutableStateOf(false) }
+    var islandExpanded by remember { mutableStateOf(false) }
+    var flashlightOn by remember { mutableStateOf(false) }
     var appLibraryOpen by remember { mutableStateOf(false) }
     var switcherOpen by remember { mutableStateOf(false) }
     var libraryQuery by remember { mutableStateOf("") }
     var showHostDialog by remember { mutableStateOf(false) }
+
+    val cameraMgr = remember(context) { context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager }
+    val torchCameraId = remember(cameraMgr) {
+        runCatching {
+            cameraMgr?.cameraIdList?.firstOrNull { id ->
+                cameraMgr.getCameraCharacteristics(id)
+                    .get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            }
+        }.getOrNull()
+    }
+
+    fun toggleFlashlight() {
+        val next = !flashlightOn
+        val camId = torchCameraId
+        if (cameraMgr != null && camId != null) {
+            val ok = runCatching { cameraMgr.setTorchMode(camId, next) }.isSuccess
+            flashlightOn = if (ok) next else false
+        } else {
+            flashlightOn = next
+        }
+    }
+
+    DisposableEffect(cameraMgr, torchCameraId) {
+        onDispose {
+            if (flashlightOn && cameraMgr != null && torchCameraId != null) {
+                runCatching { cameraMgr.setTorchMode(torchCameraId, false) }
+            }
+        }
+    }
 
     LaunchedEffect(iosPrefs.use24HourClock) {
         while (true) {
@@ -309,68 +346,65 @@ fun CloudPhoneScreen(
                 }
                 .padding(horizontal = 16.dp, vertical = 4.dp)
         ) {
-            // Top Status Bar + Dynamic Island (Tap or swipe down for Control Center!)
-            Row(
+            // Top Status Bar + Centered Black Dynamic Island Pill + Control Center button
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(34.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable { controlCenterOpen = true }
-                    .padding(horizontal = 6.dp)
-                    .testTag("ios_status_bar"),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                    .height(if (islandExpanded) 108.dp else 40.dp)
+                    .padding(horizontal = 4.dp)
+                    .testTag("ios_status_bar")
             ) {
-                Text(currentTime, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-
-                if (iosPrefs.dynamicIslandEnabled) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = Color.Black,
-                        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.22f)),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .clickable {
-                                if (openTasks.isNotEmpty()) switcherOpen = true else controlCenterOpen = true
-                            }
-                            .testTag("ios_dynamic_island")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            // Camera lens dot
-                            Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(Color(0xFF111115)))
-                            // Speaker slit
-                            Box(modifier = Modifier.width(14.dp).height(3.dp).clip(RoundedCornerShape(999.dp)).background(Color(0xFF222226)))
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(if (openTasks.isNotEmpty()) Color(0xFF30D158) else Color(0xFF0A84FF))
-                            )
-                            Text(
-                                text = if (openTasks.isNotEmpty()) "${openTasks.size} Running" else "iPhone 18 Pro",
-                                color = Color.White,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-                } else {
-                    Spacer(modifier = Modifier.width(60.dp))
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .height(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { controlCenterOpen = true }
+                        .padding(horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(currentTime, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (iosPrefs.dynamicIslandEnabled) {
+                    IPhoneDynamicIslandPill(
+                        runningCount = openTasks.size,
+                        expanded = islandExpanded,
+                        deviceName = iosPrefs.deviceName,
+                        activeAppLabel = openTasks.lastOrNull()?.id?.label,
+                        onToggleExpand = { islandExpanded = !islandExpanded },
+                        onOpenControlCenter = {
+                            islandExpanded = false
+                            controlCenterOpen = true
+                        },
+                        onOpenSwitcher = {
+                            islandExpanded = false
+                            switcherOpen = true
+                        },
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 2.dp)
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .height(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { controlCenterOpen = true }
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     Icon(
                         Icons.Rounded.SignalCellularAlt,
                         contentDescription = "Signal",
                         tint = if (iosPrefs.airplaneMode) Color.White.copy(alpha = 0.35f) else Color.White,
-                        modifier = Modifier.size(14.dp)
+                        modifier = Modifier.size(13.dp)
                     )
                     if (iosPrefs.wifiEnabled && !iosPrefs.airplaneMode) {
-                        Icon(Icons.Rounded.SignalWifi4Bar, contentDescription = "Wi-Fi", tint = Color.White, modifier = Modifier.size(14.dp))
+                        Icon(Icons.Rounded.SignalWifi4Bar, contentDescription = "Wi-Fi", tint = Color.White, modifier = Modifier.size(13.dp))
                     }
                     if (iosPrefs.showBatteryPct) {
                         Text(
@@ -384,7 +418,17 @@ fun CloudPhoneScreen(
                             Icons.Rounded.BatteryChargingFull,
                             contentDescription = "Battery",
                             tint = if (iosPrefs.lowPowerMode) Color(0xFFFFD60A) else Color.White,
-                            modifier = Modifier.size(15.dp)
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                    if (iosPrefs.showCcInStatusBar) {
+                        Icon(
+                            Icons.Rounded.Tune,
+                            contentDescription = "Open Control Center",
+                            tint = Color.White.copy(alpha = 0.92f),
+                            modifier = Modifier
+                                .size(15.dp)
+                                .testTag("ios_cc_status_btn")
                         )
                     }
                 }
@@ -582,12 +626,28 @@ fun CloudPhoneScreen(
             Spacer(modifier = Modifier.height(42.dp)) // Space for bottom home-indicator bar
         }
 
-        // Keep-Alive Open iOS App Tasks
+        // Keep-Alive Open iOS App Tasks with live iOS slide-to-minimize feedback
+        var appEdgeDragX by remember { mutableFloatStateOf(0f) }
+        var homeIndicatorDragY by remember { mutableFloatStateOf(0f) }
         openTasks.forEach { task ->
             key(task.id) {
                 val isVisible = visibleTaskId == task.id && !switcherOpen && !appLibraryOpen && !controlCenterOpen
+                val activeDragX = if (isVisible) appEdgeDragX.coerceAtLeast(0f) else 0f
+                val activeDragUp = if (isVisible) (-homeIndicatorDragY).coerceAtLeast(0f) else 0f
+                val scaleFactor = (1f - (activeDragUp / 950f)).coerceIn(0.76f, 1f)
                 val taskMod = if (isVisible) {
-                    Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(bottom = 42.dp).zIndex(25f)
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            translationX = activeDragX
+                            translationY = -activeDragUp * 0.45f
+                            scaleX = scaleFactor
+                            scaleY = scaleFactor
+                        }
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .padding(bottom = 42.dp)
+                        .zIndex(25f)
                 } else {
                     Modifier.size(0.dp).alpha(0f)
                 }
@@ -699,106 +759,45 @@ fun CloudPhoneScreen(
             }
         }
 
-        // Pull-Down iOS Control Center
+        // Authentic Pull-Down iOS 18 Control Center
         AnimatedVisibility(
             visible = controlCenterOpen,
             enter = slideInVertically { -it } + fadeIn(),
             exit = slideOutVertically { -it } + fadeOut(),
-            modifier = Modifier.fillMaxSize().zIndex(60f)
+            modifier = Modifier.fillMaxSize().zIndex(80f)
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color(0xFF0C0E14).copy(alpha = 0.92f))
-                    .statusBarsPadding()
-                    .padding(18.dp)
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column {
-                            Text("Control Center", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                            Text("iPhone 18 Pro Demo • $currentTime", color = Color.LightGray, fontSize = 12.sp)
-                        }
-                        IconButton(onClick = { controlCenterOpen = false }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Close Control Center", tint = Color.White)
-                        }
+            IPhoneControlCenterOverlay(
+                iosPrefs = iosPrefs,
+                currentTime = currentTime,
+                batteryPct = batteryPct,
+                openTasksCount = openTasks.size,
+                activeLabel = openTasks.lastOrNull()?.id?.label ?: allGames.firstOrNull()?.title,
+                brightnessFraction = (1f - brightnessDim).coerceIn(0.3f, 1f),
+                volumeFraction = volumeFraction,
+                flashlightOn = flashlightOn,
+                onUpdatePrefs = ::updateIosPrefs,
+                onBrightnessChange = { level -> brightnessDim = (1f - level).coerceIn(0f, 0.7f) },
+                onVolumeChange = { vol ->
+                    volumeFraction = vol
+                    audioMgr.setStreamVolume(AudioManager.STREAM_MUSIC, (vol * maxVol).toInt(), 0)
+                },
+                onToggleFlashlight = ::toggleFlashlight,
+                onOpenCalculator = { openAppTask(IosAppId.CALCULATOR) },
+                onOpenCamera = {
+                    controlCenterOpen = false
+                    runCatching {
+                        context.startActivity(Intent(MediaStore.ACTION_IMAGE_CAPTURE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Surface(shape = RoundedCornerShape(22.dp), color = Color.White.copy(alpha = 0.12f), modifier = Modifier.weight(1f)) {
-                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) {
-                                    CcCircleToggle(Icons.Rounded.AirplanemodeActive, iosPrefs.airplaneMode, Color(0xFFFF9500)) {
-                                        updateIosPrefs(iosPrefs.copy(airplaneMode = !iosPrefs.airplaneMode))
-                                    }
-                                    CcCircleToggle(Icons.Rounded.SignalWifi4Bar, iosPrefs.wifiEnabled, Color(0xFF0A84FF)) {
-                                        updateIosPrefs(iosPrefs.copy(wifiEnabled = !iosPrefs.wifiEnabled))
-                                    }
-                                }
-                                Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) {
-                                    CcCircleToggle(Icons.Rounded.Bluetooth, iosPrefs.bluetoothEnabled, Color(0xFF0A84FF)) {
-                                        updateIosPrefs(iosPrefs.copy(bluetoothEnabled = !iosPrefs.bluetoothEnabled))
-                                    }
-                                    CcCircleToggle(Icons.Rounded.DoNotDisturbOn, iosPrefs.focusEnabled, Color(0xFF5E5CE6)) {
-                                        updateIosPrefs(iosPrefs.copy(focusEnabled = !iosPrefs.focusEnabled))
-                                    }
-                                }
-                            }
-                        }
-                        Surface(shape = RoundedCornerShape(22.dp), color = Color.White.copy(alpha = 0.12f), modifier = Modifier.weight(1f)) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Now Running", color = Color.LightGray, fontSize = 11.sp)
-                                Text(
-                                    openTasks.lastOrNull()?.id?.label ?: "No Active App",
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
-                                    maxLines = 1
-                                )
-                                Text("${openTasks.size} background app(s)", color = Color(0xFF30D158), fontSize = 11.sp)
-                                OutlinedButton(
-                                    onClick = { controlCenterOpen = false; switcherOpen = true },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text("Switch Apps", color = Color.White, fontSize = 11.sp)
-                                }
-                            }
-                        }
-                    }
-                    Surface(shape = RoundedCornerShape(22.dp), color = Color.White.copy(alpha = 0.12f)) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(Icons.Rounded.BrightnessHigh, contentDescription = null, tint = Color(0xFFFFD60A), modifier = Modifier.size(18.dp))
-                                Text("Display Brightness (${((1f - brightnessDim) * 100).toInt()}%)", color = Color.White, fontSize = 12.sp)
-                            }
-                            Slider(value = 1f - brightnessDim, onValueChange = { brightnessDim = (1f - it).coerceIn(0f, 0.6f) }, colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color(0xFFFFD60A)))
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(if (volumeFraction > 0f) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff, contentDescription = null, tint = Color(0xFF0A84FF), modifier = Modifier.size(18.dp))
-                                Text("Volume (${(volumeFraction * 100).toInt()}%)", color = Color.White, fontSize = 12.sp)
-                            }
-                            Slider(value = volumeFraction, onValueChange = {
-                                volumeFraction = it
-                                audioMgr.setStreamVolume(AudioManager.STREAM_MUSIC, (it * maxVol).toInt(), 0)
-                            }, colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color(0xFF0A84FF)))
-                        }
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        CcActionTile(if (iosPrefs.isDark) "Dark Mode" else "Light Mode", Icons.Rounded.DarkMode, iosPrefs.isDark, Modifier.weight(1f)) {
-                            updateIosPrefs(iosPrefs.copy(isDark = !iosPrefs.isDark))
-                        }
-                        CcActionTile("Speed Test", Icons.Rounded.Speed, false, Modifier.weight(1f)) {
-                            openAppTask(IosAppId.SPEED_TEST); onRunSpeedTest()
-                        }
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        CcActionTile("Settings", Icons.Rounded.Settings, false, Modifier.weight(1f)) {
-                            openAppTask(IosAppId.SETTINGS)
-                        }
-                        CcActionTile("Exit iPhone", Icons.Rounded.Home, false, Modifier.weight(1f)) {
-                            controlCenterOpen = false; onExit()
-                        }
-                    }
-                }
-            }
+                },
+                onOpenClock = { openAppTask(IosAppId.CLOCK) },
+                onOpenNotes = { openAppTask(IosAppId.NOTES) },
+                onOpenGames = { openAppTask(IosAppId.GAMES) },
+                onOpenSwitcher = { controlCenterOpen = false; switcherOpen = true },
+                onRunSpeedTest = { openAppTask(IosAppId.SPEED_TEST); onRunSpeedTest() },
+                onOpenSettings = { openAppTask(IosAppId.SETTINGS) },
+                onExitPhone = { controlCenterOpen = false; onExit() },
+                onDismiss = { controlCenterOpen = false }
+            )
         }
 
         // Swipe-Up iOS App Library (All iPhone Apps + All 24+ Play Verse Games!)
@@ -941,21 +940,56 @@ fun CloudPhoneScreen(
             }) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White, modifier = Modifier.size(19.dp))
             }
-            // Signature iOS Home Indicator Pill (tap to minimize to Home!)
+            // Signature iOS Home Indicator Pill (tap or swipe up to minimize; swipe higher for App Switcher!)
             Box(
                 modifier = Modifier
-                    .width(120.dp)
-                    .height(40.dp)
+                    .width(148.dp)
+                    .height(44.dp)
+                    .pointerInput(Unit) {
+                        var totalUp = 0f
+                        detectVerticalDragGestures(
+                            onDragStart = {
+                                totalUp = 0f
+                                homeIndicatorDragY = 0f
+                            },
+                            onDragCancel = {
+                                totalUp = 0f
+                                homeIndicatorDragY = 0f
+                            },
+                            onDragEnd = {
+                                when {
+                                    totalUp < -110f -> {
+                                        controlCenterOpen = false
+                                        appLibraryOpen = false
+                                        switcherOpen = true
+                                    }
+                                    totalUp < -24f -> {
+                                        if (visibleTaskId != null || appLibraryOpen || switcherOpen || controlCenterOpen) {
+                                            goHomeMinimized()
+                                        } else {
+                                            appLibraryOpen = true
+                                        }
+                                    }
+                                }
+                                totalUp = 0f
+                                homeIndicatorDragY = 0f
+                            },
+                            onVerticalDrag = { _, dy ->
+                                totalUp += dy
+                                homeIndicatorDragY = totalUp.coerceAtMost(0f)
+                            }
+                        )
+                    }
                     .clickable { goHomeMinimized() }
                     .testTag("ios_home_indicator"),
                 contentAlignment = Alignment.Center
             ) {
                 Box(
                     modifier = Modifier
-                        .width(104.dp)
+                        .width(114.dp)
                         .height(5.dp)
                         .clip(RoundedCornerShape(999.dp))
-                        .background(Color.White.copy(alpha = 0.90f))
+                        .background(Color.White.copy(alpha = 0.92f))
                 )
             }
             IconButton(onClick = {
@@ -965,23 +999,64 @@ fun CloudPhoneScreen(
             }
         }
 
-        // Always-available top pull-down edge strip so Control Center opens smoothly EVEN inside apps!
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .height(24.dp)
-                .zIndex(68f)
-                .pointerInput(Unit) {
-                    var drag = 0f
-                    detectVerticalDragGestures(
-                        onDragStart = { drag = 0f },
-                        onDragEnd = { if (drag > 28f) controlCenterOpen = true },
-                        onVerticalDrag = { _, dy -> drag += dy }
-                    )
-                }
-        )
+        // Authentic iOS Left-Edge Swipe-Back / Minimize Strip (works over open apps & overlays!)
+        if (!controlCenterOpen && (visibleTaskId != null || appLibraryOpen || switcherOpen)) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .width(24.dp)
+                    .fillMaxSize()
+                    .padding(top = 56.dp, bottom = 52.dp)
+                    .zIndex(66f)
+                    .pointerInput(visibleTaskId, appLibraryOpen, switcherOpen) {
+                        var totalX = 0f
+                        detectHorizontalDragGestures(
+                            onDragStart = {
+                                totalX = 0f
+                                appEdgeDragX = 0f
+                            },
+                            onDragCancel = {
+                                totalX = 0f
+                                appEdgeDragX = 0f
+                            },
+                            onDragEnd = {
+                                if (totalX > 72f) {
+                                    when {
+                                        switcherOpen -> switcherOpen = false
+                                        appLibraryOpen -> appLibraryOpen = false
+                                        visibleTaskId != null -> goHomeMinimized()
+                                    }
+                                }
+                                totalX = 0f
+                                appEdgeDragX = 0f
+                            },
+                            onHorizontalDrag = { _, dx ->
+                                totalX = (totalX + dx).coerceAtLeast(0f)
+                                appEdgeDragX = totalX
+                            }
+                        )
+                    }
+            )
+        }
+
+        // Always-available full-width top pull-down gesture strip (works inside apps & immersive mode!)
+        if (iosPrefs.swipeDownCcEnabled && !controlCenterOpen) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .zIndex(68f)
+                    .pointerInput(Unit) {
+                        var drag = 0f
+                        detectVerticalDragGestures(
+                            onDragStart = { drag = 0f },
+                            onDragEnd = { if (drag > 24f) controlCenterOpen = true },
+                            onVerticalDrag = { _, dy -> drag += dy }
+                        )
+                    }
+            )
+        }
 
         // True Tone & Night Shift Warm Tint overlays
         if (iosPrefs.trueToneEnabled) {
@@ -1007,38 +1082,6 @@ private fun DockIosButton(iconId: String, label: String, onClick: () -> Unit) {
         contentAlignment = Alignment.Center
     ) {
         IPhoneSquircleIcon(iconId = iconId, size = 50.dp)
-    }
-}
-
-@Composable
-private fun CcCircleToggle(icon: ImageVector, active: Boolean, activeColor: Color, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .clip(CircleShape)
-            .background(if (active) activeColor else Color.White.copy(alpha = 0.16f))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
-    }
-}
-
-@Composable
-private fun CcActionTile(label: String, icon: ImageVector, active: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Surface(
-        modifier = modifier.clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
-        color = if (active) Color(0xFF0A84FF) else Color.White.copy(alpha = 0.12f)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(19.dp))
-            Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        }
     }
 }
 

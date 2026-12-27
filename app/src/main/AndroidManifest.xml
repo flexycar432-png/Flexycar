@@ -11,6 +11,10 @@
         <package android:name="com.limelight" />
         <package android:name="com.valvesoftware.android.steam.community" />
         <package android:name="com.microsoft.rdc.androidx" />
+        <package android:name="com.nvidia.geforcenow" />
+        <package android:name="com.mojang.minecraftpe" />
+        <package android:name="com.discord" />
+        <package android:name="com.tencent.mm" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="market" />

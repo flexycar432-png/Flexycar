@@ -21,6 +21,11 @@ import com.example.data.model.StreamQuality
 import com.example.data.model.UserPreferences
 import com.example.data.network.NetworkProbe
 import com.example.data.network.SteamWebApiClient
+import androidx.credentials.ClearCredentialStateRequest
+import androidx.credentials.CredentialManager
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -32,6 +37,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 sealed interface UiEvent {
     data class ShowMessage(val text: String, val isError: Boolean = false) : UiEvent
@@ -146,6 +152,30 @@ class PlayVerseViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             prefsManager.updateAvatarUri(uri)
             _events.tryEmit(UiEvent.ShowMessage("Profile picture updated"))
+        }
+    }
+
+    fun completeLogin(
+        username: String,
+        gamerTag: String,
+        provider: String,
+        avatarUri: String = ""
+    ) {
+        viewModelScope.launch {
+            prefsManager.completeSignIn(username, gamerTag, provider, avatarUri)
+            _events.tryEmit(UiEvent.ShowMessage("Welcome, $username! ($provider)"))
+        }
+    }
+
+    fun signOutAccount(onSignedOut: () -> Unit = {}) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            withContext(NonCancellable) {
+                runCatching { CredentialManager.create(app).clearCredentialState(ClearCredentialStateRequest()) }
+                runCatching { Firebase.auth.signOut() }
+                prefsManager.clearSignIn()
+            }
+            onSignedOut()
         }
     }
 

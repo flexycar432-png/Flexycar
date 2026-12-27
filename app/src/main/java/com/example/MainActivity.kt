@@ -2,6 +2,7 @@ package com.example
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
@@ -16,10 +17,12 @@ import androidx.activity.viewModels
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
 import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
 import com.google.firebase.appcheck.recaptcha.RecaptchaAppCheckProviderFactory
+import com.google.firebase.auth.auth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -71,6 +74,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.data.launch.RealCloudServerCatalog
 import com.example.data.model.GamingMode
 import com.example.data.model.StreamQuality
 import com.example.ui.PlayVerseViewModel
@@ -79,6 +83,7 @@ import com.example.ui.components.MissingCompanionAppDialog
 import com.example.ui.components.PlayVerseEmblem
 import com.example.ui.screens.CloudPcScreen
 import com.example.ui.screens.CloudPhoneScreen
+import com.example.ui.screens.CloudWebPlayerScreen
 import com.example.ui.screens.DemoStreamHudScreen
 import com.example.ui.screens.GameDetailsScreen
 import com.example.ui.screens.HomeScreen
@@ -86,10 +91,12 @@ import com.example.ui.screens.LibraryScreen
 import com.example.ui.screens.PremiumScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.SplashScreen
+import com.example.ui.screens.WelcomeLoginScreen
 import com.example.ui.theme.PlayVerseTheme
 
 private object Routes {
     const val SPLASH = "splash"
+    const val WELCOME_LOGIN = "welcome_login"
     const val HOME = "home"
     const val LIBRARY = "library"
     const val PREMIUM = "premium"
@@ -98,10 +105,13 @@ private object Routes {
     const val CLOUD_PC = "cloud_pc"
     const val DETAILS = "details/{gameId}"
     const val DEMO_HUD = "demo_hud/{gameId}/{mode}/{quality}"
+    const val CLOUD_WEB = "cloud_web?url={url}&title={title}&region={region}"
 
     fun details(gameId: String) = "details/$gameId"
     fun demoHud(gameId: String, mode: GamingMode, quality: StreamQuality) =
         "demo_hud/$gameId/${mode.name}/${quality.name}"
+    fun cloudWeb(url: String, title: String, region: String) =
+        "cloud_web?url=${Uri.encode(url)}&title=${Uri.encode(title)}&region=${Uri.encode(region)}"
 }
 
 private data class NavDestinationItem(
@@ -194,7 +204,8 @@ private fun PlayVerseApp(
         currentRoute == Routes.SPLASH ||
             currentRoute == Routes.CLOUD_PHONE ||
             currentRoute == Routes.CLOUD_PC ||
-            currentRoute.startsWith("demo_hud")
+            currentRoute.startsWith("demo_hud") ||
+            currentRoute.startsWith("cloud_web")
     LaunchedEffect(useImmersiveFullScreen) {
         onToggleImmersive(useImmersiveFullScreen)
     }
@@ -352,8 +363,22 @@ private fun PlayVerseApp(
                     composable(Routes.SPLASH) {
                         SplashScreen(
                             onFinished = {
-                                navController.navigate(Routes.HOME) {
+                                val signedIn = prefs.hasSignedIn || Firebase.auth.currentUser != null
+                                val nextRoute = if (signedIn) Routes.HOME else Routes.WELCOME_LOGIN
+                                navController.navigate(nextRoute) {
                                     popUpTo(Routes.SPLASH) { inclusive = true }
+                                }
+                            }
+                        )
+                    }
+
+                    composable(Routes.WELCOME_LOGIN) {
+                        WelcomeLoginScreen(
+                            initialUsername = prefs.username,
+                            onLoginSuccess = { username, gamerTag, provider, avatarUri ->
+                                viewModel.completeLogin(username, gamerTag, provider, avatarUri)
+                                navController.navigate(Routes.HOME) {
+                                    popUpTo(Routes.WELCOME_LOGIN) { inclusive = true }
                                 }
                             }
                         )
@@ -451,7 +476,14 @@ private fun PlayVerseApp(
                             onSetDemoMode = viewModel::setDemoMode,
                             onSaveStreamingSettings = viewModel::updateStreamingSettings,
                             onRunSpeedTest = viewModel::runNetworkSpeedTest,
-                            onClearHistory = viewModel::clearHistory
+                            onClearHistory = viewModel::clearHistory,
+                            onSwitchAccount = {
+                                viewModel.signOutAccount {
+                                    navController.navigate(Routes.WELCOME_LOGIN) {
+                                        popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
+                                    }
+                                }
+                            }
                         )
                     }
 
@@ -482,6 +514,11 @@ private fun PlayVerseApp(
                                 onSelectTier = viewModel::setMembershipTier,
                                 onStartGame = { mode, quality, forceDemo ->
                                     viewModel.startGameSession(game, mode, quality, forceDemo)
+                                },
+                                onOpenCloudWeb = { server ->
+                                    navController.navigate(
+                                        Routes.cloudWeb(server.webUrl, server.name, server.region)
+                                    )
                                 }
                             )
                         }
@@ -513,12 +550,51 @@ private fun PlayVerseApp(
                                 connectedDevices = connectedDevices,
                                 lastInputFeedback = lastInputFeedback,
                                 onTouchInput = viewModel::recordHardwareInput,
+                                onOpenCloudServer = {
+                                    val server = RealCloudServerCatalog.recommendedForGame(game).firstOrNull()
+                                    if (server != null) {
+                                        navController.navigate(
+                                            Routes.cloudWeb(server.webUrl, server.name, server.region)
+                                        )
+                                    }
+                                },
                                 onExit = { elapsed ->
                                     viewModel.logSession(game, mode, quality, elapsed, isDemo = true)
                                     navController.popBackStack()
                                 }
                             )
                         }
+                    }
+
+                    composable(
+                        route = Routes.CLOUD_WEB,
+                        arguments = listOf(
+                            navArgument("url") { type = NavType.StringType; defaultValue = "https://play.geforcenow.com/" },
+                            navArgument("title") { type = NavType.StringType; defaultValue = "Cloud Gaming" },
+                            navArgument("region") { type = NavType.StringType; defaultValue = "Global" }
+                        )
+                    ) { entry ->
+                        val targetUrl = entry.arguments?.getString("url").orEmpty()
+                            .ifBlank { "https://play.geforcenow.com/" }
+                        val title = entry.arguments?.getString("title").orEmpty()
+                            .ifBlank { "Cloud Gaming" }
+                        val region = entry.arguments?.getString("region").orEmpty()
+                            .ifBlank { "Global" }
+                        val ctx = androidx.compose.ui.platform.LocalContext.current
+                        CloudWebPlayerScreen(
+                            url = targetUrl,
+                            serverName = title,
+                            serverRegion = region,
+                            onOpenExternal = {
+                                runCatching {
+                                    ctx.startActivity(
+                                        Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl))
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }
+                            },
+                            onBack = { navController.popBackStack() }
+                        )
                     }
                 }
             }
