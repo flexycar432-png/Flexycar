@@ -129,8 +129,11 @@ class ExampleRobolectricTest {
         val nte = games.firstOrNull { it.id == "nte_neverness_to_everness" }
         val gta6 = games.firstOrNull { it.id == "upcoming_gta_vi" }
         assertTrue("ANANTA should be present", ananta != null && ananta.isComingSoon)
+        assertTrue("ANANTA should have cover URL", !ananta?.steamCoverUrl.isNullOrBlank())
         assertTrue("NTE should be marked AVAILABLE", nte != null && nte.isAvailableBadge)
+        assertTrue("NTE should have cover URL", !nte?.steamCoverUrl.isNullOrBlank())
         assertTrue("GTA VI should be marked COMING SOON", gta6 != null && gta6.isComingSoon)
+        assertTrue("GTA VI should have official Rockstar artwork URL", !gta6?.steamCoverUrl.isNullOrBlank())
         assertTrue("Ubisoft games should be included", games.count { it.isUbisoftGame } >= 20)
         assertTrue("GeForce NOW titles should be included", games.count { it.isGeForceNowSupported } >= 40)
     }

@@ -24,11 +24,17 @@ interface GameDao {
     @Query("SELECT * FROM games WHERE steamAppId = :appId LIMIT 1")
     suspend fun findBySteamAppId(appId: Int): GameEntity?
 
+    @Query("SELECT * FROM games")
+    suspend fun getAllOnce(): List<GameEntity>
+
     @Query("SELECT COUNT(*) FROM games")
     suspend fun countGames(): Int
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAllIgnore(games: List<GameEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(games: List<GameEntity>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertGame(game: GameEntity)
@@ -85,7 +91,21 @@ class PlayVerseRepository(private val gameDao: GameDao) {
     fun observeGame(gameId: String): Flow<GameEntity?> = gameDao.observeGame(gameId)
 
     suspend fun ensureSeeded() {
-        gameDao.insertAllIgnore(SeedCatalog.games)
+        val existingById = gameDao.getAllOnce().associateBy { it.id }
+        val merged = SeedCatalog.games.map { seed ->
+            val old = existingById[seed.id]
+            if (old != null) {
+                seed.copy(
+                    isFavorite = old.isFavorite,
+                    isSteamOwned = old.isSteamOwned,
+                    playtimeMinutes = old.playtimeMinutes,
+                    lastPlayedTimestamp = old.lastPlayedTimestamp
+                )
+            } else {
+                seed
+            }
+        }
+        gameDao.upsertAll(merged)
     }
 
     suspend fun toggleFavorite(gameId: String, currentlyFavorite: Boolean) {

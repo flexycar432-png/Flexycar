@@ -99,8 +99,12 @@ data class GameEntity(
             isUbisoftGame ||
             id.startsWith("gfn_")
 
+    val isAvailableToPlay: Boolean
+        get() = !isComingSoon
+
     val steamCoverUrl: String?
         get() = when (id) {
+            "upcoming_gta_vi" -> "https://www.rockstargames.com/VI/_next/static/media/Jason_Lucia_Rooftop_With_Logos_landscape.04l3xybfa4~6m.jpg?akim=1&imdensity=1&imwidth=3840"
             "upcoming_ananta" -> "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4814120/72a93e44443ca5a6178cad227d4889de6d84c160/header.jpg"
             "nte_neverness_to_everness" -> "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/4508340/header.jpg"
             "minecraft_java_bedrock" -> "https://cdn.cloudflare.steamstatic.com/steam/apps/1672970/header.jpg"

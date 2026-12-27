@@ -47,6 +47,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -116,6 +117,19 @@ fun LibraryScreen(
     }
     val favoriteGames = remember(allGames) {
         allGames.filter { it.isFavorite }
+    }
+    val spotlightIds = remember {
+        listOf(
+            "gfn_fortnite",
+            "steam_apex",
+            "upcoming_gta_vi",
+            "ubi_crew_motorfest",
+            "upcoming_ananta",
+            "nte_neverness_to_everness"
+        )
+    }
+    val spotlightGames = remember(allGames) {
+        spotlightIds.mapNotNull { id -> allGames.firstOrNull { it.id == id } }
     }
 
     val filtered = remember(allGames, platformTab, quickFilter, searchQuery) {
@@ -289,6 +303,50 @@ fun LibraryScreen(
             }
         }
 
+        // Featured Spotlight 2-Column Grid (Fortnite, Apex Legends, GTA VI, The Crew Motorfest, ANANTA, NTE)
+        if (spotlightGames.isNotEmpty() && platformTab == 0 && quickFilter == LibraryQuickFilter.ALL && searchQuery.isBlank()) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Featured & Upcoming",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            text = "GTA VI • ANANTA • NTE",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    spotlightGames.chunked(2).forEach { pair ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            pair.forEach { game ->
+                                LibrarySpotlightCard(
+                                    game = game,
+                                    onClick = { onGameClick(game) },
+                                    onPlay = {
+                                        if (game.isComingSoon) onGameClick(game) else onPlayOnGeForceNow(game)
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            if (pair.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Main Library List
         if (filtered.isEmpty()) {
             item {
@@ -400,55 +458,58 @@ private fun LibraryRowCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val statusColor = if (game.isComingSoon) Color(0xFFFFB300) else Color(0xFF00E676)
+                    val statusLabel = if (game.isComingSoon) "Coming Soon" else "Available"
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = statusColor.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, statusColor.copy(alpha = 0.45f))
+                    ) {
+                        Text(
+                            text = statusLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp
+                            ),
+                            color = statusColor,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
                     when {
-                        game.isComingSoon -> {
-                            Text(
-                                text = "COMING SOON",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                color = Color(0xFFFFB300)
-                            )
-                        }
-                        game.isAvailableBadge -> {
-                            Text(
-                                text = "AVAILABLE",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                color = Color(0xFF00E676)
-                            )
-                        }
                         game.isGeForceNowFree -> {
                             Text(
                                 text = "GFN FREE",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold, fontSize = 10.sp),
                                 color = Color(0xFF76B900)
                             )
                         }
                         game.isUbisoftGame -> {
                             Text(
-                                text = "UBISOFT • GFN",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                text = "UBISOFT",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold, fontSize = 10.sp),
                                 color = Color(0xFF7C8CFF)
                             )
                         }
                         game.isGeForceNowSupported -> {
                             Text(
-                                text = "GFN CLOUD",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                text = "GFN",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold, fontSize = 10.sp),
                                 color = Color(0xFF76B900)
                             )
                         }
-                    }
-                    if (game.isSteamOwned) {
-                        Text(
-                            text = "STEAM OWNED",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = SteamCyan
-                        )
+                        game.isSteamOwned -> {
+                            Text(
+                                text = "STEAM",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
+                                color = SteamCyan
+                            )
+                        }
                     }
                     if (game.playtimeMinutes > 0) {
                         Text(
-                            text = "${game.playtimeMinutes}m played",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = "${game.playtimeMinutes}m",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
@@ -461,17 +522,93 @@ private fun LibraryRowCard(
                     tint = if (game.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            IconButton(onClick = onPlayGeForceNow) {
+            IconButton(onClick = { if (game.isComingSoon) onClick() else onPlayGeForceNow() }) {
+                val actionColor = if (game.isComingSoon) Color(0xFFFFB300) else Color(0xFF76B900)
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = Color(0xFF76B900).copy(alpha = 0.18f),
-                    border = BorderStroke(1.dp, Color(0xFF76B900).copy(alpha = 0.5f))
+                    color = actionColor.copy(alpha = 0.18f),
+                    border = BorderStroke(1.dp, actionColor.copy(alpha = 0.5f))
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.PlayArrow,
-                        contentDescription = "Play on GeForce NOW",
-                        tint = Color(0xFF76B900),
+                        contentDescription = if (game.isComingSoon) "View upcoming details" else "Play Now on GeForce NOW",
+                        tint = actionColor,
                         modifier = Modifier.padding(6.dp).size(18.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibrarySpotlightCard(
+    game: GameEntity,
+    onClick: () -> Unit,
+    onPlay: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val statusColor = if (game.isComingSoon) Color(0xFFFFB300) else Color(0xFF00E676)
+    val statusLabel = if (game.isComingSoon) "Coming Soon" else "Available"
+    Surface(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .testTag("lib_spotlight_${game.id}"),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, statusColor.copy(alpha = 0.35f))
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 10f)
+            ) {
+                PlayVerseArtworkImage(
+                    drawableRes = game.drawableRes,
+                    imageUrl = game.steamCoverUrl,
+                    contentDescription = game.title,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            Column(
+                modifier = Modifier.padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Text(
+                    text = game.title,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = statusColor.copy(alpha = 0.16f),
+                    border = BorderStroke(1.dp, statusColor.copy(alpha = 0.45f))
+                ) {
+                    Text(
+                        text = statusLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.sp
+                        ),
+                        color = statusColor,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .fillMaxWidth()
+                        .clickable(onClick = onPlay),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Text(
+                        text = if (game.isComingSoon) "Upcoming Game" else "Play Now",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (game.isComingSoon) Color(0xFFFFB300) else MaterialTheme.colorScheme.primary
                     )
                 }
             }
