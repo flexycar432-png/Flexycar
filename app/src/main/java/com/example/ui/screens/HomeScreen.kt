@@ -108,14 +108,23 @@ fun HomeScreen(
     val featuredGame = remember(allGames) {
         allGames.firstOrNull { it.isFeatured } ?: allGames.firstOrNull()
     }
+    val upcomingAndNewReleases = remember(filteredGames) {
+        filteredGames.filter { it.isComingSoon || it.isAvailableBadge }
+    }
     val geforceFreeGames = remember(filteredGames) {
         filteredGames.filter { it.isGeForceNowFree }
+    }
+    val ubisoftGames = remember(filteredGames) {
+        filteredGames.filter { it.isUbisoftGame }
+    }
+    val gfnCloudGames = remember(filteredGames) {
+        filteredGames.filter { it.isGeForceNowSupported && !it.isGeForceNowFree && !it.isUbisoftGame }
     }
     val showcaseGames = remember(allGames) {
         allGames.filter { it.id in setOf("forza_horizon_5", "rdr2", "cyberpunk_2077") }
     }
     val pcPopular = remember(filteredGames) {
-        filteredGames.filter { it.platform == "PC" || it.platform == "BOTH" }
+        filteredGames.filter { (it.platform == "PC" || it.platform == "BOTH") && !it.isComingSoon }
     }
     val androidGames = remember(filteredGames) {
         filteredGames.filter { it.platform == "ANDROID" || it.platform == "BOTH" }
@@ -275,7 +284,7 @@ fun HomeScreen(
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = onSearchChange,
-                        placeholder = { Text("Search GTA V, Forza, Cyberpunk, Racing...") },
+                        placeholder = { Text("Search ANANTA, NTE, GTA VI, Ubisoft, GFN...") },
                         leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
@@ -464,6 +473,30 @@ fun HomeScreen(
             }
         }
 
+        // Upcoming & New Spotlight (ANANTA Coming Soon, NTE Available, GTA VI Coming Soon)
+        if (upcomingAndNewReleases.isNotEmpty()) {
+            item {
+                SectionHeader(
+                    title = "Coming Soon & Available",
+                    subtitle = "ANANTA • NTE • GTA VI"
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(upcomingAndNewReleases, key = { "new_${it.id}" }) { game ->
+                        GamePosterCard(
+                            game = game,
+                            onClick = { onGameClick(game) },
+                            onToggleFavorite = { onToggleFavorite(game) },
+                            cardWidth = 224.dp
+                        )
+                    }
+                }
+            }
+        }
+
         // GeForce NOW Free-to-Play Showcase Rail
         if (geforceFreeGames.isNotEmpty()) {
             item {
@@ -477,6 +510,54 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(geforceFreeGames, key = { "gfn_${it.id}" }) { game ->
+                        GamePosterCard(
+                            game = game,
+                            onClick = { onGameClick(game) },
+                            onToggleFavorite = { onToggleFavorite(game) },
+                            cardWidth = 204.dp
+                        )
+                    }
+                }
+            }
+        }
+
+        // Ubisoft Cloud & GeForce NOW Rail
+        if (ubisoftGames.isNotEmpty()) {
+            item {
+                SectionHeader(
+                    title = "Ubisoft on GeForce NOW",
+                    subtitle = "${ubisoftGames.size} Ubisoft titles"
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(ubisoftGames, key = { "ubi_${it.id}" }) { game ->
+                        GamePosterCard(
+                            game = game,
+                            onClick = { onGameClick(game) },
+                            onToggleFavorite = { onToggleFavorite(game) },
+                            cardWidth = 204.dp
+                        )
+                    }
+                }
+            }
+        }
+
+        // Additional GeForce NOW Cloud Releases
+        if (gfnCloudGames.isNotEmpty()) {
+            item {
+                SectionHeader(
+                    title = "GeForce NOW Cloud Hits",
+                    subtitle = "${gfnCloudGames.size} RTX cloud games"
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(gfnCloudGames, key = { "gfnc_${it.id}" }) { game ->
                         GamePosterCard(
                             game = game,
                             onClick = { onGameClick(game) },

@@ -244,6 +244,20 @@ fun GameDetailsScreen(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
+                        if (game.badgeText.isNotBlank()) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = Color.Black.copy(alpha = 0.72f),
+                                border = BorderStroke(1.dp, Color(game.accentHex).copy(alpha = 0.8f))
+                            ) {
+                                Text(
+                                    text = game.badgeText,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = Color(game.accentHex),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                             Icon(Icons.Rounded.Star, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
                             Text("${game.rating}", style = MaterialTheme.typography.labelMedium, color = Color.White)
@@ -306,6 +320,27 @@ fun GameDetailsScreen(
                                 Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
                                 Text(device, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
                             }
+                        }
+                    }
+                }
+                if (game.isComingSoon) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = DemoAmberBg,
+                        border = BorderStroke(1.dp, DemoAmber.copy(alpha = 0.7f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = "COMING SOON (${game.releaseYear})",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                                color = DemoAmber
+                            )
+                            Text(
+                                text = "${game.title} is an upcoming release. Cloud streaming will unlock automatically on Play Verse & GeForce NOW when launched.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
                         }
                     }
                 }

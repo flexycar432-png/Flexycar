@@ -121,4 +121,17 @@ class ExampleRobolectricTest {
             composeRule.onNodeWithTag("home_game_library_root").assertIsDisplayed()
         }
     }
+
+    @Test
+    fun `catalog includes Ananta Coming Soon, NTE Available, GTA VI Coming Soon, Ubisoft, and GeForce NOW games`() {
+        val games = com.example.data.model.SeedCatalog.games
+        val ananta = games.firstOrNull { it.id == "upcoming_ananta" }
+        val nte = games.firstOrNull { it.id == "nte_neverness_to_everness" }
+        val gta6 = games.firstOrNull { it.id == "upcoming_gta_vi" }
+        assertTrue("ANANTA should be present", ananta != null && ananta.isComingSoon)
+        assertTrue("NTE should be marked AVAILABLE", nte != null && nte.isAvailableBadge)
+        assertTrue("GTA VI should be marked COMING SOON", gta6 != null && gta6.isComingSoon)
+        assertTrue("Ubisoft games should be included", games.count { it.isUbisoftGame } >= 20)
+        assertTrue("GeForce NOW titles should be included", games.count { it.isGeForceNowSupported } >= 40)
+    }
 }

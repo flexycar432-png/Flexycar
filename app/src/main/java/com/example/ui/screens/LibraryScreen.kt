@@ -72,6 +72,9 @@ import com.example.ui.theme.SteamCyan
 private enum class LibraryQuickFilter(val label: String) {
     ALL("All"),
     GFN_FREE("GeForce NOW Free"),
+    GFN_ALL("GeForce NOW"),
+    UBISOFT("Ubisoft"),
+    COMING_SOON("Coming Soon"),
     FAVORITES("Favorites"),
     RECENT("Recently Played"),
     STEAM("Steam Library")
@@ -126,6 +129,9 @@ fun LibraryScreen(
             val matchQuick = when (quickFilter) {
                 LibraryQuickFilter.ALL -> true
                 LibraryQuickFilter.GFN_FREE -> game.isGeForceNowFree
+                LibraryQuickFilter.GFN_ALL -> game.isGeForceNowSupported
+                LibraryQuickFilter.UBISOFT -> game.isUbisoftGame
+                LibraryQuickFilter.COMING_SOON -> game.isComingSoon || game.isAvailableBadge
                 LibraryQuickFilter.FAVORITES -> game.isFavorite
                 LibraryQuickFilter.RECENT -> game.lastPlayedTimestamp > 0L
                 LibraryQuickFilter.STEAM -> game.isSteamOwned || game.steamAppId != null
@@ -395,12 +401,42 @@ private fun LibraryRowCard(
                     maxLines = 1
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (game.isGeForceNowFree) {
-                        Text(
-                            text = "GFN FREE",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                            color = Color(0xFF76B900)
-                        )
+                    when {
+                        game.isComingSoon -> {
+                            Text(
+                                text = "COMING SOON",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = Color(0xFFFFB300)
+                            )
+                        }
+                        game.isAvailableBadge -> {
+                            Text(
+                                text = "AVAILABLE",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = Color(0xFF00E676)
+                            )
+                        }
+                        game.isGeForceNowFree -> {
+                            Text(
+                                text = "GFN FREE",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = Color(0xFF76B900)
+                            )
+                        }
+                        game.isUbisoftGame -> {
+                            Text(
+                                text = "UBISOFT • GFN",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = Color(0xFF7C8CFF)
+                            )
+                        }
+                        game.isGeForceNowSupported -> {
+                            Text(
+                                text = "GFN CLOUD",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = Color(0xFF76B900)
+                            )
+                        }
                     }
                     if (game.isSteamOwned) {
                         Text(
