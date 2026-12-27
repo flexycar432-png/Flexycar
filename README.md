@@ -2,16 +2,18 @@
 
 Native Android cloud gaming launcher built with **Kotlin** and **Jetpack Compose** (true full-screen edge-to-edge for Android 10+).
 
-## Direct APK Download (Tap the blue link below)
+## Download APK (No 404)
 
-[Download Play-Verse-Cloud-Gaming-v1.0-signed.apk](./Play-Verse-Cloud-Gaming-v1.0-signed.apk?raw=1)
+Because the `.apk` binary (36 MB) is built automatically by GitHub Actions (and AI Studio push skips large `.apk` files), tapping a raw `.apk` link before the build finishes redirects to **404**.
 
-- **File:** `Play-Verse-Cloud-Gaming-v1.0-signed.apk` (36 MB — updated v2.0 build inside)
-- **SHA-256:** `e66c3a67069cbdb1c09ef40cb9b02796beb31f5a1fab69550bcaf88dbf25956e`
-- **Minimum Android:** Android 7.0+ (optimized for Android 10+ Full Screen)
+### Step 1 — Run the Cloud Build (No 404)
+- **[Open Build Play Verse APK (Actions)](https://github.com/flexycar432-png/Flexycar/actions/workflows/build-apk.yml)** → Tap **Run workflow** → Wait 3–5 minutes for the green checkmark (✓).
 
-### How to Install on Your Phone
-1. Tap the blue link above (**Download Play-Verse-Cloud-Gaming-v1.0-signed.apk**) — Chrome will immediately download the APK into your **Downloads** folder.
-2. Open the downloaded `.apk` file.
-3. If prompted, allow **Install unknown apps** for Chrome / Files, then tap **Install**.
-4. Open **Play Verse Cloud Gaming** — the full-screen yellow/white/purple **Login / Sign Up** screen opens immediately, followed by loading and the full **ANANTA / NTE / GTA VI / GeForce NOW / Ubisoft** game library.
+### Step 2 — Download the Ready APK
+- **[Open Releases Page (Assets)](https://github.com/flexycar432-png/Flexycar/releases)** → Tap **`Play-Verse-Cloud-Gaming-v1.0-signed.apk`** (36 MB — updated build with full-screen Login screen, ANANTA, NTE, GTA VI, GeForce NOW, Ubisoft, and Cloud Phone).
+- *Direct raw link (only active after the green checkmark ✓ above):* `./Play-Verse-Cloud-Gaming-v1.0-signed.apk?raw=1`
+
+### Or Download Directly from AI Studio (Fastest — No GitHub)
+1. Tap the **⚙ (Settings)** icon at the top-right beside the project title in AI Studio.
+2. Generate / download the **APK** directly to your phone.
+3. Uninstall the old app on your phone and install the new full-screen APK.
