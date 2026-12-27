@@ -53,11 +53,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.core.view.WindowCompat
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -142,8 +145,22 @@ fun WelcomeLoginScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val view = LocalView.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
+
+    DisposableEffect(view) {
+        val window = context.findLoginActivity()?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        val prevLightStatus = controller?.isAppearanceLightStatusBars ?: false
+        val prevLightNav = controller?.isAppearanceLightNavigationBars ?: false
+        controller?.isAppearanceLightStatusBars = true
+        controller?.isAppearanceLightNavigationBars = true
+        onDispose {
+            controller?.isAppearanceLightStatusBars = prevLightStatus
+            controller?.isAppearanceLightNavigationBars = prevLightNav
+        }
+    }
 
     var googleLoading by remember { mutableStateOf(false) }
     var authError by remember { mutableStateOf<String?>(null) }
@@ -278,11 +295,10 @@ fun WelcomeLoginScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .statusBarsPadding()
                 .navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Top PlayVerse Hero Illustration (Mascot + Logo + Yellow Clouds)
+            // Top PlayVerse Hero Illustration (Mascot + Logo + Yellow Clouds extending behind status bar)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -290,7 +306,8 @@ fun WelcomeLoginScreen(
                         Brush.horizontalGradient(
                             listOf(Color.White, Color(0xFFFFF8CC), Color(0xFFFFEA00))
                         )
-                    ),
+                    )
+                    .statusBarsPadding(),
                 contentAlignment = Alignment.Center
             ) {
                 Image(
@@ -305,31 +322,31 @@ fun WelcomeLoginScreen(
 
             // Rounded White Sheet overlapping slightly upward over the bottom of the hero
             Surface(
-                shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                 color = Color.White,
                 shadowElevation = 6.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 480.dp)
-                    .offset(y = (-18).dp)
+                    .offset(y = (-20).dp)
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 18.dp),
+                        .padding(horizontal = 22.dp, vertical = 14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
                     // "Welcome Back!" with playful yellow bursts on left & right
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         YellowBurstRays(flipRight = false)
                         Text(
                             text = "Welcome Back!",
                             color = PvDeepPurple,
-                            fontSize = 27.sp,
+                            fontSize = 26.sp,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = (-0.5).sp
                         )
@@ -339,18 +356,18 @@ fun WelcomeLoginScreen(
                     Text(
                         text = "Login to continue your gaming journey",
                         color = PvMutedPurple,
-                        fontSize = 14.sp,
+                        fontSize = 13.5.sp,
                         fontWeight = FontWeight.Medium,
                         textAlign = TextAlign.Center
                     )
 
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(1.dp))
 
                     // 1. Continue as Guest (Signature PlayVerse Yellow Pill)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(54.dp)
+                            .height(48.dp)
                             .shadow(4.dp, RoundedCornerShape(999.dp))
                             .clip(RoundedCornerShape(999.dp))
                             .background(Brush.verticalGradient(listOf(PvYellowTop, PvYellowBottom)))
@@ -413,7 +430,7 @@ fun WelcomeLoginScreen(
                         shadowElevation = 2.dp,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
+                            .height(48.dp)
                             .clip(RoundedCornerShape(999.dp))
                             .clickable { showSignUpDialog = true }
                             .testTag("welcome_signup_btn")
@@ -473,7 +490,7 @@ fun WelcomeLoginScreen(
                         shadowElevation = 2.dp,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
+                            .height(48.dp)
                             .clip(RoundedCornerShape(999.dp))
                             .clickable(enabled = !googleLoading) {
                                 googleLoading = true
@@ -534,7 +551,7 @@ fun WelcomeLoginScreen(
                         shadowElevation = 3.dp,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
+                            .height(48.dp)
                             .clip(RoundedCornerShape(999.dp))
                             .clickable { activeSocialWeb = SocialWebProvider.DISCORD }
                             .testTag("welcome_discord_btn")
@@ -570,7 +587,7 @@ fun WelcomeLoginScreen(
                         shadowElevation = 3.dp,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
+                            .height(48.dp)
                             .clip(RoundedCornerShape(999.dp))
                             .clickable { activeSocialWeb = SocialWebProvider.WECHAT }
                             .testTag("welcome_wechat_btn")

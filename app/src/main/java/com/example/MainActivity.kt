@@ -196,9 +196,25 @@ private fun PlayVerseApp(
     viewModel: PlayVerseViewModel,
     onToggleImmersive: (Boolean) -> Unit
 ) {
+    val prefs by viewModel.userPreferences.collectAsStateWithLifecycle()
+    val prefsLoaded by viewModel.initialPrefsLoaded.collectAsStateWithLifecycle()
+    if (!prefsLoaded) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+        )
+        return
+    }
+
+    val startRoute = remember(prefsLoaded) {
+        val signedIn = prefs.hasSignedIn || Firebase.auth.currentUser != null
+        if (signedIn) Routes.SPLASH else Routes.WELCOME_LOGIN
+    }
+
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = backStackEntry?.destination?.route ?: Routes.SPLASH
+    val currentRoute = backStackEntry?.destination?.route ?: startRoute
 
     val useImmersiveFullScreen =
         currentRoute == Routes.SPLASH ||
@@ -215,7 +231,6 @@ private fun PlayVerseApp(
     val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
     val homeSearchQuery by viewModel.homeSearchQuery.collectAsStateWithLifecycle()
     val history by viewModel.sessionHistory.collectAsStateWithLifecycle()
-    val prefs by viewModel.userPreferences.collectAsStateWithLifecycle()
     val steamState by viewModel.steamState.collectAsStateWithLifecycle()
     val hostStatus by viewModel.hostStatus.collectAsStateWithLifecycle()
     val networkTestState by viewModel.networkTestState.collectAsStateWithLifecycle()
@@ -357,28 +372,26 @@ private fun PlayVerseApp(
 
                 NavHost(
                     navController = navController,
-                    startDestination = Routes.SPLASH,
+                    startDestination = startRoute,
                     modifier = Modifier.weight(1f)
                 ) {
-                    composable(Routes.SPLASH) {
-                        SplashScreen(
-                            onFinished = {
-                                val signedIn = prefs.hasSignedIn || Firebase.auth.currentUser != null
-                                val nextRoute = if (signedIn) Routes.HOME else Routes.WELCOME_LOGIN
-                                navController.navigate(nextRoute) {
-                                    popUpTo(Routes.SPLASH) { inclusive = true }
-                                }
-                            }
-                        )
-                    }
-
                     composable(Routes.WELCOME_LOGIN) {
                         WelcomeLoginScreen(
                             initialUsername = prefs.username,
                             onLoginSuccess = { username, gamerTag, provider, avatarUri ->
                                 viewModel.completeLogin(username, gamerTag, provider, avatarUri)
-                                navController.navigate(Routes.HOME) {
+                                navController.navigate(Routes.SPLASH) {
                                     popUpTo(Routes.WELCOME_LOGIN) { inclusive = true }
+                                }
+                            }
+                        )
+                    }
+
+                    composable(Routes.SPLASH) {
+                        SplashScreen(
+                            onFinished = {
+                                navController.navigate(Routes.HOME) {
+                                    popUpTo(Routes.SPLASH) { inclusive = true }
                                 }
                             }
                         )
@@ -480,7 +493,7 @@ private fun PlayVerseApp(
                             onSwitchAccount = {
                                 viewModel.signOutAccount {
                                     navController.navigate(Routes.WELCOME_LOGIN) {
-                                        popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
+                                        popUpTo(0) { inclusive = true }
                                     }
                                 }
                             }
