@@ -58,11 +58,11 @@ class PlayVerseViewModel(application: Application) : AndroidViewModel(applicatio
     val sessionHistory: StateFlow<List<SessionHistoryEntity>> = repository.sessionHistory
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    private val _loadedPrefs = MutableStateFlow<UserPreferences?>(null)
+    val loadedPrefs: StateFlow<UserPreferences?> = _loadedPrefs.asStateFlow()
+
     val userPreferences: StateFlow<UserPreferences> = prefsManager.userPreferences
         .stateIn(viewModelScope, SharingStarted.Eagerly, UserPreferences())
-
-    private val _initialPrefsLoaded = MutableStateFlow(false)
-    val initialPrefsLoaded: StateFlow<Boolean> = _initialPrefsLoaded.asStateFlow()
 
     val connectedDevices: StateFlow<ConnectedInputDevices> = controllerMonitor.connectedDevices
 
@@ -112,8 +112,12 @@ class PlayVerseViewModel(application: Application) : AndroidViewModel(applicatio
     init {
         controllerMonitor.start()
         viewModelScope.launch {
+            prefsManager.userPreferences.collect { prefs ->
+                _loadedPrefs.value = prefs
+            }
+        }
+        viewModelScope.launch {
             val prefs = prefsManager.userPreferences.first()
-            _initialPrefsLoaded.value = true
             repository.ensureSeeded()
             if (prefs.cloudHostUrl.isNotBlank()) {
                 checkCloudHost()

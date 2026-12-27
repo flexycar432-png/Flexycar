@@ -196,9 +196,8 @@ private fun PlayVerseApp(
     viewModel: PlayVerseViewModel,
     onToggleImmersive: (Boolean) -> Unit
 ) {
-    val prefs by viewModel.userPreferences.collectAsStateWithLifecycle()
-    val prefsLoaded by viewModel.initialPrefsLoaded.collectAsStateWithLifecycle()
-    if (!prefsLoaded) {
+    val loadedPrefs by viewModel.loadedPrefs.collectAsStateWithLifecycle()
+    val prefs = loadedPrefs ?: run {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -207,9 +206,8 @@ private fun PlayVerseApp(
         return
     }
 
-    val startRoute = remember(prefsLoaded) {
-        val signedIn = prefs.hasSignedIn || Firebase.auth.currentUser != null
-        if (signedIn) Routes.SPLASH else Routes.WELCOME_LOGIN
+    val startRoute = remember(loadedPrefs != null) {
+        if (prefs.hasSignedIn) Routes.SPLASH else Routes.WELCOME_LOGIN
     }
 
     val navController = rememberNavController()
@@ -411,7 +409,8 @@ private fun PlayVerseApp(
                             onGameClick = { game -> navController.navigate(Routes.details(game.id)) },
                             onToggleFavorite = viewModel::toggleFavorite,
                             onOpenCloudPhone = { navController.navigate(Routes.CLOUD_PHONE) },
-                            onOpenCloudPc = { navController.navigate(Routes.CLOUD_PC) }
+                            onOpenCloudPc = { navController.navigate(Routes.CLOUD_PC) },
+                            onOpenProfile = { navigateTopLevel(Routes.PROFILE) }
                         )
                     }
 

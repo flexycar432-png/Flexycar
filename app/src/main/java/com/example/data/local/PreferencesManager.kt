@@ -35,14 +35,14 @@ class PreferencesManager(private val context: Context) {
         val BITRATE_MBPS = intPreferencesKey("bitrate_mbps")
         val TOUCH_OPACITY = floatPreferencesKey("touch_opacity")
         val VIBRATION_ENABLED = booleanPreferencesKey("vibration_enabled")
-        val HAS_SIGNED_IN = booleanPreferencesKey("has_signed_in")
+        val HAS_SIGNED_IN = booleanPreferencesKey("pv_session_verified_v2")
         val AUTH_PROVIDER = stringPreferencesKey("auth_provider")
     }
 
     val userPreferences: Flow<UserPreferences> = context.playVerseDataStore.data.map { p ->
         UserPreferences(
-            username = p[Keys.USERNAME] ?: "ApexPlayer",
-            gamerTag = p[Keys.GAMER_TAG] ?: "#PV2049",
+            username = p[Keys.USERNAME] ?: "",
+            gamerTag = p[Keys.GAMER_TAG] ?: "",
             avatarUri = p[Keys.AVATAR_URI] ?: "",
             hasSignedIn = p[Keys.HAS_SIGNED_IN] ?: false,
             authProvider = p[Keys.AUTH_PROVIDER] ?: "",
@@ -93,6 +93,9 @@ class PreferencesManager(private val context: Context) {
         context.playVerseDataStore.edit { p ->
             p[Keys.HAS_SIGNED_IN] = false
             p[Keys.AUTH_PROVIDER] = ""
+            p[Keys.USERNAME] = ""
+            p[Keys.GAMER_TAG] = ""
+            p[Keys.AVATAR_URI] = ""
         }
     }
 

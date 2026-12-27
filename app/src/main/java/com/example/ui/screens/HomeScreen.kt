@@ -98,12 +98,11 @@ fun HomeScreen(
     onToggleFavorite: (GameEntity) -> Unit,
     onOpenCloudPhone: () -> Unit,
     onOpenCloudPc: () -> Unit,
+    onOpenProfile: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var searchExpanded by remember { mutableStateOf(false) }
     var showNotifications by remember { mutableStateOf(false) }
-    var showLoginDialog by remember { mutableStateOf(false) }
-    var guestLabel by remember { mutableStateOf("GuestGamer") }
 
     val featuredGame = remember(allGames) {
         allGames.firstOrNull { it.isFeatured } ?: allGames.firstOrNull()
@@ -122,17 +121,6 @@ fun HomeScreen(
         NotificationsDialog(
             items = SeedCatalog.notifications,
             onDismiss = { showNotifications = false }
-        )
-    }
-
-    if (showLoginDialog) {
-        AccountSignInDialog(
-            currentName = guestLabel,
-            onContinueAsGuest = { name ->
-                guestLabel = name
-                showLoginDialog = false
-            },
-            onDismiss = { showLoginDialog = false }
         )
     }
 
@@ -202,12 +190,12 @@ fun HomeScreen(
                             )
                         }
                         IconButton(
-                            onClick = { showLoginDialog = true },
+                            onClick = onOpenProfile,
                             modifier = Modifier.testTag("home_login_btn")
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.AccountCircle,
-                                contentDescription = "Sign In / Guest",
+                                contentDescription = "Profile",
                                 tint = MaterialTheme.colorScheme.primary
                             )
                         }
