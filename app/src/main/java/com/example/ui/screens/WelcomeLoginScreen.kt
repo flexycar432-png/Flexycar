@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.util.Log
+import android.util.Patterns
 import android.view.ViewGroup
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -104,6 +105,7 @@ import com.google.firebase.auth.auth
 import com.google.firebase.auth.userProfileChangeRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
@@ -324,7 +326,7 @@ fun WelcomeLoginScreen(
             Surface(
                 shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                 color = Color.White,
-                shadowElevation = 6.dp,
+                shadowElevation = 0.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 480.dp)
@@ -734,21 +736,24 @@ private fun SignUpAccountDialog(
 ) {
     val scope = rememberCoroutineScope()
     var displayName by remember { mutableStateOf("") }
-    var gamerTag by remember { mutableStateOf("#PV2026") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
-    var statusMsg by remember { mutableStateOf<String?>(null) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+    var successMsg by remember { mutableStateOf<String?>(null) }
 
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!loading) onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
             shape = RoundedCornerShape(24.dp),
             color = Color.White,
             border = BorderStroke(1.5.dp, PvYellowBottom),
-            modifier = Modifier.fillMaxWidth(0.92f)
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .verticalScroll(rememberScrollState())
         ) {
             Column(
                 modifier = Modifier.padding(20.dp),
@@ -761,99 +766,134 @@ private fun SignUpAccountDialog(
                 ) {
                     Column {
                         Text("Create PlayVerse Account", color = PvDeepPurple, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-                        Text("Set your gamer tag or register with Firebase", color = PvMutedPurple, fontSize = 11.sp)
+                        Text("Register your Play Verse Cloud Gaming account", color = PvMutedPurple, fontSize = 11.sp)
                     }
-                    IconButton(onClick = onDismiss) {
+                    IconButton(onClick = { if (!loading) onDismiss() }) {
                         Icon(Icons.Rounded.Close, contentDescription = "Close", tint = PvDeepPurple)
                     }
                 }
 
                 OutlinedTextField(
                     value = displayName,
-                    onValueChange = { displayName = it },
-                    label = { Text("Player Name *") },
+                    onValueChange = { displayName = it; errorMsg = null },
+                    label = { Text("Username *") },
                     singleLine = true,
+                    enabled = !loading,
                     modifier = Modifier.fillMaxWidth().testTag("signup_name_input")
                 )
                 OutlinedTextField(
-                    value = gamerTag,
-                    onValueChange = { gamerTag = it },
-                    label = { Text("Gamer Tag (e.g. #PRO99)") },
+                    value = email,
+                    onValueChange = { email = it; errorMsg = null },
+                    label = { Text("Email Address *") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    enabled = !loading,
+                    modifier = Modifier.fillMaxWidth().testTag("signup_email_input")
                 )
                 OutlinedTextField(
-                    value = email,
-                    onValueChange = { email = it },
-                    label = { Text("Email (optional for cloud registration)") },
+                    value = password,
+                    onValueChange = { password = it; errorMsg = null },
+                    label = { Text("Password (6+ chars) *") },
+                    visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    enabled = !loading,
+                    modifier = Modifier.fillMaxWidth().testTag("signup_password_input")
                 )
-                if (email.isNotBlank()) {
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        label = { Text("Password (6+ chars)") },
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                OutlinedTextField(
+                    value = confirmPassword,
+                    onValueChange = { confirmPassword = it; errorMsg = null },
+                    label = { Text("Confirm Password *") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    enabled = !loading,
+                    modifier = Modifier.fillMaxWidth().testTag("signup_confirm_password_input")
+                )
+
+                errorMsg?.let { msg ->
+                    Text(msg, color = Color(0xFFB45309), fontSize = 11.5.sp, lineHeight = 15.sp)
                 }
 
-                statusMsg?.let { msg ->
-                    Text(msg, color = Color(0xFFB45309), fontSize = 11.sp, lineHeight = 15.sp)
+                successMsg?.let { msg ->
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFE8F5E9),
+                        border = BorderStroke(1.dp, Color(0xFF2E7D32)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = msg,
+                            color = Color(0xFF1B5E20),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
                 }
 
                 Button(
                     onClick = {
-                        val name = displayName.trim().ifEmpty { "PlayVersePlayer" }
-                        val tag = gamerTag.trim().ifEmpty { "#PV2049" }
+                        val name = displayName.trim()
                         val cleanEmail = email.trim()
-                        if (cleanEmail.isNotBlank() && password.length >= 6) {
-                            loading = true
-                            statusMsg = null
-                            scope.launch {
-                                try {
-                                    val result = Firebase.auth.createUserWithEmailAndPassword(cleanEmail, password).await()
-                                    result.user?.updateProfile(userProfileChangeRequest { setDisplayName(name) })?.await()
-                                    loading = false
-                                    onCreated(name, tag, "Email")
-                                } catch (e: CancellationException) {
-                                    throw e
-                                } catch (e: Exception) {
-                                    loading = false
-                                    statusMsg = "Firebase Email/Password is not enabled in console (${e.localizedMessage ?: "error"}). Tap 'Continue with Google' or create your local gamer profile below."
+                        when {
+                            name.length < 2 -> {
+                                errorMsg = "Please enter a username (at least 2 characters)."
+                            }
+                            cleanEmail.isEmpty() || !Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches() -> {
+                                errorMsg = "Please enter a valid email address."
+                            }
+                            password.length < 6 -> {
+                                errorMsg = "Password must be at least 6 characters."
+                            }
+                            password != confirmPassword -> {
+                                errorMsg = "Passwords do not match. Please re-enter Confirm Password."
+                            }
+                            else -> {
+                                loading = true
+                                errorMsg = null
+                                successMsg = null
+                                scope.launch {
+                                    try {
+                                        val result = Firebase.auth
+                                            .createUserWithEmailAndPassword(cleanEmail, password)
+                                            .await()
+                                        result.user?.updateProfile(
+                                            userProfileChangeRequest { setDisplayName(name) }
+                                        )?.await()
+                                        loading = false
+                                        successMsg = "Account created for $name! Starting PlayVerse..."
+                                        delay(550)
+                                        onCreated(name, "#PVUSER", "Email")
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: Exception) {
+                                        loading = false
+                                        errorMsg = e.localizedMessage
+                                            ?: "Registration failed on Firebase Auth. Try another email or Continue with Google."
+                                    }
                                 }
                             }
-                        } else if (cleanEmail.isNotBlank() && password.length < 6) {
-                            statusMsg = "Enter at least 6 characters for password, or clear Email to create a local Gamer Profile."
-                        } else {
-                            onCreated(name, tag, "PlayVerse Profile")
                         }
                     },
                     enabled = !loading,
                     colors = ButtonDefaults.buttonColors(containerColor = PvYellowBottom, contentColor = PvDeepPurple),
                     shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("signup_submit_btn")
                 ) {
                     if (loading) {
                         CircularProgressIndicator(color = PvDeepPurple, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
                     } else {
-                        Text(
-                            text = if (email.isNotBlank()) "Register & Play" else "Create Gamer Profile",
-                            fontWeight = FontWeight.ExtraBold
-                        )
+                        Text("Create Account", fontWeight = FontWeight.ExtraBold)
                     }
                 }
 
                 OutlinedButton(
                     onClick = onUseGoogleInstead,
+                    enabled = !loading,
                     shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().height(46.dp)
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
                 ) {
                     GoogleMultiColorLogo(modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Or Sign Up Instantly with Google", color = PvDeepPurple, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text("Or Continue / Restore with Google", color = PvDeepPurple, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 }
             }
         }

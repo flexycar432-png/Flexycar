@@ -80,12 +80,23 @@ object RealCloudServerCatalog {
         )
     )
 
+    fun geForceNowForGame(game: GameEntity): RealCloudServer = RealCloudServer(
+        id = "geforce_now",
+        name = "GeForce NOW • ${game.title}",
+        region = "RTX Cloud GPU • Free Tier",
+        subtitle = "Play ${game.title} inside NVIDIA GeForce NOW",
+        tierInfo = "Free tier available (1-hr sessions)",
+        isFreeTier = true,
+        webUrl = "https://play.geforcenow.com/",
+        packageName = "com.nvidia.geforcenow"
+    )
+
     fun recommendedForGame(game: GameEntity): List<RealCloudServer> {
         val byId = servers.associateBy { it.id }
         val order = when (game.id) {
-            "minecraft_java_bedrock" -> listOf("xbox_cloud", "boosteroid", "shadow_pc", "geforce_now", "jiogames_cloud", "amazon_luna")
-            "forza_horizon_5" -> listOf("xbox_cloud", "boosteroid", "geforce_now", "jiogames_cloud", "shadow_pc", "amazon_luna")
-            "gta_v", "rdr2" -> listOf("boosteroid", "shadow_pc", "geforce_now", "xbox_cloud", "jiogames_cloud", "amazon_luna")
+            "minecraft_java_bedrock" -> listOf("geforce_now", "xbox_cloud", "boosteroid", "shadow_pc", "jiogames_cloud", "amazon_luna")
+            "forza_horizon_5" -> listOf("geforce_now", "xbox_cloud", "boosteroid", "jiogames_cloud", "shadow_pc", "amazon_luna")
+            "gta_v", "rdr2" -> listOf("geforce_now", "boosteroid", "shadow_pc", "xbox_cloud", "jiogames_cloud", "amazon_luna")
             else -> listOf("geforce_now", "boosteroid", "xbox_cloud", "jiogames_cloud", "amazon_luna", "shadow_pc")
         }
         return order.mapNotNull { byId[it] }

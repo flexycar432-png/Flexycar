@@ -59,8 +59,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import android.widget.Toast
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -86,7 +90,12 @@ fun CloudWebPlayerScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val primary = MaterialTheme.colorScheme.primary
+    val clipboard = LocalClipboardManager.current
+    val isGeForceNow = serverName.contains("GeForce NOW", ignoreCase = true)
+    val gameTitleHint = remember(serverName) {
+        serverName.substringAfter("•", "").trim()
+    }
+    val primary = if (isGeForceNow) Color(0xFF76B900) else MaterialTheme.colorScheme.primary
 
     DisposableEffect(context) {
         val activity = context.findWebActivity()
@@ -300,6 +309,45 @@ fun CloudWebPlayerScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                    }
+
+                    // Quick copy game title helper when inside GeForce NOW
+                    if (isGeForceNow && gameTitleHint.isNotBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = primary.copy(alpha = 0.22f),
+                            border = BorderStroke(1.dp, primary.copy(alpha = 0.65f)),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    clipboard.setText(AnnotatedString(gameTitleHint))
+                                    Toast.makeText(
+                                        context,
+                                        "Copied \"$gameTitleHint\" — paste in GeForce NOW search",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                                .padding(horizontal = 8.dp, vertical = 6.dp)
+                                .testTag("cloud_web_copy_title")
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.ContentCopy,
+                                    contentDescription = "Copy game name",
+                                    tint = primary,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    "Copy Game",
+                                    color = primary,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
                     }
 
                     // Desktop / Mobile UA switch

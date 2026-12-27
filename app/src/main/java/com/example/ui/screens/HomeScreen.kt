@@ -99,6 +99,7 @@ fun HomeScreen(
     onOpenCloudPhone: () -> Unit,
     onOpenCloudPc: () -> Unit,
     onOpenProfile: () -> Unit = {},
+    onPlayOnGeForceNow: (GameEntity) -> Unit = onGameClick,
     modifier: Modifier = Modifier
 ) {
     var searchExpanded by remember { mutableStateOf(false) }
@@ -106,6 +107,9 @@ fun HomeScreen(
 
     val featuredGame = remember(allGames) {
         allGames.firstOrNull { it.isFeatured } ?: allGames.firstOrNull()
+    }
+    val geforceFreeGames = remember(filteredGames) {
+        filteredGames.filter { it.isGeForceNowFree }
     }
     val showcaseGames = remember(allGames) {
         allGames.filter { it.id in setOf("forza_horizon_5", "rdr2", "cyberpunk_2077") }
@@ -296,12 +300,13 @@ fun HomeScreen(
             }
         }
 
-        // Featured GTA V Hero Banner
+        // Featured Hero Banner
         if (featuredGame != null && searchQuery.isBlank()) {
             item {
                 FeaturedHeroBanner(
                     game = featuredGame,
-                    onPlayClick = { onGameClick(featuredGame) },
+                    onPlayClick = { onPlayOnGeForceNow(featuredGame) },
+                    onDetailsClick = { onGameClick(featuredGame) },
                     onToggleFavorite = { onToggleFavorite(featuredGame) },
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
@@ -458,6 +463,30 @@ fun HomeScreen(
             }
         }
 
+        // GeForce NOW Free-to-Play Showcase Rail
+        if (geforceFreeGames.isNotEmpty()) {
+            item {
+                SectionHeader(
+                    title = "GeForce NOW Free Games",
+                    subtitle = "${geforceFreeGames.size} free cloud titles"
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(geforceFreeGames, key = { "gfn_${it.id}" }) { game ->
+                        GamePosterCard(
+                            game = game,
+                            onClick = { onGameClick(game) },
+                            onToggleFavorite = { onToggleFavorite(game) },
+                            cardWidth = 204.dp
+                        )
+                    }
+                }
+            }
+        }
+
         // Blockbuster Showcase (Forza Horizon 5, Red Dead Redemption 2, Cyberpunk 2077)
         if (showcaseGames.isNotEmpty() && selectedCategory == GameCategory.ALL && searchQuery.isBlank()) {
             item {
@@ -569,6 +598,7 @@ fun HomeScreen(
 private fun FeaturedHeroBanner(
     game: GameEntity,
     onPlayClick: () -> Unit,
+    onDetailsClick: () -> Unit,
     onToggleFavorite: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -577,7 +607,7 @@ private fun FeaturedHeroBanner(
             .fillMaxWidth()
             .aspectRatio(16f / 10.5f)
             .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onPlayClick)
+            .clickable(onClick = onDetailsClick)
             .testTag("featured_hero_card"),
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -689,7 +719,7 @@ private fun FeaturedHeroBanner(
                         Text("PLAY NOW", style = MaterialTheme.typography.labelLarge)
                     }
                     OutlinedButton(
-                        onClick = onPlayClick,
+                        onClick = onDetailsClick,
                         shape = RoundedCornerShape(10.dp),
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.45f)),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),

@@ -71,6 +71,7 @@ import com.example.ui.theme.SteamCyan
 
 private enum class LibraryQuickFilter(val label: String) {
     ALL("All"),
+    GFN_FREE("GeForce NOW Free"),
     FAVORITES("Favorites"),
     RECENT("Recently Played"),
     STEAM("Steam Library")
@@ -88,6 +89,7 @@ fun LibraryScreen(
     onDisconnectSteam: () -> Unit,
     onSyncSteam: () -> Unit,
     onExploreHome: () -> Unit,
+    onPlayOnGeForceNow: (GameEntity) -> Unit = onGameClick,
     modifier: Modifier = Modifier
 ) {
     var platformTab by remember { mutableIntStateOf(0) } // 0=All, 1=PC, 2=Android
@@ -123,6 +125,7 @@ fun LibraryScreen(
             }
             val matchQuick = when (quickFilter) {
                 LibraryQuickFilter.ALL -> true
+                LibraryQuickFilter.GFN_FREE -> game.isGeForceNowFree
                 LibraryQuickFilter.FAVORITES -> game.isFavorite
                 LibraryQuickFilter.RECENT -> game.lastPlayedTimestamp > 0L
                 LibraryQuickFilter.STEAM -> game.isSteamOwned || game.steamAppId != null
@@ -332,6 +335,7 @@ fun LibraryScreen(
                 LibraryRowCard(
                     game = game,
                     onClick = { onGameClick(game) },
+                    onPlayGeForceNow = { onPlayOnGeForceNow(game) },
                     onToggleFavorite = { onToggleFavorite(game) }
                 )
             }
@@ -345,6 +349,7 @@ fun LibraryScreen(
 private fun LibraryRowCard(
     game: GameEntity,
     onClick: () -> Unit,
+    onPlayGeForceNow: () -> Unit,
     onToggleFavorite: () -> Unit
 ) {
     Surface(
@@ -390,6 +395,13 @@ private fun LibraryRowCard(
                     maxLines = 1
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (game.isGeForceNowFree) {
+                        Text(
+                            text = "GFN FREE",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                            color = Color(0xFF76B900)
+                        )
+                    }
                     if (game.isSteamOwned) {
                         Text(
                             text = "STEAM OWNED",
@@ -413,15 +425,16 @@ private fun LibraryRowCard(
                     tint = if (game.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            IconButton(onClick = onClick) {
+            IconButton(onClick = onPlayGeForceNow) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
+                    color = Color(0xFF76B900).copy(alpha = 0.18f),
+                    border = BorderStroke(1.dp, Color(0xFF76B900).copy(alpha = 0.5f))
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.PlayArrow,
-                        contentDescription = "Open game",
-                        tint = MaterialTheme.colorScheme.primary,
+                        contentDescription = "Play on GeForce NOW",
+                        tint = Color(0xFF76B900),
                         modifier = Modifier.padding(6.dp).size(18.dp)
                     )
                 }

@@ -7,7 +7,9 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,6 +43,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -209,7 +214,24 @@ fun SplashScreen(
                 textAlign = TextAlign.Center
             )
 
-            Spacer(modifier = Modifier.height(48.dp))
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = Color.Black.copy(alpha = 0.35f),
+                border = BorderStroke(1.dp, primary.copy(alpha = 0.45f)),
+                modifier = Modifier
+                    .widthIn(max = 260.dp)
+                    .fillMaxWidth()
+                    .height(110.dp)
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.img_welcome_hero),
+                    contentDescription = "Play Verse anime gaming artwork",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
+            Spacer(modifier = Modifier.height(22.dp))
 
             LinearProgressIndicator(
                 progress = { progress },
@@ -224,8 +246,8 @@ fun SplashScreen(
             Spacer(modifier = Modifier.height(12.dp))
             Text(
                 text = when {
-                    progress < 0.35f -> "INITIALIZING STREAM ENGINE..."
-                    progress < 0.72f -> "DETECTING INPUT CONTROLLERS..."
+                    progress < 0.45f -> "CONNECTING TO CLOUD GAMING..."
+                    progress < 0.80f -> "SYNCING GAME LIBRARY & SERVERS..."
                     else -> "READY TO PLAY"
                 },
                 style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.6.sp),

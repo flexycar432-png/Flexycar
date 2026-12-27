@@ -22,7 +22,6 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
 import com.google.firebase.appcheck.recaptcha.RecaptchaAppCheckProviderFactory
-import com.google.firebase.auth.auth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -60,6 +59,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -95,8 +95,6 @@ import com.example.ui.screens.WelcomeLoginScreen
 import com.example.ui.theme.PlayVerseTheme
 
 private object Routes {
-    const val SPLASH = "splash"
-    const val WELCOME_LOGIN = "welcome_login"
     const val HOME = "home"
     const val LIBRARY = "library"
     const val PREMIUM = "premium"
@@ -206,17 +204,39 @@ private fun PlayVerseApp(
         return
     }
 
-    val startRoute = remember(loadedPrefs != null) {
-        if (prefs.hasSignedIn) Routes.SPLASH else Routes.WELCOME_LOGIN
+    var loadingComplete by rememberSaveable { mutableStateOf(false) }
+
+    if (!prefs.hasSignedIn) {
+        LaunchedEffect(Unit) {
+            loadingComplete = false
+            onToggleImmersive(false)
+        }
+        WelcomeLoginScreen(
+            initialUsername = prefs.username,
+            onLoginSuccess = { username, gamerTag, provider, avatarUri ->
+                loadingComplete = false
+                viewModel.completeLogin(username, gamerTag, provider, avatarUri)
+            }
+        )
+        return
+    }
+
+    if (!loadingComplete) {
+        LaunchedEffect(Unit) {
+            onToggleImmersive(true)
+        }
+        SplashScreen(
+            onFinished = { loadingComplete = true }
+        )
+        return
     }
 
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = backStackEntry?.destination?.route ?: startRoute
+    val currentRoute = backStackEntry?.destination?.route ?: Routes.HOME
 
     val useImmersiveFullScreen =
-        currentRoute == Routes.SPLASH ||
-            currentRoute == Routes.CLOUD_PHONE ||
+        currentRoute == Routes.CLOUD_PHONE ||
             currentRoute == Routes.CLOUD_PC ||
             currentRoute.startsWith("demo_hud") ||
             currentRoute.startsWith("cloud_web")
@@ -271,6 +291,20 @@ private fun PlayVerseApp(
             launchSingleTop = true
             restoreState = true
         }
+    }
+
+    fun launchGameOnGeForceNow(game: com.example.data.model.GameEntity) {
+        val gfnServer = RealCloudServerCatalog.geForceNowForGame(game)
+        viewModel.logSession(
+            game = game,
+            mode = GamingMode.CLOUD_STREAMING,
+            quality = prefs.defaultQuality,
+            durationSeconds = 60,
+            isDemo = false
+        )
+        navController.navigate(
+            Routes.cloudWeb(gfnServer.webUrl, gfnServer.name, gfnServer.region)
+        )
     }
 
     BoxWithConstraints(
@@ -370,30 +404,9 @@ private fun PlayVerseApp(
 
                 NavHost(
                     navController = navController,
-                    startDestination = startRoute,
+                    startDestination = Routes.HOME,
                     modifier = Modifier.weight(1f)
                 ) {
-                    composable(Routes.WELCOME_LOGIN) {
-                        WelcomeLoginScreen(
-                            initialUsername = prefs.username,
-                            onLoginSuccess = { username, gamerTag, provider, avatarUri ->
-                                viewModel.completeLogin(username, gamerTag, provider, avatarUri)
-                                navController.navigate(Routes.SPLASH) {
-                                    popUpTo(Routes.WELCOME_LOGIN) { inclusive = true }
-                                }
-                            }
-                        )
-                    }
-
-                    composable(Routes.SPLASH) {
-                        SplashScreen(
-                            onFinished = {
-                                navController.navigate(Routes.HOME) {
-                                    popUpTo(Routes.SPLASH) { inclusive = true }
-                                }
-                            }
-                        )
-                    }
 
                     composable(Routes.HOME) {
                         HomeScreen(
@@ -410,7 +423,8 @@ private fun PlayVerseApp(
                             onToggleFavorite = viewModel::toggleFavorite,
                             onOpenCloudPhone = { navController.navigate(Routes.CLOUD_PHONE) },
                             onOpenCloudPc = { navController.navigate(Routes.CLOUD_PC) },
-                            onOpenProfile = { navigateTopLevel(Routes.PROFILE) }
+                            onOpenProfile = { navigateTopLevel(Routes.PROFILE) },
+                            onPlayOnGeForceNow = { game -> launchGameOnGeForceNow(game) }
                         )
                     }
 
@@ -461,7 +475,8 @@ private fun PlayVerseApp(
                             onConnectSteam = viewModel::saveAndSyncSteam,
                             onDisconnectSteam = viewModel::disconnectSteam,
                             onSyncSteam = viewModel::syncSteamLibrary,
-                            onExploreHome = { navigateTopLevel(Routes.HOME) }
+                            onExploreHome = { navigateTopLevel(Routes.HOME) },
+                            onPlayOnGeForceNow = { game -> launchGameOnGeForceNow(game) }
                         )
                     }
 
@@ -491,9 +506,7 @@ private fun PlayVerseApp(
                             onClearHistory = viewModel::clearHistory,
                             onSwitchAccount = {
                                 viewModel.signOutAccount {
-                                    navController.navigate(Routes.WELCOME_LOGIN) {
-                                        popUpTo(0) { inclusive = true }
-                                    }
+                                    loadingComplete = false
                                 }
                             }
                         )
@@ -528,6 +541,13 @@ private fun PlayVerseApp(
                                     viewModel.startGameSession(game, mode, quality, forceDemo)
                                 },
                                 onOpenCloudWeb = { server ->
+                                    viewModel.logSession(
+                                        game = game,
+                                        mode = GamingMode.CLOUD_STREAMING,
+                                        quality = prefs.defaultQuality,
+                                        durationSeconds = 60,
+                                        isDemo = false
+                                    )
                                     navController.navigate(
                                         Routes.cloudWeb(server.webUrl, server.name, server.region)
                                     )

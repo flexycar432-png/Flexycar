@@ -123,7 +123,7 @@ fun GameDetailsScreen(
 
     var selectedMode by remember(game.id) {
         mutableStateOf(
-            if (game.platform == "ANDROID") GamingMode.ANDROID_NATIVE else GamingMode.STEAM_PLAY
+            if (game.platform == "ANDROID") GamingMode.ANDROID_NATIVE else GamingMode.CLOUD_STREAMING
         )
     }
     var selectedQuality by remember(prefs.defaultQuality) { mutableStateOf(prefs.defaultQuality) }
@@ -976,28 +976,43 @@ private fun CloudStreamingConnectionPanel(
                 }
             }
 
-            // Start Cloud Session CTA
+            // Primary: Play directly inside GeForce NOW (Free Cloud GPU + RTX)
+            val geForceServer = remember(game.id) { RealCloudServerCatalog.geForceNowForGame(game) }
             Button(
-                onClick = if (canUseLiveHost) onStartCloud else onStartDemo,
+                onClick = { onOpenCloudWeb(geForceServer) },
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (canUseLiveHost) primary else DemoAmber,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
+                    containerColor = Color(0xFF76B900),
+                    contentColor = Color.Black
                 ),
-                modifier = Modifier.fillMaxWidth().height(50.dp).testTag("start_cloud_session_btn")
+                modifier = Modifier.fillMaxWidth().height(50.dp).testTag("play_geforce_now_primary_btn")
             ) {
                 Icon(Icons.Rounded.PlayArrow, contentDescription = null)
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = if (canUseLiveHost) "START CLOUD GAMING (${selectedQuality.label})" else "START DEMO MODE (${selectedQuality.label})",
-                    style = MaterialTheme.typography.labelLarge
+                    text = "PLAY ON GEFORCE NOW (${selectedQuality.label})",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold)
                 )
             }
-            if (!canUseLiveHost) {
+
+            // Secondary: Custom Sunshine/Moonlight host or Local Demo HUD
+            OutlinedButton(
+                onClick = if (canUseLiveHost) onStartCloud else onStartDemo,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, if (canUseLiveHost) primary else DemoAmber.copy(alpha = 0.8f)),
+                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("start_cloud_session_btn")
+            ) {
+                Icon(
+                    Icons.Rounded.SportsEsports,
+                    contentDescription = null,
+                    tint = if (canUseLiveHost) primary else DemoAmber,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "Local Demo HUD preview — configure a Sunshine PC host above or pick an official cloud gaming server below to play real games.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = DemoAmber.copy(alpha = 0.9f)
+                    text = if (canUseLiveHost) "STREAM FROM CUSTOM SUNSHINE PC" else "PREVIEW LOCAL DEMO HUD",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (canUseLiveHost) primary else DemoAmber
                 )
             }
 
@@ -1139,7 +1154,14 @@ private fun CloudStreamingConnectionPanel(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Button(
-                                    onClick = { onOpenCloudWeb(server) },
+                                    onClick = {
+                                        val targetServer = if (server.id == "geforce_now") {
+                                            RealCloudServerCatalog.geForceNowForGame(game)
+                                        } else {
+                                            server
+                                        }
+                                        onOpenCloudWeb(targetServer)
+                                    },
                                     shape = RoundedCornerShape(8.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = primary,

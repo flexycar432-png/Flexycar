@@ -116,7 +116,6 @@ fun ProfileScreen(
     var showSteamDialog by remember { mutableStateOf(false) }
     var showHostDialog by remember { mutableStateOf(false) }
     var showApkGuide by remember { mutableStateOf(false) }
-    var showAccountLogin by remember { mutableStateOf(false) }
 
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -193,17 +192,6 @@ fun ProfileScreen(
 
     if (showApkGuide) {
         ApkGuideDialog(onDismiss = { showApkGuide = false })
-    }
-
-    if (showAccountLogin) {
-        AccountSignInDialog(
-            currentName = prefs.username,
-            onContinueAsGuest = { guestName ->
-                onUpdateProfile(guestName, prefs.gamerTag.ifBlank { "#GUEST" })
-                showAccountLogin = false
-            },
-            onDismiss = { showAccountLogin = false }
-        )
     }
 
     LazyColumn(
@@ -294,22 +282,27 @@ fun ProfileScreen(
                         Text("Account & Host Settings", style = MaterialTheme.typography.titleMedium)
                     }
 
-                    // Multi-provider Sign In / Switch Account row
+                    // Authenticated Session Status & Log Out row
                     val providerText = prefs.authProvider.ifBlank { "Guest" }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Button(
-                            onClick = { showAccountLogin = true },
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = primary),
-                            border = BorderStroke(1.dp, primary.copy(alpha = 0.5f)),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.weight(1f).testTag("profile_signin_btn")
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(Icons.Rounded.Person, contentDescription = null, modifier = Modifier.size(17.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Account ($providerText)", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Icon(Icons.Rounded.Person, contentDescription = null, tint = primary)
+                            Column {
+                                Text("PlayVerse Session", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    "Signed in via $providerText",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                         OutlinedButton(
                             onClick = onSwitchAccount,
@@ -317,7 +310,7 @@ fun ProfileScreen(
                             border = BorderStroke(1.dp, primary.copy(alpha = 0.55f)),
                             modifier = Modifier.testTag("profile_switch_account_btn")
                         ) {
-                            Text("Sign Out", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = primary)
+                            Text("Log Out", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = primary)
                         }
                     }
 
