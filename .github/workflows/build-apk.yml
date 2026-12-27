@@ -64,15 +64,15 @@ jobs:
 
       - name: Prepare Release Asset APK
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk Play-Verse-Cloud-Gaming-v2.0-signed.apk
-          ls -lh Play-Verse-Cloud-Gaming-v2.0-signed.apk
-          sha256sum Play-Verse-Cloud-Gaming-v2.0-signed.apk
+          cp app/build/outputs/apk/debug/app-debug.apk Play-Verse-Cloud-Gaming-v1.0-signed.apk
+          ls -lh Play-Verse-Cloud-Gaming-v1.0-signed.apk
+          sha256sum Play-Verse-Cloud-Gaming-v1.0-signed.apk
 
       - name: Upload APK as Workflow Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Play-Verse-Cloud-Gaming-v2.0-signed
-          path: Play-Verse-Cloud-Gaming-v2.0-signed.apk
+          name: Play-Verse-Cloud-Gaming-v1.0-signed
+          path: Play-Verse-Cloud-Gaming-v1.0-signed.apk
           retention-days: 30
 
       - name: Publish APK under GitHub Releases -> Assets
@@ -80,17 +80,15 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tag_name: v2.0.0
-          name: Play Verse Cloud Gaming v2.0.0
+          tag_name: v1.0.0
+          name: Play Verse Cloud Gaming v1.0.0
           body: |
-            ## Play Verse Cloud Gaming v2.0 (Android 10+ Full Screen)
+            ## Play Verse Cloud Gaming (Android 10+ Full Screen)
 
-            Includes the full-screen yellow/white/purple **Login / Sign Up** startup screen, loading animation, **GTA VI (Coming Soon)**, **ANANTA (Coming Soon)**, **NTE (Available)**, **GeForce NOW Free Games**, **Ubisoft on GeForce NOW**, **iPhone 18 Pro**, and **Cloud PC**.
+            Scroll down to **Assets** and tap **`Play-Verse-Cloud-Gaming-v1.0-signed.apk`** to download directly to Chrome Downloads and install on your phone.
 
-            Scroll down to **Assets** and tap **`Play-Verse-Cloud-Gaming-v2.0-signed.apk`** to download directly to Chrome Downloads and install on your phone.
-
-            - **Direct Chrome Download:** https://github.com/${{ github.repository }}/releases/latest/download/Play-Verse-Cloud-Gaming-v2.0-signed.apk
-          files: Play-Verse-Cloud-Gaming-v2.0-signed.apk
+            - **Direct Chrome Download:** https://github.com/${{ github.repository }}/releases/latest/download/Play-Verse-Cloud-Gaming-v1.0-signed.apk
+          files: Play-Verse-Cloud-Gaming-v1.0-signed.apk
           make_latest: true
 
       - name: Commit APK to branch so direct download link never 404s
@@ -98,10 +96,10 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          cp app/build/outputs/apk/debug/app-debug.apk Play-Verse-Cloud-Gaming-v2.0-signed.apk
-          git add -f Play-Verse-Cloud-Gaming-v2.0-signed.apk
+          cp app/build/outputs/apk/debug/app-debug.apk Play-Verse-Cloud-Gaming-v1.0-signed.apk
+          git add -f Play-Verse-Cloud-Gaming-v1.0-signed.apk
           if ! git diff --cached --quiet; then
-            git commit -m "chore: update Play-Verse-Cloud-Gaming-v2.0-signed.apk [skip ci]"
+            git commit -m "chore: update Play-Verse-Cloud-Gaming-v1.0-signed.apk [skip ci]"
             git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || true
             git push origin "HEAD:${GITHUB_REF_NAME}"
           else
@@ -110,7 +108,6 @@ jobs:
 
       - name: Summary
         run: |
-          echo "### Play Verse Cloud Gaming v2.0 APK Ready!" >> $GITHUB_STEP_SUMMARY
-          echo "- **Releases Direct Download:** https://github.com/${{ github.repository }}/releases/latest/download/Play-Verse-Cloud-Gaming-v2.0-signed.apk" >> $GITHUB_STEP_SUMMARY
-          echo "- **Main Branch Direct Download:** https://github.com/${{ github.repository }}/raw/${GITHUB_REF_NAME}/Play-Verse-Cloud-Gaming-v2.0-signed.apk" >> $GITHUB_STEP_SUMMARY
-          echo "- **Releases Page:** https://github.com/${{ github.repository }}/releases/latest" >> $GITHUB_STEP_SUMMARY
+          echo "### Play Verse Cloud Gaming APK Ready!" >> $GITHUB_STEP_SUMMARY
+          echo "Open **Releases -> Assets** and tap \`Play-Verse-Cloud-Gaming-v1.0-signed.apk\`." >> $GITHUB_STEP_SUMMARY
+          echo "Direct link: https://github.com/${{ github.repository }}/releases/latest/download/Play-Verse-Cloud-Gaming-v1.0-signed.apk" >> $GITHUB_STEP_SUMMARY
