@@ -327,7 +327,7 @@ fun CloudPhoneScreen(
                     Surface(
                         shape = RoundedCornerShape(999.dp),
                         color = Color.Black,
-                        border = BorderStroke(0.6.dp, Color.White.copy(alpha = 0.16f)),
+                        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.22f)),
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
                             .clickable {
@@ -336,10 +336,14 @@ fun CloudPhoneScreen(
                             .testTag("ios_dynamic_island")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            // Camera lens dot
+                            Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(Color(0xFF111115)))
+                            // Speaker slit
+                            Box(modifier = Modifier.width(14.dp).height(3.dp).clip(RoundedCornerShape(999.dp)).background(Color(0xFF222226)))
                             Box(
                                 modifier = Modifier
                                     .size(7.dp)

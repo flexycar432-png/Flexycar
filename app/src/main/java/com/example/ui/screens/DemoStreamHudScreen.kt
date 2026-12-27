@@ -138,10 +138,20 @@ fun DemoStreamHudScreen(
     val mm = (elapsedSeconds / 60).toString().padStart(2, '0')
     val ss = (elapsedSeconds % 60).toString().padStart(2, '0')
 
+    var clickCount by remember { mutableIntStateOf(0) }
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black)
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = { offset ->
+                        clickCount++
+                        onTouchInput("Interactive Action #${clickCount} at (${offset.x.toInt()}, ${offset.y.toInt()})")
+                    }
+                )
+            }
     ) {
         PlayVerseArtworkImage(
             drawableRes = game.drawableRes,
@@ -151,6 +161,23 @@ fun DemoStreamHudScreen(
                 .fillMaxSize()
                 .alpha(0.84f)
         )
+        // Interactive live gameplay particle / block simulation overlay
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            // Draw interactive crosshair in center
+            drawCircle(color = Color.Green.copy(alpha = 0.6f), radius = 6f, center = Offset(w / 2f, h / 2f), style = Stroke(width = 2f))
+            drawCircle(color = Color.White.copy(alpha = 0.8f), radius = 2f, center = Offset(w / 2f, h / 2f))
+            // Draw active hit/action feedback ripples
+            if (clickCount > 0) {
+                drawCircle(
+                    color = Color.Cyan.copy(alpha = 0.4f),
+                    radius = (clickCount * 18f) % 120f,
+                    center = Offset(w / 2f + ((clickCount * 13) % 200f) - 100f, h / 2f + ((clickCount * 17) % 140f) - 70f),
+                    style = Stroke(width = 3f)
+                )
+            }
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
