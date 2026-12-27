@@ -196,8 +196,8 @@ data class ConnectedInputDevices(
 }
 
 data class UserPreferences(
-    val username: String = "ApexPlayer",
-    val gamerTag: String = "#PV2049",
+    val username: String = "",
+    val gamerTag: String = "",
     val avatarUri: String = "",
     val hasSignedIn: Boolean = false,
     val authProvider: String = "",

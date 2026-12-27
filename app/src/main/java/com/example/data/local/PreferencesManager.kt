@@ -64,8 +64,8 @@ class PreferencesManager(private val context: Context) {
 
     suspend fun updateProfile(username: String, gamerTag: String) {
         context.playVerseDataStore.edit { p ->
-            p[Keys.USERNAME] = username.trim().ifBlank { "ApexPlayer" }
-            p[Keys.GAMER_TAG] = gamerTag.trim().ifBlank { "#PV2049" }
+            p[Keys.USERNAME] = username.trim().ifBlank { "GuestGamer" }
+            p[Keys.GAMER_TAG] = gamerTag.trim().ifBlank { "#PVGUEST" }
         }
     }
 
@@ -82,8 +82,8 @@ class PreferencesManager(private val context: Context) {
         context.playVerseDataStore.edit { p ->
             p[Keys.HAS_SIGNED_IN] = true
             p[Keys.AUTH_PROVIDER] = provider
-            p[Keys.USERNAME] = username.trim().ifBlank { "ApexPlayer" }
-            p[Keys.GAMER_TAG] = gamerTag.trim().ifBlank { "#PV2049" }
+            p[Keys.USERNAME] = username.trim().ifBlank { "GuestGamer" }
+            p[Keys.GAMER_TAG] = gamerTag.trim().ifBlank { "#PVGUEST" }
             if (avatarUri.isNotBlank()) {
                 p[Keys.AVATAR_URI] = avatarUri
             }
