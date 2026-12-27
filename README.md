@@ -4,10 +4,12 @@ Native Android cloud gaming launcher built with **Kotlin** and **Jetpack Compose
 
 ## Direct APK Download (Tap the blue link below)
 
-[Download Play-Verse-Cloud-Gaming-v2.0-signed.apk](./Play-Verse-Cloud-Gaming-v2.0-signed.apk?raw=1)
+- **[Download Play-Verse-Cloud-Gaming-v2.0-signed.apk (Latest Release)](https://github.com/flexycar432-png/Flexycar/releases/latest/download/Play-Verse-Cloud-Gaming-v2.0-signed.apk)**
+- **[Open Releases Page (Assets)](https://github.com/flexycar432-png/Flexycar/releases/latest)**
+- **[Backup Raw Download (`main` branch)](https://github.com/flexycar432-png/Flexycar/raw/main/Play-Verse-Cloud-Gaming-v2.0-signed.apk)**
+- **[Build Status / Run Build Manually (Actions)](https://github.com/flexycar432-png/Flexycar/actions/workflows/build-apk.yml)**
 
 - **File:** `Play-Verse-Cloud-Gaming-v2.0-signed.apk` (36 MB, app version **v2.0**, `versionCode = 2`)
-- **SHA-256:** `e66c3a67069cbdb1c09ef40cb9b02796beb31f5a1fab69550bcaf88dbf25956e`
 - **What's Included:**
   - Full-screen yellow/white/purple **Play Verse Login / Sign Up** startup screen (Guest, Sign Up, Google, Discord, WeChat)
   - Splash loading screen leading into Home & Game Library
@@ -15,10 +17,8 @@ Native Android cloud gaming launcher built with **Kotlin** and **Jetpack Compose
   - Old dark-green login popup completely removed
 - **Minimum Android:** Android 7.0+ (optimized for Android 10+ Full Screen)
 
-*(Also published under **Releases → Latest (`v2.0.0`) → Assets** after GitHub Actions finishes building.)*
-
-### How to Install on Your Phone
-1. **Uninstall** any older **Play Verse Cloud Gaming v1.0** app on your phone first.
-2. Tap the blue link above (**Download Play-Verse-Cloud-Gaming-v2.0-signed.apk**) — Chrome will immediately download the fresh v2.0 APK into your **Downloads** folder.
-3. Open the downloaded `.apk` file, allow **Install unknown apps** if prompted, and tap **Install**.
-4. Open **Play Verse Cloud Gaming** — the full-screen yellow/white/purple **Login / Sign Up** screen opens immediately.
+### How to Install on Your Phone (Fixes 404)
+1. Push this updated project to GitHub (`flexycar432-png/Flexycar`).
+2. Wait ~2–3 minutes for **Build Play Verse APK** in **[Actions](https://github.com/flexycar432-png/Flexycar/actions/workflows/build-apk.yml)** to turn green (GitHub Actions automatically builds and uploads `Play-Verse-Cloud-Gaming-v2.0-signed.apk` to **both** Releases and the `main` branch so the link never 404s).
+3. **Uninstall** any older **Play Verse Cloud Gaming v1.0** app on your phone first.
+4. Tap **[Download Play-Verse-Cloud-Gaming-v2.0-signed.apk (Latest Release)](https://github.com/flexycar432-png/Flexycar/releases/latest/download/Play-Verse-Cloud-Gaming-v2.0-signed.apk)** to download and install the fresh v2.0 APK.
