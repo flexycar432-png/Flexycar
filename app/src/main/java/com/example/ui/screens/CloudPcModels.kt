@@ -22,6 +22,11 @@ internal enum class DesktopWindow(val title: String) {
     PAINT("Paint"),
     TERMINAL("Windows Terminal (CMD)"),
     REGISTRY_EDITOR("Registry Editor"),
+    CONTROL_PANEL("Control Panel"),
+    EPIC_GAMES("Epic Games Launcher"),
+    UBISOFT_STORE("Ubisoft Store"),
+    XBOX_STORE("Xbox Store & Cloud Gaming"),
+    BLUESTACKS("BlueStacks 5 — App Player"),
     MY_GAMES("Games Library"),
     GAME_RUNNER("GTA V — Cloud Stream"),
     EXE_RUNNER(".EXE Runner"),
@@ -103,6 +108,31 @@ internal data class RegistryValueEntry(
     val data: String
 )
 
+internal data class KeyMapBinding(
+    val actionId: String,
+    val label: String,
+    val keyLabel: String,
+    val xNorm: Float,
+    val yNorm: Float
+)
+
+internal val defaultFreeFireKeyMap = listOf(
+    KeyMapBinding("move", "Move", "WASD", 0.16f, 0.72f),
+    KeyMapBinding("fire", "Fire", "L-Click", 0.84f, 0.68f),
+    KeyMapBinding("scope", "Scope", "R-Click", 0.91f, 0.45f),
+    KeyMapBinding("jump", "Jump", "Space", 0.92f, 0.78f),
+    KeyMapBinding("crouch", "Crouch", "C", 0.78f, 0.84f),
+    KeyMapBinding("prone", "Prone", "Z", 0.70f, 0.87f),
+    KeyMapBinding("reload", "Reload", "R", 0.81f, 0.34f),
+    KeyMapBinding("sprint", "Sprint", "Shift", 0.15f, 0.47f),
+    KeyMapBinding("gloo", "Gloo Wall", "G", 0.66f, 0.74f),
+    KeyMapBinding("medkit", "Medkit", "4", 0.29f, 0.82f),
+    KeyMapBinding("pickup", "Loot / Use", "F", 0.56f, 0.52f),
+    KeyMapBinding("weapon1", "Slot 1", "1", 0.75f, 0.14f),
+    KeyMapBinding("weapon2", "Slot 2", "2", 0.84f, 0.14f),
+    KeyMapBinding("bag", "Bag", "Tab", 0.08f, 0.76f)
+)
+
 internal val defaultRegistryTree: Map<String, List<RegistryValueEntry>> = linkedMapOf(
     "Computer\\HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer" to listOf(
         RegistryValueEntry("(Default)", "REG_SZ", "(value not set)"),
@@ -158,23 +188,25 @@ internal object CloudPcStorage {
     private const val KEY_PINNED_START = "pc_pinned_start_csv"
     private const val KEY_PINNED_TASKBAR = "pc_pinned_taskbar_csv"
     private const val KEY_REGISTRY_JSON = "pc_registry_json_v1"
+    private const val KEY_FF_KEYMAP_JSON = "pc_bluestacks_ff_keymap_v1"
     private const val KEY_RDP_HOST = "rdp_host"
     private const val KEY_RDP_PORT = "rdp_port"
     private const val KEY_RDP_USER = "rdp_user"
     private const val KEY_NOTES_LEGACY = "notes_txt"
 
     val defaultPinnedStartIds = listOf(
-        "pc_edge", "pc_chrome", "pc_gtav", "pc_explorer", "pc_ms_store",
-        "pc_this_pc", "pc_settings", "pc_notepad", "pc_calc", "pc_paint",
-        "pc_terminal", "pc_regedit", "pc_youtube", "pc_steam", "pc_rdp"
+        "pc_edge", "pc_chrome", "pc_gtav", "pc_epic", "pc_ubisoft",
+        "pc_xbox", "pc_bluestacks", "pc_control_panel", "pc_this_pc", "pc_settings",
+        "pc_ms_store", "pc_regedit", "pc_notepad", "pc_terminal", "pc_steam"
     )
 
     val defaultPinnedTaskbarWindows = listOf(
         DesktopWindow.THIS_PC,
         DesktopWindow.CHROME,
-        DesktopWindow.EDGE,
-        DesktopWindow.GAME_RUNNER,
-        DesktopWindow.STORE,
+        DesktopWindow.EPIC_GAMES,
+        DesktopWindow.XBOX_STORE,
+        DesktopWindow.BLUESTACKS,
+        DesktopWindow.CONTROL_PANEL,
         DesktopWindow.SETTINGS
     )
 
@@ -374,6 +406,41 @@ internal object CloudPcStorage {
             root.put(path, arr)
         }
         prefs.edit().putString(KEY_REGISTRY_JSON, root.toString()).apply()
+    }
+
+    fun loadKeyMap(prefs: SharedPreferences): List<KeyMapBinding> {
+        val raw = prefs.getString(KEY_FF_KEYMAP_JSON, null) ?: return defaultFreeFireKeyMap
+        return runCatching {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val obj = arr.getJSONObject(i)
+                    add(
+                        KeyMapBinding(
+                            actionId = obj.optString("id"),
+                            label = obj.optString("label"),
+                            keyLabel = obj.optString("key"),
+                            xNorm = obj.optDouble("x", 0.5).toFloat(),
+                            yNorm = obj.optDouble("y", 0.5).toFloat()
+                        )
+                    )
+                }
+            }.ifEmpty { defaultFreeFireKeyMap }
+        }.getOrElse { defaultFreeFireKeyMap }
+    }
+
+    fun saveKeyMap(prefs: SharedPreferences, bindings: List<KeyMapBinding>) {
+        val arr = JSONArray()
+        bindings.forEach { b ->
+            arr.put(JSONObject().apply {
+                put("id", b.actionId)
+                put("label", b.label)
+                put("key", b.keyLabel)
+                put("x", b.xNorm.toDouble())
+                put("y", b.yNorm.toDouble())
+            })
+        }
+        prefs.edit().putString(KEY_FF_KEYMAP_JSON, arr.toString()).apply()
     }
 
     fun loadRdpHost(prefs: SharedPreferences): String = prefs.getString(KEY_RDP_HOST, "").orEmpty()

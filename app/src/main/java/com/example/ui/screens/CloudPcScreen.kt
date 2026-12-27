@@ -95,6 +95,18 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -157,6 +169,11 @@ private fun iconForWindow(win: DesktopWindow): String = when (win) {
     DesktopWindow.PAINT -> "pc_paint"
     DesktopWindow.TERMINAL -> "pc_terminal"
     DesktopWindow.REGISTRY_EDITOR -> "pc_regedit"
+    DesktopWindow.CONTROL_PANEL -> "pc_control_panel"
+    DesktopWindow.EPIC_GAMES -> "pc_epic"
+    DesktopWindow.UBISOFT_STORE -> "pc_ubisoft"
+    DesktopWindow.XBOX_STORE -> "pc_xbox"
+    DesktopWindow.BLUESTACKS -> "pc_bluestacks"
     DesktopWindow.MY_GAMES -> "pc_explorer"
     DesktopWindow.GAME_RUNNER -> "pc_gtav"
     DesktopWindow.EXE_RUNNER -> "pc_terminal"
@@ -231,10 +248,32 @@ fun CloudPcScreen(
     var pinnedStartIds by remember { mutableStateOf(CloudPcStorage.loadPinnedStart(pcPrefs)) }
     var pinnedTaskbarWindows by remember { mutableStateOf(CloudPcStorage.loadPinnedTaskbar(pcPrefs)) }
     var registryTree by remember { mutableStateOf(CloudPcStorage.loadRegistry(pcPrefs)) }
+    var ffKeyBindings by remember { mutableStateOf(CloudPcStorage.loadKeyMap(pcPrefs)) }
+    var lastPressedKey by remember { mutableStateOf<String?>(null) }
+    var runDialogOpen by remember { mutableStateOf(false) }
+    var runCmdDraft by remember { mutableStateOf("") }
+    var shortcutToast by remember { mutableStateOf<String?>(null) }
     var settingsSectionRequest by remember { mutableStateOf(SettingsSection.SYSTEM) }
     var activeGameForPlayer by remember { mutableStateOf<GameEntity?>(allGames.firstOrNull { it.title.contains("Grand Theft Auto", true) } ?: allGames.firstOrNull()) }
     var touchRingPos by remember { mutableStateOf<Offset?>(null) }
+    val desktopFocusRequester = remember { FocusRequester() }
     val palette = remember(themeMode) { winPalette(themeMode == PcThemeMode.DARK) }
+
+    LaunchedEffect(Unit) {
+        runCatching { desktopFocusRequester.requestFocus() }
+    }
+    LaunchedEffect(shortcutToast) {
+        if (shortcutToast != null) {
+            delay(1800)
+            shortcutToast = null
+        }
+    }
+    LaunchedEffect(lastPressedKey) {
+        if (lastPressedKey != null) {
+            delay(320)
+            lastPressedKey = null
+        }
+    }
 
     // Multi-window state list (minimized windows STAY composed & alive!)
     val openWindows = remember { mutableStateListOf<WinInstance>() }
@@ -320,19 +359,23 @@ fun CloudPcScreen(
             val cascade = (openWindows.size % 4) * 18f
             val compactW = when (win) {
                 DesktopWindow.CALCULATOR -> 240f
-                DesktopWindow.GAME_RUNNER, DesktopWindow.SETTINGS, DesktopWindow.REGISTRY_EDITOR -> 520f
+                DesktopWindow.GAME_RUNNER, DesktopWindow.SETTINGS, DesktopWindow.REGISTRY_EDITOR,
+                DesktopWindow.CONTROL_PANEL, DesktopWindow.EPIC_GAMES, DesktopWindow.UBISOFT_STORE,
+                DesktopWindow.XBOX_STORE, DesktopWindow.BLUESTACKS -> 540f
                 DesktopWindow.YOUTUBE, DesktopWindow.CHROME, DesktopWindow.EDGE -> 450f
                 else -> 430f
             }
             val compactH = when (win) {
                 DesktopWindow.CALCULATOR -> 265f
-                DesktopWindow.GAME_RUNNER, DesktopWindow.SETTINGS, DesktopWindow.REGISTRY_EDITOR -> 290f
+                DesktopWindow.GAME_RUNNER, DesktopWindow.SETTINGS, DesktopWindow.REGISTRY_EDITOR,
+                DesktopWindow.CONTROL_PANEL, DesktopWindow.EPIC_GAMES, DesktopWindow.UBISOFT_STORE,
+                DesktopWindow.XBOX_STORE, DesktopWindow.BLUESTACKS -> 295f
                 else -> 252f
             }
             openWindows.add(
                 WinInstance(
                     id = win,
-                    isMaximized = win == DesktopWindow.GAME_RUNNER,
+                    isMaximized = win == DesktopWindow.GAME_RUNNER || win == DesktopWindow.BLUESTACKS,
                     offsetX = 242f + cascade,
                     offsetY = 14f + cascade,
                     widthDp = compactW,
@@ -545,17 +588,74 @@ fun CloudPcScreen(
             ?.value?.firstOrNull { it.name == "SettingsPageVisibility" }?.data ?: "show:all"
     }
 
+    fun toggleShowDesktop() {
+        val anyVisible = openWindows.any { !it.isMinimized }
+        if (anyVisible) {
+            for (i in openWindows.indices) openWindows[i] = openWindows[i].copy(isMinimized = true)
+            shortcutToast = "Win+D — Show Desktop"
+        } else {
+            for (i in openWindows.indices) openWindows[i] = openWindows[i].copy(isMinimized = false)
+            shortcutToast = "Win+D — Restore Windows"
+        }
+    }
+
+    fun cycleNextWindow() {
+        if (openWindows.isEmpty()) return
+        val ordered = openWindows.sortedByDescending { it.zOrder }
+        val next = ordered.getOrNull(1) ?: ordered.first()
+        bringToFront(next.id)
+        shortcutToast = "Alt+Tab → ${next.id.title}"
+    }
+
+    fun executeRunCommand(raw: String) {
+        val cmd = raw.trim().lowercase()
+        when {
+            cmd == "cmd" || cmd == "wt" || cmd == "powershell" -> openWindow(DesktopWindow.TERMINAL)
+            cmd == "regedit" -> openWindow(DesktopWindow.REGISTRY_EDITOR)
+            cmd == "control" -> openWindow(DesktopWindow.CONTROL_PANEL)
+            cmd == "calc" -> openWindow(DesktopWindow.CALCULATOR)
+            cmd == "notepad" -> openWindow(DesktopWindow.NOTEPAD)
+            cmd == "mspaint" || cmd == "paint" -> openWindow(DesktopWindow.PAINT)
+            cmd == "taskmgr" -> openWindow(DesktopWindow.TASK_MANAGER)
+            cmd == "explorer" -> openWindow(DesktopWindow.THIS_PC)
+            cmd.startsWith("ms-settings") || cmd == "settings" -> openSettingsAt(SettingsSection.SYSTEM)
+            cmd == "chrome" -> openWindow(DesktopWindow.CHROME)
+            cmd == "edge" -> openWindow(DesktopWindow.EDGE)
+            cmd == "youtube" -> openWindow(DesktopWindow.YOUTUBE)
+            cmd == "epic" -> openWindow(DesktopWindow.EPIC_GAMES)
+            cmd == "ubisoft" -> openWindow(DesktopWindow.UBISOFT_STORE)
+            cmd == "xbox" -> openWindow(DesktopWindow.XBOX_STORE)
+            cmd == "bluestacks" || cmd == "ff" -> openWindow(DesktopWindow.BLUESTACKS)
+            cmd == "gtav" || cmd == "gta" -> launchGameInPc(allGames.firstOrNull { it.title.contains("Grand Theft Auto", true) })
+            cmd == "mstsc" || cmd == "rdp" -> openWindow(DesktopWindow.RDP)
+            cmd.startsWith("http") -> openWindow(DesktopWindow.CHROME, raw.trim())
+            else -> {
+                shortcutToast = "Unknown command: '$cmd' (try cmd, regedit, control, epic, xbox, bluestacks, gtav)"
+                return
+            }
+        }
+        shortcutToast = "Run → $cmd"
+        runDialogOpen = false
+        runCmdDraft = ""
+    }
+
     val systemIcons = remember(recycleCount, allGames) {
         val gtaGame = allGames.firstOrNull { it.title.contains("Grand Theft Auto", true) } ?: allGames.firstOrNull()
         listOf(
             DesktopSystemIcon("pc_this_pc", "This PC", DesktopWindow.THIS_PC, category = "Productivity") { openWindow(DesktopWindow.THIS_PC) },
+            DesktopSystemIcon("pc_control_panel", "Control Panel", DesktopWindow.CONTROL_PANEL, category = "Utilities & Tools") { openWindow(DesktopWindow.CONTROL_PANEL) },
             DesktopSystemIcon("pc_recycle_bin", "Recycle Bin", DesktopWindow.RECYCLE_BIN, recycleCount, category = "Utilities & Tools") { openWindow(DesktopWindow.RECYCLE_BIN) },
             DesktopSystemIcon("pc_gtav", "GTA V", DesktopWindow.GAME_RUNNER, category = "Games") { launchGameInPc(gtaGame) },
+            DesktopSystemIcon("pc_epic", "Epic Games", DesktopWindow.EPIC_GAMES, category = "Games") { openWindow(DesktopWindow.EPIC_GAMES) },
+            DesktopSystemIcon("pc_ubisoft", "Ubisoft", DesktopWindow.UBISOFT_STORE, category = "Games") { openWindow(DesktopWindow.UBISOFT_STORE) },
+            DesktopSystemIcon("pc_xbox", "Xbox Store", DesktopWindow.XBOX_STORE, category = "Games") { openWindow(DesktopWindow.XBOX_STORE) },
+            DesktopSystemIcon("pc_bluestacks", "BlueStacks", DesktopWindow.BLUESTACKS, category = "Games") { openWindow(DesktopWindow.BLUESTACKS) },
             DesktopSystemIcon("pc_explorer", "Games", DesktopWindow.MY_GAMES, category = "Games") { openWindow(DesktopWindow.MY_GAMES) },
+            DesktopSystemIcon("pc_steam", "Steam", null, category = "Games") { openWindow(DesktopWindow.CHROME, "https://store.steampowered.com/") },
             DesktopSystemIcon("pc_chrome", "Chrome", DesktopWindow.CHROME, category = "Productivity") { openWindow(DesktopWindow.CHROME) },
             DesktopSystemIcon("pc_edge", "Edge", DesktopWindow.EDGE, category = "Productivity") { openWindow(DesktopWindow.EDGE) },
             DesktopSystemIcon("pc_youtube", "YouTube", DesktopWindow.YOUTUBE, category = "Games") { openWindow(DesktopWindow.YOUTUBE) },
-            DesktopSystemIcon("pc_ms_store", "Store", DesktopWindow.STORE, category = "Productivity") { openWindow(DesktopWindow.STORE) },
+            DesktopSystemIcon("pc_ms_store", "MS Store", DesktopWindow.STORE, category = "Productivity") { openWindow(DesktopWindow.STORE) },
             DesktopSystemIcon("pc_regedit", "Regedit", DesktopWindow.REGISTRY_EDITOR, category = "Utilities & Tools") { openWindow(DesktopWindow.REGISTRY_EDITOR) },
             DesktopSystemIcon("pc_exe_runner", ".EXE Run", DesktopWindow.EXE_RUNNER, iconId = "pc_terminal", category = "Utilities & Tools") { openWindow(DesktopWindow.EXE_RUNNER) },
             DesktopSystemIcon("pc_code_studio", "Code IDE", DesktopWindow.CODE_STUDIO, iconId = "pc_notepad", category = "Productivity") { openWindow(DesktopWindow.CODE_STUDIO) },
@@ -565,7 +665,6 @@ fun CloudPcScreen(
             DesktopSystemIcon("pc_paint", "Paint", DesktopWindow.PAINT, category = "Creative") { openWindow(DesktopWindow.PAINT) },
             DesktopSystemIcon("pc_calc", "Calculator", DesktopWindow.CALCULATOR, category = "Utilities & Tools") { openWindow(DesktopWindow.CALCULATOR) },
             DesktopSystemIcon("pc_terminal", "Terminal", DesktopWindow.TERMINAL, category = "Utilities & Tools") { openWindow(DesktopWindow.TERMINAL) },
-            DesktopSystemIcon("pc_steam", "Steam", null, category = "Games") { openWindow(DesktopWindow.CHROME, "https://store.steampowered.com/") },
             DesktopSystemIcon("pc_rdp", "Win RDP", DesktopWindow.RDP, category = "Utilities & Tools") { openWindow(DesktopWindow.RDP) },
             DesktopSystemIcon("pc_task", "Task Mgr", DesktopWindow.TASK_MANAGER, category = "Utilities & Tools") { openWindow(DesktopWindow.TASK_MANAGER); onRunSpeedTest() },
             DesktopSystemIcon("pc_settings", "Settings", DesktopWindow.SETTINGS, category = "Utilities & Tools") { openSettingsAt(SettingsSection.SYSTEM) }
@@ -578,6 +677,48 @@ fun CloudPcScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .focusRequester(desktopFocusRequester)
+            .focusable()
+            .onPreviewKeyEvent { keyEv ->
+                if (keyEv.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val k = keyEv.key
+                val ctrl = keyEv.isCtrlPressed
+                val alt = keyEv.isAltPressed
+                val shift = keyEv.isShiftPressed
+                val meta = keyEv.isMetaPressed
+
+                // Broadcast physical key label to BlueStacks Free Fire keymap live highlights!
+                val keyName = when (k) {
+                    Key.Spacebar -> "Space"
+                    Key.ShiftLeft, Key.ShiftRight -> "Shift"
+                    Key.Tab -> "Tab"
+                    Key.W -> "W"; Key.A -> "A"; Key.S -> "S"; Key.D -> "D"
+                    Key.R -> "R"; Key.C -> "C"; Key.Z -> "Z"; Key.G -> "G"; Key.F -> "F"
+                    Key.Q -> "Q"; Key.E -> "E"; Key.X -> "X"
+                    Key.One -> "1"; Key.Two -> "2"; Key.Three -> "3"; Key.Four -> "4"
+                    else -> null
+                }
+                if (keyName != null) lastPressedKey = keyName
+
+                when {
+                    (meta && k == Key.R) || (ctrl && alt && k == Key.R) -> { runDialogOpen = true; true }
+                    meta && k == Key.E -> { openWindow(DesktopWindow.THIS_PC); shortcutToast = "Win+E → File Explorer"; true }
+                    meta && k == Key.I -> { openSettingsAt(SettingsSection.SYSTEM); shortcutToast = "Win+I → Settings"; true }
+                    meta && k == Key.D -> { toggleShowDesktop(); true }
+                    alt && k == Key.Tab -> { cycleNextWindow(); true }
+                    ctrl && shift && k == Key.Escape -> { openWindow(DesktopWindow.TASK_MANAGER); shortcutToast = "Ctrl+Shift+Esc → Task Manager"; true }
+                    k == Key.F5 -> { triggerRefresh(); shortcutToast = "F5 → Desktop Refreshed"; true }
+                    ctrl && k == Key.C -> { shortcutToast = "Ctrl+C — Copy"; false }
+                    ctrl && k == Key.V -> { shortcutToast = "Ctrl+V — Paste"; false }
+                    ctrl && k == Key.X -> { shortcutToast = "Ctrl+X — Cut"; false }
+                    k == Key.Escape -> {
+                        if (runDialogOpen) { runDialogOpen = false; true }
+                        else if (startMenuOpen || searchOpen || contextMenuPos != null) { startMenuOpen = false; searchOpen = false; contextMenuPos = null; true }
+                        else false
+                    }
+                    else -> false
+                }
+            }
             .onSizeChanged { rootSize = it }
             .background(Color(0xFFB3D2F2))
             .pointerHoverIcon(icon = if (cursorEnabled) hiddenComposePointer else defaultPointerIcon, overrideDescendants = true)
@@ -685,7 +826,11 @@ fun CloudPcScreen(
                     key(winState.id) {
                         val activeNote = userItems.firstOrNull { it.id == activeNoteId && !it.inRecycleBin }
                             ?: userItems.firstOrNull { it.type == UserItemType.TEXT_FILE && !it.inRecycleBin }
-                        val isBrowser = winState.id == DesktopWindow.CHROME || winState.id == DesktopWindow.EDGE || winState.id == DesktopWindow.YOUTUBE || winState.id == DesktopWindow.GAME_RUNNER
+                        val isBrowser = winState.id in setOf(
+                            DesktopWindow.CHROME, DesktopWindow.EDGE, DesktopWindow.YOUTUBE,
+                            DesktopWindow.GAME_RUNNER, DesktopWindow.EPIC_GAMES, DesktopWindow.UBISOFT_STORE,
+                            DesktopWindow.XBOX_STORE, DesktopWindow.BLUESTACKS
+                        )
 
                         val windowModifier = if (winState.isMinimized) {
                             Modifier.size(0.dp).alpha(0f)
@@ -817,6 +962,62 @@ fun CloudPcScreen(
                                             registryTree = defaultRegistryTree
                                             CloudPcStorage.saveRegistry(pcPrefs, defaultRegistryTree)
                                         }
+                                    )
+                                    DesktopWindow.CONTROL_PANEL -> ControlPanelApp(
+                                        palette = palette,
+                                        onOpenSettingsSection = { openSettingsAt(it) },
+                                        onOpenWindow = { openWindow(it) },
+                                        onOpenRunDialog = { runDialogOpen = true },
+                                        onShowDesktopToggle = { toggleShowDesktop() },
+                                        onRefreshDesktop = { triggerRefresh() }
+                                    )
+                                    DesktopWindow.EPIC_GAMES -> RealStoreLauncherApp(
+                                        context = context,
+                                        palette = palette,
+                                        brandTitle = "EPIC GAMES",
+                                        brandColor = Color(0xFF1F2937),
+                                        tabs = listOf(
+                                            StoreTab("Store", "https://store.epicgames.com/"),
+                                            StoreTab("Free Games", "https://store.epicgames.com/free-games"),
+                                            StoreTab("Discover", "https://store.epicgames.com/browse")
+                                        ),
+                                        onOpenExternal = { url -> openWindow(DesktopWindow.CHROME, url) }
+                                    )
+                                    DesktopWindow.UBISOFT_STORE -> RealStoreLauncherApp(
+                                        context = context,
+                                        palette = palette,
+                                        brandTitle = "UBISOFT",
+                                        brandColor = Color(0xFF0070FF),
+                                        tabs = listOf(
+                                            StoreTab("Store", "https://store.ubisoft.com/"),
+                                            StoreTab("Free", "https://www.ubisoft.com/en-us/games/free"),
+                                            StoreTab("Ubisoft+", "https://store.ubisoft.com/ubisoftplus")
+                                        ),
+                                        onOpenExternal = { url -> openWindow(DesktopWindow.CHROME, url) }
+                                    )
+                                    DesktopWindow.XBOX_STORE -> RealStoreLauncherApp(
+                                        context = context,
+                                        palette = palette,
+                                        brandTitle = "XBOX",
+                                        brandColor = Color(0xFF107C10),
+                                        tabs = listOf(
+                                            StoreTab("Cloud Play", "https://www.xbox.com/play"),
+                                            StoreTab("Xbox Store", "https://www.xbox.com/games/store"),
+                                            StoreTab("Game Pass", "https://www.xbox.com/xbox-game-pass")
+                                        ),
+                                        onOpenExternal = { url -> openWindow(DesktopWindow.CHROME, url) }
+                                    )
+                                    DesktopWindow.BLUESTACKS -> BlueStacksApp(
+                                        context = context,
+                                        palette = palette,
+                                        keyBindings = ffKeyBindings,
+                                        lastPressedKey = lastPressedKey,
+                                        onSaveKeyBindings = { next ->
+                                            ffKeyBindings = next
+                                            CloudPcStorage.saveKeyMap(pcPrefs, next)
+                                        },
+                                        onToggleMaximize = { toggleMaximize(DesktopWindow.BLUESTACKS) },
+                                        onOpenStore = { url -> openWindow(DesktopWindow.CHROME, url) }
                                     )
                                     DesktopWindow.MY_GAMES -> GamesExplorerApp(palette, allGames) { game -> launchGameInPc(game) }
                                     DesktopWindow.GAME_RUNNER -> CloudPcGamePlayerApp(
@@ -1054,6 +1255,8 @@ fun CloudPcScreen(
                         createNameDraft = "New Document.txt"; createDialogType = UserItemType.TEXT_FILE; contextMenuPos = null
                     }
                     HorizontalDivider(color = palette.border, modifier = Modifier.padding(vertical = 2.dp))
+                    ContextMenuItem("Run (Win+R)", Icons.Outlined.Terminal, palette.accent, palette.textPrimary) { contextMenuPos = null; runDialogOpen = true }
+                    ContextMenuItem("Control Panel", Icons.Outlined.Settings, palette.accent, palette.textPrimary) { openWindow(DesktopWindow.CONTROL_PANEL) }
                     ContextMenuItem("Open Terminal", Icons.Outlined.Terminal, palette.textPrimary, palette.textPrimary) { openWindow(DesktopWindow.TERMINAL) }
                     ContextMenuItem("This PC", Icons.Rounded.Computer, palette.accent, palette.textPrimary) { openWindow(DesktopWindow.THIS_PC) }
                     ContextMenuItem("Recycle Bin ($recycleCount)", Icons.Outlined.Delete, palette.accent, palette.textPrimary) { openWindow(DesktopWindow.RECYCLE_BIN) }
@@ -1069,6 +1272,59 @@ fun CloudPcScreen(
                     ContextMenuItem("Display Settings", Icons.Outlined.Settings, palette.textPrimary, palette.textPrimary) { openWindow(DesktopWindow.SETTINGS) }
                 }
             }
+        }
+
+        // Keyboard Shortcut Toast
+        shortcutToast?.let { toast ->
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = Color(0xFF1A1F26).copy(alpha = 0.90f),
+                border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.6f)),
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp).zIndex(1400f)
+            ) {
+                Text(toast, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp))
+            }
+        }
+
+        // Authentic Windows Run Dialog (Win+R)
+        if (runDialogOpen) {
+            AlertDialog(
+                onDismissRequest = { runDialogOpen = false },
+                containerColor = palette.card,
+                title = { Text("Run", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Type the name of a program, folder, or command (cmd, regedit, control, calc, epic, ubisoft, xbox, bluestacks, gtav):", fontSize = 10.sp, color = palette.textSecondary)
+                        OutlinedTextField(
+                            value = runCmdDraft,
+                            onValueChange = { runCmdDraft = it },
+                            label = { Text("Open:") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().testTag("win_run_input")
+                        )
+                        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            listOf("control", "regedit", "cmd", "epic", "xbox", "bluestacks", "gtav").forEach { preset ->
+                                Surface(
+                                    shape = RoundedCornerShape(5.dp),
+                                    color = palette.surfaceAlt,
+                                    border = BorderStroke(0.6.dp, palette.border),
+                                    modifier = Modifier.clip(RoundedCornerShape(5.dp)).clickable { runCmdDraft = preset }
+                                ) {
+                                    Text(preset, fontSize = 9.sp, color = palette.accent, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp))
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = { executeRunCommand(runCmdDraft) }, colors = ButtonDefaults.buttonColors(containerColor = palette.accent)) {
+                        Text("OK", color = Color.White)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { runDialogOpen = false }) { Text("Cancel") }
+                }
+            )
         }
 
         if (nightLightEnabled) {

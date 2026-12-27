@@ -303,6 +303,65 @@ internal fun PcAppIcon(iconId: String, size: Dp = 32.dp, hasTrash: Boolean = fal
                 style = Stroke(width = w * 0.14f, cap = StrokeCap.Round, join = StrokeJoin.Round)
             )
         }
+        "pc_control_panel" -> Canvas(mod) {
+            val w = this.size.width; val h = this.size.height
+            drawRoundRect(Color(0xFFF3F6FB), Offset(w * 0.08f, h * 0.12f), Size(w * 0.84f, h * 0.76f), CornerRadius(w * 0.10f))
+            drawRoundRect(Color(0xFF0078D4), Offset(w * 0.08f, h * 0.12f), Size(w * 0.84f, h * 0.18f), CornerRadius(w * 0.08f))
+            drawRoundRect(Color(0xFF0078D4), Offset(w * 0.18f, h * 0.38f), Size(w * 0.28f, h * 0.16f), CornerRadius(w * 0.04f))
+            drawRoundRect(Color(0xFF00B7C3), Offset(w * 0.54f, h * 0.38f), Size(w * 0.28f, h * 0.16f), CornerRadius(w * 0.04f))
+            drawRoundRect(Color(0xFF4CAF50), Offset(w * 0.18f, h * 0.62f), Size(w * 0.28f, h * 0.16f), CornerRadius(w * 0.04f))
+            drawRoundRect(Color(0xFFFFB300), Offset(w * 0.54f, h * 0.62f), Size(w * 0.28f, h * 0.16f), CornerRadius(w * 0.04f))
+        }
+        "pc_epic" -> Canvas(mod) {
+            val w = this.size.width; val h = this.size.height
+            val shield = Path().apply {
+                moveTo(w * 0.16f, h * 0.08f)
+                lineTo(w * 0.84f, h * 0.08f)
+                lineTo(w * 0.84f, h * 0.72f)
+                lineTo(w * 0.50f, h * 0.92f)
+                lineTo(w * 0.16f, h * 0.72f)
+                close()
+            }
+            drawPath(shield, Color(0xFF202020))
+            drawPath(shield, Color(0xFFE5E7EB), style = Stroke(width = w * 0.05f, join = StrokeJoin.Round))
+            // Stylized E
+            drawLine(Color.White, Offset(w * 0.36f, h * 0.26f), Offset(w * 0.64f, h * 0.26f), strokeWidth = w * 0.08f, cap = StrokeCap.Round)
+            drawLine(Color.White, Offset(w * 0.36f, h * 0.44f), Offset(w * 0.58f, h * 0.44f), strokeWidth = w * 0.08f, cap = StrokeCap.Round)
+            drawLine(Color.White, Offset(w * 0.36f, h * 0.62f), Offset(w * 0.64f, h * 0.62f), strokeWidth = w * 0.08f, cap = StrokeCap.Round)
+            drawLine(Color.White, Offset(w * 0.36f, h * 0.26f), Offset(w * 0.36f, h * 0.62f), strokeWidth = w * 0.08f, cap = StrokeCap.Round)
+        }
+        "pc_ubisoft" -> Canvas(mod) {
+            val c = Offset(this.size.width / 2f, this.size.height / 2f)
+            val rad = this.size.minDimension * 0.44f
+            drawCircle(Color(0xFF0070FF), rad, c)
+            drawCircle(Color.White, rad * 0.70f, c, style = Stroke(width = rad * 0.16f))
+            drawCircle(Color.White, rad * 0.42f, Offset(c.x + rad * 0.06f, c.y + rad * 0.08f), style = Stroke(width = rad * 0.14f))
+            drawCircle(Color.White, rad * 0.18f, c)
+        }
+        "pc_xbox" -> Canvas(mod) {
+            val c = Offset(this.size.width / 2f, this.size.height / 2f)
+            val rad = this.size.minDimension * 0.45f
+            drawCircle(
+                brush = Brush.verticalGradient(listOf(Color(0xFF28B446), Color(0xFF107C10))),
+                radius = rad,
+                center = c
+            )
+            drawArc(Color.White, 210f, 120f, false, Offset(c.x - rad * 0.75f, c.y - rad * 0.55f), Size(rad * 1.5f, rad * 1.2f), style = Stroke(width = rad * 0.18f, cap = StrokeCap.Round))
+            drawLine(Color.White, Offset(c.x - rad * 0.48f, c.y - rad * 0.36f), Offset(c.x + rad * 0.48f, c.y + rad * 0.46f), strokeWidth = rad * 0.18f, cap = StrokeCap.Round)
+            drawLine(Color.White, Offset(c.x + rad * 0.48f, c.y - rad * 0.36f), Offset(c.x - rad * 0.48f, c.y + rad * 0.46f), strokeWidth = rad * 0.18f, cap = StrokeCap.Round)
+        }
+        "pc_bluestacks" -> Canvas(mod) {
+            val w = this.size.width; val h = this.size.height
+            // Stacked BlueStacks layers
+            val pRed = Path().apply { moveTo(w * 0.5f, h * 0.54f); lineTo(w * 0.88f, h * 0.72f); lineTo(w * 0.5f, h * 0.90f); lineTo(w * 0.12f, h * 0.72f); close() }
+            val pYellow = Path().apply { moveTo(w * 0.5f, h * 0.38f); lineTo(w * 0.88f, h * 0.56f); lineTo(w * 0.5f, h * 0.74f); lineTo(w * 0.12f, h * 0.56f); close() }
+            val pGreen = Path().apply { moveTo(w * 0.5f, h * 0.24f); lineTo(w * 0.88f, h * 0.42f); lineTo(w * 0.5f, h * 0.60f); lineTo(w * 0.12f, h * 0.42f); close() }
+            val pBlue = Path().apply { moveTo(w * 0.5f, h * 0.10f); lineTo(w * 0.88f, h * 0.28f); lineTo(w * 0.5f, h * 0.46f); lineTo(w * 0.12f, h * 0.28f); close() }
+            drawPath(pRed, Color(0xFFEF5350))
+            drawPath(pYellow, Color(0xFFFFCA28))
+            drawPath(pGreen, Color(0xFF66BB6A))
+            drawPath(pBlue, Color(0xFF2196F3))
+        }
         else -> Canvas(mod) { // Settings gear
             val c = Offset(this.size.width / 2f, this.size.height / 2f)
             val rad = this.size.minDimension * 0.34f
