@@ -179,9 +179,13 @@ class PlayVerseViewModel(application: Application) : AndroidViewModel(applicatio
         val app = getApplication<Application>()
         viewModelScope.launch {
             withContext(NonCancellable) {
-                runCatching { CredentialManager.create(app).clearCredentialState(ClearCredentialStateRequest()) }
-                runCatching { Firebase.auth.signOut() }
                 prefsManager.clearSignIn()
+                runCatching { Firebase.auth.signOut() }
+                runCatching {
+                    kotlinx.coroutines.withTimeoutOrNull(1_500L) {
+                        CredentialManager.create(app).clearCredentialState(ClearCredentialStateRequest())
+                    }
+                }
             }
             onSignedOut()
         }

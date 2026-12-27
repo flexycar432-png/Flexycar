@@ -35,17 +35,18 @@ class PreferencesManager(private val context: Context) {
         val BITRATE_MBPS = intPreferencesKey("bitrate_mbps")
         val TOUCH_OPACITY = floatPreferencesKey("touch_opacity")
         val VIBRATION_ENABLED = booleanPreferencesKey("vibration_enabled")
-        val HAS_SIGNED_IN = booleanPreferencesKey("pv_session_verified_v2")
+        val HAS_SIGNED_IN = booleanPreferencesKey("pv_session_verified_v3")
         val AUTH_PROVIDER = stringPreferencesKey("auth_provider")
     }
 
     val userPreferences: Flow<UserPreferences> = context.playVerseDataStore.data.map { p ->
+        val provider = p[Keys.AUTH_PROVIDER] ?: ""
         UserPreferences(
             username = p[Keys.USERNAME] ?: "",
             gamerTag = p[Keys.GAMER_TAG] ?: "",
             avatarUri = p[Keys.AVATAR_URI] ?: "",
-            hasSignedIn = p[Keys.HAS_SIGNED_IN] ?: false,
-            authProvider = p[Keys.AUTH_PROVIDER] ?: "",
+            hasSignedIn = (p[Keys.HAS_SIGNED_IN] == true) && provider.isNotBlank(),
+            authProvider = provider,
             steamId64 = p[Keys.STEAM_ID_64] ?: "",
             steamApiKey = p[Keys.STEAM_API_KEY] ?: "",
             cloudHostUrl = p[Keys.CLOUD_HOST_URL] ?: "",
