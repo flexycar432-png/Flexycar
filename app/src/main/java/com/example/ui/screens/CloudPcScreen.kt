@@ -156,9 +156,11 @@ private fun iconForWindow(win: DesktopWindow): String = when (win) {
     DesktopWindow.CALCULATOR -> "pc_calc"
     DesktopWindow.PAINT -> "pc_paint"
     DesktopWindow.TERMINAL -> "pc_terminal"
+    DesktopWindow.REGISTRY_EDITOR -> "pc_regedit"
     DesktopWindow.MY_GAMES -> "pc_explorer"
+    DesktopWindow.GAME_RUNNER -> "pc_gtav"
     DesktopWindow.EXE_RUNNER -> "pc_terminal"
-    DesktopWindow.CODE_STUDIO -> "pc_terminal"
+    DesktopWindow.CODE_STUDIO -> "pc_notepad"
     DesktopWindow.EDIT_STUDIO -> "pc_paint"
     DesktopWindow.READER_STUDIO -> "pc_notepad"
     DesktopWindow.RDP -> "pc_rdp"
@@ -216,9 +218,22 @@ fun CloudPcScreen(
     val pcPrefs = remember(context) { CloudPcStorage.prefs(context) }
 
     var themeMode by remember { mutableStateOf(CloudPcStorage.loadThemeMode(pcPrefs)) }
+    var pcName by remember { mutableStateOf(CloudPcStorage.loadPcName(pcPrefs)) }
     var cursorStyle by remember { mutableStateOf(CloudPcStorage.loadCursorStyle(pcPrefs)) }
+    var cursorColorArgb by remember { mutableStateOf(CloudPcStorage.loadCursorColor(pcPrefs)) }
+    var cursorSizeScale by remember { mutableStateOf(CloudPcStorage.loadCursorSize(pcPrefs)) }
+    var touchIndicatorEnabled by remember { mutableStateOf(CloudPcStorage.loadTouchIndicator(pcPrefs)) }
+    var focusAssistEnabled by remember { mutableStateOf(CloudPcStorage.loadFocusAssist(pcPrefs)) }
+    var nightLightEnabled by remember { mutableStateOf(CloudPcStorage.loadNightLight(pcPrefs)) }
+    var gameModeEnabled by remember { mutableStateOf(CloudPcStorage.loadGameMode(pcPrefs)) }
     var showDesktopIcons by remember { mutableStateOf(CloudPcStorage.loadShowDesktopIcons(pcPrefs)) }
     var wallpaperIndex by remember { mutableIntStateOf(CloudPcStorage.loadWallpaperIndex(pcPrefs)) }
+    var pinnedStartIds by remember { mutableStateOf(CloudPcStorage.loadPinnedStart(pcPrefs)) }
+    var pinnedTaskbarWindows by remember { mutableStateOf(CloudPcStorage.loadPinnedTaskbar(pcPrefs)) }
+    var registryTree by remember { mutableStateOf(CloudPcStorage.loadRegistry(pcPrefs)) }
+    var settingsSectionRequest by remember { mutableStateOf(SettingsSection.SYSTEM) }
+    var activeGameForPlayer by remember { mutableStateOf<GameEntity?>(allGames.firstOrNull { it.title.contains("Grand Theft Auto", true) } ?: allGames.firstOrNull()) }
+    var touchRingPos by remember { mutableStateOf<Offset?>(null) }
     val palette = remember(themeMode) { winPalette(themeMode == PcThemeMode.DARK) }
 
     // Multi-window state list (minimized windows STAY composed & alive!)
@@ -305,16 +320,19 @@ fun CloudPcScreen(
             val cascade = (openWindows.size % 4) * 18f
             val compactW = when (win) {
                 DesktopWindow.CALCULATOR -> 240f
+                DesktopWindow.GAME_RUNNER, DesktopWindow.SETTINGS, DesktopWindow.REGISTRY_EDITOR -> 520f
                 DesktopWindow.YOUTUBE, DesktopWindow.CHROME, DesktopWindow.EDGE -> 450f
                 else -> 430f
             }
             val compactH = when (win) {
                 DesktopWindow.CALCULATOR -> 265f
+                DesktopWindow.GAME_RUNNER, DesktopWindow.SETTINGS, DesktopWindow.REGISTRY_EDITOR -> 290f
                 else -> 252f
             }
             openWindows.add(
                 WinInstance(
                     id = win,
+                    isMaximized = win == DesktopWindow.GAME_RUNNER,
                     offsetX = 242f + cascade,
                     offsetY = 14f + cascade,
                     widthDp = compactW,
@@ -498,27 +516,59 @@ fun CloudPcScreen(
     val desktopUserItems = remember(userItems) { userItems.filter { !it.inRecycleBin } }
     val currentWallpaper = pcWallpaperOptions.getOrElse(wallpaperIndex) { pcWallpaperOptions.first() }
 
-    val systemIcons = remember(recycleCount) {
+    BackHandler {
+        when {
+            contextMenuPos != null -> contextMenuPos = null
+            selectedItemForMenu != null -> selectedItemForMenu = null
+            searchOpen -> searchOpen = false
+            startMenuOpen -> startMenuOpen = false
+            openWindows.any { !it.isMinimized } -> {
+                val topWin = openWindows.filter { !it.isMinimized }.maxByOrNull { it.zOrder }
+                if (topWin != null) minimizeWindow(topWin.id)
+            }
+            else -> onExit()
+        }
+    }
+
+    fun launchGameInPc(game: GameEntity?) {
+        activeGameForPlayer = game ?: allGames.firstOrNull { it.title.contains("Grand Theft Auto", true) } ?: allGames.firstOrNull()
+        openWindow(DesktopWindow.GAME_RUNNER)
+    }
+
+    fun openSettingsAt(section: SettingsSection) {
+        settingsSectionRequest = section
+        openWindow(DesktopWindow.SETTINGS)
+    }
+
+    val registryPolicyVisibility = remember(registryTree) {
+        registryTree.entries.firstOrNull { it.key.contains("Policies\\Explorer") }
+            ?.value?.firstOrNull { it.name == "SettingsPageVisibility" }?.data ?: "show:all"
+    }
+
+    val systemIcons = remember(recycleCount, allGames) {
+        val gtaGame = allGames.firstOrNull { it.title.contains("Grand Theft Auto", true) } ?: allGames.firstOrNull()
         listOf(
-            DesktopSystemIcon("pc_this_pc", "This PC", DesktopWindow.THIS_PC) { openWindow(DesktopWindow.THIS_PC) },
-            DesktopSystemIcon("pc_recycle_bin", "Recycle Bin", DesktopWindow.RECYCLE_BIN, recycleCount) { openWindow(DesktopWindow.RECYCLE_BIN) },
-            DesktopSystemIcon("pc_chrome", "Chrome", DesktopWindow.CHROME) { openWindow(DesktopWindow.CHROME) },
-            DesktopSystemIcon("pc_edge", "Edge", DesktopWindow.EDGE) { openWindow(DesktopWindow.EDGE) },
-            DesktopSystemIcon("pc_youtube", "YouTube", DesktopWindow.YOUTUBE) { openWindow(DesktopWindow.YOUTUBE) },
-            DesktopSystemIcon("pc_ms_store", "Store", DesktopWindow.STORE) { openWindow(DesktopWindow.STORE) },
-            DesktopSystemIcon("pc_explorer", "Games", DesktopWindow.MY_GAMES) { openWindow(DesktopWindow.MY_GAMES) },
-            DesktopSystemIcon("pc_exe_runner", ".EXE Run", DesktopWindow.EXE_RUNNER, iconId = "pc_terminal") { openWindow(DesktopWindow.EXE_RUNNER) },
-            DesktopSystemIcon("pc_code_studio", "Code IDE", DesktopWindow.CODE_STUDIO, iconId = "pc_notepad") { openWindow(DesktopWindow.CODE_STUDIO) },
-            DesktopSystemIcon("pc_edit_studio", "Edit Studio", DesktopWindow.EDIT_STUDIO, iconId = "pc_paint") { openWindow(DesktopWindow.EDIT_STUDIO) },
-            DesktopSystemIcon("pc_reader_studio", "Reader", DesktopWindow.READER_STUDIO, iconId = "pc_notepad") { openWindow(DesktopWindow.READER_STUDIO) },
-            DesktopSystemIcon("pc_notepad", "Notepad", DesktopWindow.NOTEPAD) { openWindow(DesktopWindow.NOTEPAD) },
-            DesktopSystemIcon("pc_paint", "Paint", DesktopWindow.PAINT) { openWindow(DesktopWindow.PAINT) },
-            DesktopSystemIcon("pc_calc", "Calculator", DesktopWindow.CALCULATOR) { openWindow(DesktopWindow.CALCULATOR) },
-            DesktopSystemIcon("pc_terminal", "Terminal", DesktopWindow.TERMINAL) { openWindow(DesktopWindow.TERMINAL) },
-            DesktopSystemIcon("pc_steam", "Steam", null) { openWindow(DesktopWindow.CHROME, "https://store.steampowered.com/") },
-            DesktopSystemIcon("pc_rdp", "Win RDP", DesktopWindow.RDP) { openWindow(DesktopWindow.RDP) },
-            DesktopSystemIcon("pc_task", "Task Mgr", DesktopWindow.TASK_MANAGER) { openWindow(DesktopWindow.TASK_MANAGER); onRunSpeedTest() },
-            DesktopSystemIcon("pc_settings", "Settings", DesktopWindow.SETTINGS) { openWindow(DesktopWindow.SETTINGS) }
+            DesktopSystemIcon("pc_this_pc", "This PC", DesktopWindow.THIS_PC, category = "Productivity") { openWindow(DesktopWindow.THIS_PC) },
+            DesktopSystemIcon("pc_recycle_bin", "Recycle Bin", DesktopWindow.RECYCLE_BIN, recycleCount, category = "Utilities & Tools") { openWindow(DesktopWindow.RECYCLE_BIN) },
+            DesktopSystemIcon("pc_gtav", "GTA V", DesktopWindow.GAME_RUNNER, category = "Games") { launchGameInPc(gtaGame) },
+            DesktopSystemIcon("pc_explorer", "Games", DesktopWindow.MY_GAMES, category = "Games") { openWindow(DesktopWindow.MY_GAMES) },
+            DesktopSystemIcon("pc_chrome", "Chrome", DesktopWindow.CHROME, category = "Productivity") { openWindow(DesktopWindow.CHROME) },
+            DesktopSystemIcon("pc_edge", "Edge", DesktopWindow.EDGE, category = "Productivity") { openWindow(DesktopWindow.EDGE) },
+            DesktopSystemIcon("pc_youtube", "YouTube", DesktopWindow.YOUTUBE, category = "Games") { openWindow(DesktopWindow.YOUTUBE) },
+            DesktopSystemIcon("pc_ms_store", "Store", DesktopWindow.STORE, category = "Productivity") { openWindow(DesktopWindow.STORE) },
+            DesktopSystemIcon("pc_regedit", "Regedit", DesktopWindow.REGISTRY_EDITOR, category = "Utilities & Tools") { openWindow(DesktopWindow.REGISTRY_EDITOR) },
+            DesktopSystemIcon("pc_exe_runner", ".EXE Run", DesktopWindow.EXE_RUNNER, iconId = "pc_terminal", category = "Utilities & Tools") { openWindow(DesktopWindow.EXE_RUNNER) },
+            DesktopSystemIcon("pc_code_studio", "Code IDE", DesktopWindow.CODE_STUDIO, iconId = "pc_notepad", category = "Productivity") { openWindow(DesktopWindow.CODE_STUDIO) },
+            DesktopSystemIcon("pc_edit_studio", "Edit Studio", DesktopWindow.EDIT_STUDIO, iconId = "pc_paint", category = "Creative") { openWindow(DesktopWindow.EDIT_STUDIO) },
+            DesktopSystemIcon("pc_reader_studio", "Reader", DesktopWindow.READER_STUDIO, iconId = "pc_notepad", category = "Productivity") { openWindow(DesktopWindow.READER_STUDIO) },
+            DesktopSystemIcon("pc_notepad", "Notepad", DesktopWindow.NOTEPAD, category = "Productivity") { openWindow(DesktopWindow.NOTEPAD) },
+            DesktopSystemIcon("pc_paint", "Paint", DesktopWindow.PAINT, category = "Creative") { openWindow(DesktopWindow.PAINT) },
+            DesktopSystemIcon("pc_calc", "Calculator", DesktopWindow.CALCULATOR, category = "Utilities & Tools") { openWindow(DesktopWindow.CALCULATOR) },
+            DesktopSystemIcon("pc_terminal", "Terminal", DesktopWindow.TERMINAL, category = "Utilities & Tools") { openWindow(DesktopWindow.TERMINAL) },
+            DesktopSystemIcon("pc_steam", "Steam", null, category = "Games") { openWindow(DesktopWindow.CHROME, "https://store.steampowered.com/") },
+            DesktopSystemIcon("pc_rdp", "Win RDP", DesktopWindow.RDP, category = "Utilities & Tools") { openWindow(DesktopWindow.RDP) },
+            DesktopSystemIcon("pc_task", "Task Mgr", DesktopWindow.TASK_MANAGER, category = "Utilities & Tools") { openWindow(DesktopWindow.TASK_MANAGER); onRunSpeedTest() },
+            DesktopSystemIcon("pc_settings", "Settings", DesktopWindow.SETTINGS, category = "Utilities & Tools") { openSettingsAt(SettingsSection.SYSTEM) }
         )
     }
 
@@ -541,6 +591,9 @@ fun CloudPcScreen(
                             change.position.x.coerceIn(0f, size.width.toFloat()),
                             change.position.y.coerceIn(0f, size.height.toFloat())
                         )
+                        if (touchIndicatorEnabled) {
+                            touchRingPos = if (event.type == PointerEventType.Release) null else pos
+                        }
                         if (cursorEnabled && (
                                 (change.type == PointerType.Mouse &&
                                     (event.type == PointerEventType.Move || event.type == PointerEventType.Enter || event.type == PointerEventType.Press)) ||
@@ -632,7 +685,7 @@ fun CloudPcScreen(
                     key(winState.id) {
                         val activeNote = userItems.firstOrNull { it.id == activeNoteId && !it.inRecycleBin }
                             ?: userItems.firstOrNull { it.type == UserItemType.TEXT_FILE && !it.inRecycleBin }
-                        val isBrowser = winState.id == DesktopWindow.CHROME || winState.id == DesktopWindow.EDGE || winState.id == DesktopWindow.YOUTUBE
+                        val isBrowser = winState.id == DesktopWindow.CHROME || winState.id == DesktopWindow.EDGE || winState.id == DesktopWindow.YOUTUBE || winState.id == DesktopWindow.GAME_RUNNER
 
                         val windowModifier = if (winState.isMinimized) {
                             Modifier.size(0.dp).alpha(0f)
@@ -738,7 +791,43 @@ fun CloudPcScreen(
                                             if (m != null) { moveToRecycleBin(m); true } else false
                                         }
                                     )
-                                    DesktopWindow.MY_GAMES -> GamesExplorerApp(palette, allGames, onOpenGameDetails)
+                                    DesktopWindow.REGISTRY_EDITOR -> RegistryEditorApp(
+                                        palette = palette,
+                                        registryTree = registryTree,
+                                        onUpdateEntry = { path, entry, newData ->
+                                            val updated = registryTree.toMutableMap()
+                                            updated[path] = updated[path].orEmpty().map {
+                                                if (it.name == entry.name) it.copy(data = newData) else it
+                                            }
+                                            registryTree = updated
+                                            CloudPcStorage.saveRegistry(pcPrefs, updated)
+                                            if (entry.name == "AppsUseLightTheme") {
+                                                val nextTheme = if (newData == "0") PcThemeMode.DARK else PcThemeMode.LIGHT
+                                                themeMode = nextTheme
+                                                CloudPcStorage.saveThemeMode(pcPrefs, nextTheme)
+                                            }
+                                        },
+                                        onAddEntry = { path, entry ->
+                                            val updated = registryTree.toMutableMap()
+                                            updated[path] = updated[path].orEmpty() + entry
+                                            registryTree = updated
+                                            CloudPcStorage.saveRegistry(pcPrefs, updated)
+                                        },
+                                        onResetDefaults = {
+                                            registryTree = defaultRegistryTree
+                                            CloudPcStorage.saveRegistry(pcPrefs, defaultRegistryTree)
+                                        }
+                                    )
+                                    DesktopWindow.MY_GAMES -> GamesExplorerApp(palette, allGames) { game -> launchGameInPc(game) }
+                                    DesktopWindow.GAME_RUNNER -> CloudPcGamePlayerApp(
+                                        game = activeGameForPlayer,
+                                        palette = palette,
+                                        gameModeEnabled = gameModeEnabled,
+                                        onToggleMaximize = { toggleMaximize(DesktopWindow.GAME_RUNNER) },
+                                        onLaunchSteamLink = onLaunchSteamLink,
+                                        onLaunchMoonlight = onLaunchMoonlight,
+                                        onOpenRdp = { openWindow(DesktopWindow.RDP) }
+                                    )
                                     DesktopWindow.EXE_RUNNER -> ExeRunnerApp(palette, { openWindow(it) }, onLaunchSteamLink)
                                     DesktopWindow.CODE_STUDIO -> CodeStudioApp(palette)
                                     DesktopWindow.EDIT_STUDIO -> PhotoEditStudioApp(palette)
@@ -755,14 +844,44 @@ fun CloudPcScreen(
                                         onRunSpeedTest, { showHostDialog = true }, onLaunchMoonlight
                                     )
                                     DesktopWindow.SETTINGS -> WindowsSettingsApp(
-                                        context, palette, themeMode, wallpaperIndex, cursorEnabled, cursorStyle, showDesktopIcons,
-                                        connectedDevices, rdpUser, rdpHost,
-                                        { m -> themeMode = m; CloudPcStorage.saveThemeMode(pcPrefs, m) },
-                                        { idx -> wallpaperIndex = idx; CloudPcStorage.saveWallpaperIndex(pcPrefs, idx) },
-                                        { cursorEnabled = it },
-                                        { s -> cursorStyle = s; CloudPcStorage.saveCursorStyle(pcPrefs, s) },
-                                        { show -> showDesktopIcons = show; CloudPcStorage.saveShowDesktopIcons(pcPrefs, show) },
-                                        onRunSpeedTest, { openWindow(DesktopWindow.RDP) }, onLaunchSteamLink, onLaunchMoonlight
+                                        context = context,
+                                        palette = palette,
+                                        pcName = pcName,
+                                        initialSection = settingsSectionRequest,
+                                        themeMode = themeMode,
+                                        wallpaperIndex = wallpaperIndex,
+                                        cursorEnabled = cursorEnabled,
+                                        cursorStyle = cursorStyle,
+                                        cursorColorArgb = cursorColorArgb,
+                                        cursorSizeScale = cursorSizeScale,
+                                        touchIndicatorEnabled = touchIndicatorEnabled,
+                                        focusAssistEnabled = focusAssistEnabled,
+                                        nightLightEnabled = nightLightEnabled,
+                                        gameModeEnabled = gameModeEnabled,
+                                        showDesktopIcons = showDesktopIcons,
+                                        connectedDevices = connectedDevices,
+                                        rdpUser = rdpUser,
+                                        rdpHost = rdpHost,
+                                        registryPolicyVisibility = registryPolicyVisibility,
+                                        onRenamePc = { pcName = it.trim().ifBlank { "PlayVerse-PC" }; CloudPcStorage.savePcName(pcPrefs, pcName) },
+                                        onSelectTheme = { m -> themeMode = m; CloudPcStorage.saveThemeMode(pcPrefs, m) },
+                                        onSelectWallpaper = { idx -> wallpaperIndex = idx; CloudPcStorage.saveWallpaperIndex(pcPrefs, idx) },
+                                        onToggleCursor = { cursorEnabled = it },
+                                        onSelectCursorStyle = { s -> cursorStyle = s; CloudPcStorage.saveCursorStyle(pcPrefs, s) },
+                                        onSelectCursorColor = { c -> cursorColorArgb = c; CloudPcStorage.saveCursorColor(pcPrefs, c) },
+                                        onChangeCursorSize = { sc -> cursorSizeScale = sc; CloudPcStorage.saveCursorSize(pcPrefs, sc) },
+                                        onToggleTouchIndicator = { en -> touchIndicatorEnabled = en; CloudPcStorage.saveTouchIndicator(pcPrefs, en) },
+                                        onToggleFocusAssist = { en -> focusAssistEnabled = en; CloudPcStorage.saveFocusAssist(pcPrefs, en) },
+                                        onToggleNightLight = { en -> nightLightEnabled = en; CloudPcStorage.saveNightLight(pcPrefs, en) },
+                                        onToggleGameMode = { en -> gameModeEnabled = en; CloudPcStorage.saveGameMode(pcPrefs, en) },
+                                        onToggleDesktopIcons = { show -> showDesktopIcons = show; CloudPcStorage.saveShowDesktopIcons(pcPrefs, show) },
+                                        onRunSpeedTest = onRunSpeedTest,
+                                        onOpenRdp = { openWindow(DesktopWindow.RDP) },
+                                        onOpenRegedit = { openWindow(DesktopWindow.REGISTRY_EDITOR) },
+                                        onOpenBrowser = { url -> openWindow(DesktopWindow.CHROME, url) },
+                                        onPlayGtaDemo = { launchGameInPc(allGames.firstOrNull { it.title.contains("Grand Theft Auto", true) }) },
+                                        onLaunchSteamLink = onLaunchSteamLink,
+                                        onLaunchMoonlight = onLaunchMoonlight
                                     )
                                 }
                             }
@@ -770,48 +889,41 @@ fun CloudPcScreen(
                     }
                 }
 
-                // Start Menu (always above open windows)
+                // Windows 11 24H2/25H2 Start Menu (always above open windows)
                 androidx.compose.animation.AnimatedVisibility(
                     visible = startMenuOpen,
                     enter = slideInVertically { it / 2 } + fadeIn(),
                     exit = slideOutVertically { it / 2 } + fadeOut(),
                     modifier = Modifier.align(Alignment.BottomCenter).zIndex(999f)
                 ) {
-                    Surface(
-                        modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(0.78f).padding(bottom = 6.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        color = palette.surface.copy(alpha = 0.96f),
-                        border = BorderStroke(1.dp, palette.border),
-                        shadowElevation = 14.dp
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("Pinned", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
-                                Row {
-                                    if (openWindows.isNotEmpty()) {
-                                        TextButton(onClick = { closeAllWindows() }) {
-                                            Text("Close All (${openWindows.size})", fontSize = 10.sp, color = palette.accent)
-                                        }
-                                    }
-                                    TextButton(onClick = onExit) { Text("Exit PC", fontSize = 10.sp, color = WinDangerRed) }
-                                }
-                            }
-                            systemIcons.chunked(5).forEach { rowItems ->
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    rowItems.forEach { item ->
-                                        Column(
-                                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable { item.onOpen() }.padding(vertical = 5.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                                        ) {
-                                            PcAppIcon(item.iconId, size = 24.dp, hasTrash = recycleCount > 0)
-                                            Text(item.label, fontSize = 9.sp, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    Windows11StartMenu(
+                        palette = palette,
+                        userName = rdpUser.ifBlank { "Play Verse User" },
+                        systemIcons = systemIcons,
+                        pinnedStartIds = pinnedStartIds,
+                        pinnedTaskbarWindows = pinnedTaskbarWindows,
+                        recentFiles = desktopUserItems,
+                        featuredGames = listOfNotNull(allGames.firstOrNull { it.title.contains("Grand Theft Auto", true) } ?: allGames.firstOrNull()),
+                        openWindowCount = openWindows.size,
+                        recycleCount = recycleCount,
+                        onTogglePinStart = { id ->
+                            val next = if (id in pinnedStartIds) pinnedStartIds - id else pinnedStartIds + id
+                            pinnedStartIds = next
+                            CloudPcStorage.savePinnedStart(pcPrefs, next)
+                        },
+                        onTogglePinTaskbar = { win ->
+                            val next = if (win in pinnedTaskbarWindows) pinnedTaskbarWindows - win else pinnedTaskbarWindows + win
+                            pinnedTaskbarWindows = next
+                            CloudPcStorage.savePinnedTaskbar(pcPrefs, next)
+                        },
+                        onOpenAppSettings = { openSettingsAt(SettingsSection.APPS) },
+                        onOpenFile = { openUserItem(it) },
+                        onLaunchGame = { launchGameInPc(it) },
+                        onOpenFolder = { openWindow(DesktopWindow.THIS_PC) },
+                        onOpenSettings = { openSettingsAt(SettingsSection.SYSTEM) },
+                        onCloseAllWindows = { closeAllWindows() },
+                        onExitPc = onExit
+                    )
                 }
 
                 // Search Popup
@@ -882,24 +994,14 @@ fun CloudPcScreen(
                         IconButton(onClick = { searchOpen = !searchOpen; startMenuOpen = false; contextMenuPos = null }, modifier = Modifier.size(38.dp).testTag("pc_search_btn")) {
                             Icon(Icons.Rounded.Search, contentDescription = "Search", tint = palette.textPrimary, modifier = Modifier.size(20.dp))
                         }
-                        listOf(
-                            DesktopWindow.THIS_PC to "This PC",
-                            DesktopWindow.CHROME to "Chrome",
-                            DesktopWindow.EDGE to "Edge",
-                            DesktopWindow.YOUTUBE to "YouTube",
-                            DesktopWindow.STORE to "Store",
-                            DesktopWindow.NOTEPAD to "Notepad",
-                            DesktopWindow.SETTINGS to "Settings"
-                        ).forEach { (win, label) ->
+                        pinnedTaskbarWindows.forEach { win ->
                             val state = openWindows.firstOrNull { it.id == win }
                             val isOpen = state != null
                             val isFocused = state != null && !state.isMinimized
-                            TaskbarAppButton(iconForWindow(win), label, isFocused, isOpen, palette) { toggleTaskbarWindow(win) }
+                            TaskbarAppButton(iconForWindow(win), win.title, isFocused, isOpen, palette) { toggleTaskbarWindow(win) }
                         }
-                        // Dynamically show any other open window on taskbar (Paint, Terminal, Calc, RDP, Task Mgr, Games)
-                        openWindows.filter {
-                            it.id !in setOf(DesktopWindow.THIS_PC, DesktopWindow.CHROME, DesktopWindow.EDGE, DesktopWindow.YOUTUBE, DesktopWindow.STORE, DesktopWindow.NOTEPAD, DesktopWindow.SETTINGS)
-                        }.forEach { extra ->
+                        // Dynamically show any other open window on taskbar
+                        openWindows.filter { it.id !in pinnedTaskbarWindows }.forEach { extra ->
                             TaskbarAppButton(iconForWindow(extra.id), extra.id.title, !extra.isMinimized, true, palette) {
                                 toggleTaskbarWindow(extra.id)
                             }
@@ -969,8 +1071,19 @@ fun CloudPcScreen(
             }
         }
 
+        if (nightLightEnabled) {
+            Box(modifier = Modifier.fillMaxSize().background(Color(0xFFFF8C00).copy(alpha = 0.14f)))
+        }
+        if (touchIndicatorEnabled) {
+            touchRingPos?.let { pos ->
+                Canvas(modifier = Modifier.offset { IntOffset((pos.x - 24f).roundToInt(), (pos.y - 24f).roundToInt()) }.size(26.dp)) {
+                    drawCircle(color = Color.White.copy(alpha = 0.35f))
+                    drawCircle(color = Color(0xFF60CDFF).copy(alpha = 0.85f), style = Stroke(width = 3f))
+                }
+            }
+        }
         if (cursorEnabled) {
-            VirtualMouseCursor(offset = cursorPos, style = cursorStyle)
+            VirtualMouseCursor(offset = cursorPos, style = cursorStyle, customColor = Color(cursorColorArgb), sizeScale = cursorSizeScale)
         }
     }
 }
@@ -1163,20 +1276,32 @@ private fun TaskbarAppButton(
 }
 
 @Composable
-private fun VirtualMouseCursor(offset: Offset, style: PcCursorStyle) {
-    Canvas(modifier = Modifier.offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }.size(28.dp)) {
+private fun VirtualMouseCursor(offset: Offset, style: PcCursorStyle, customColor: Color, sizeScale: Float) {
+    val sz = (26f * sizeScale.coerceIn(0.75f, 2.0f)).dp
+    Canvas(modifier = Modifier.offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }.size(sz)) {
         val w = size.width; val h = size.height
         val pointer = Path().apply {
             moveTo(0f, 0f); lineTo(0f, h * 0.78f); lineTo(w * 0.24f, h * 0.59f)
             lineTo(w * 0.41f, h * 0.88f); lineTo(w * 0.53f, h * 0.81f)
             lineTo(w * 0.36f, h * 0.52f); lineTo(w * 0.64f, h * 0.52f); close()
         }
-        if (style == PcCursorStyle.CLASSIC_WHITE) {
-            drawPath(pointer, color = Color.White)
-            drawPath(pointer, color = Color(0xFF1A1A1A), style = Stroke(width = 2.6f, join = StrokeJoin.Round))
-        } else {
-            drawPath(pointer, brush = Brush.linearGradient(listOf(Color.White, SteamCyan, Color(0xFF00E676)), start = Offset.Zero, end = Offset(w * 0.6f, h * 0.85f)))
-            drawPath(pointer, brush = Brush.linearGradient(listOf(SteamCyan, Color(0xFF00E676)), start = Offset.Zero, end = Offset(w * 0.6f, h * 0.85f)), style = Stroke(width = 3.0f, join = StrokeJoin.Round))
+        when (style) {
+            PcCursorStyle.WHITE -> {
+                drawPath(pointer, color = Color.White)
+                drawPath(pointer, color = Color(0xFF1A1A1A), style = Stroke(width = 2.6f, join = StrokeJoin.Round))
+            }
+            PcCursorStyle.BLACK -> {
+                drawPath(pointer, color = Color(0xFF1A1A1A))
+                drawPath(pointer, color = Color.White, style = Stroke(width = 2.4f, join = StrokeJoin.Round))
+            }
+            PcCursorStyle.INVERTED -> {
+                drawPath(pointer, color = Color(0xFFE5F2FF))
+                drawPath(pointer, color = Color(0xFF005A9E), style = Stroke(width = 3.2f, join = StrokeJoin.Round))
+            }
+            PcCursorStyle.CUSTOM -> {
+                drawPath(pointer, color = customColor)
+                drawPath(pointer, color = Color(0xFF1A1A1A), style = Stroke(width = 2.6f, join = StrokeJoin.Round))
+            }
         }
     }
 }

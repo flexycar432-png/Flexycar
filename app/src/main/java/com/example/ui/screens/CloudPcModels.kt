@@ -21,7 +21,9 @@ internal enum class DesktopWindow(val title: String) {
     CALCULATOR("Calculator"),
     PAINT("Paint"),
     TERMINAL("Windows Terminal (CMD)"),
+    REGISTRY_EDITOR("Registry Editor"),
     MY_GAMES("Games Library"),
+    GAME_RUNNER("GTA V — Cloud Stream"),
     EXE_RUNNER(".EXE Runner"),
     CODE_STUDIO("Code Studio (IDE)"),
     EDIT_STUDIO("Editing Studio"),
@@ -42,8 +44,10 @@ internal enum class PcThemeMode {
 }
 
 internal enum class PcCursorStyle {
-    BLUE_GREEN,
-    CLASSIC_WHITE
+    WHITE,
+    BLACK,
+    INVERTED,
+    CUSTOM
 }
 
 internal enum class SettingsSection(val label: String) {
@@ -55,6 +59,8 @@ internal enum class SettingsSection(val label: String) {
     ACCOUNTS("Accounts"),
     TIME_LANGUAGE("Time & language"),
     GAMING("Gaming"),
+    ACCESSIBILITY("Accessibility"),
+    PRIVACY("Privacy & security"),
     UPDATE("Windows Update")
 }
 
@@ -87,7 +93,52 @@ internal data class DesktopSystemIcon(
     val window: DesktopWindow? = null,
     val badgeCount: Int = 0,
     val iconId: String = id,
+    val category: String = "Utilities & Tools",
     val onOpen: () -> Unit
+)
+
+internal data class RegistryValueEntry(
+    val name: String,
+    val type: String,
+    val data: String
+)
+
+internal val defaultRegistryTree: Map<String, List<RegistryValueEntry>> = linkedMapOf(
+    "Computer\\HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer" to listOf(
+        RegistryValueEntry("(Default)", "REG_SZ", "(value not set)"),
+        RegistryValueEntry("ForceActiveDesktopOn", "REG_DWORD", "0x00000000 (0)"),
+        RegistryValueEntry("NoActiveDesktop", "REG_DWORD", "0x00000001 (1)"),
+        RegistryValueEntry("NoActiveDesktopChanges", "REG_DWORD", "0x00000001 (1)"),
+        RegistryValueEntry("SettingsPageVisibility", "REG_SZ", "show:all")
+    ),
+    "Computer\\HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion" to listOf(
+        RegistryValueEntry("ProductName", "REG_SZ", "Windows 11 Pro (Demo Rig)"),
+        RegistryValueEntry("DisplayVersion", "REG_SZ", "24H2"),
+        RegistryValueEntry("CurrentBuild", "REG_SZ", "26100"),
+        RegistryValueEntry("EditionID", "REG_SZ", "Professional")
+    ),
+    "Computer\\HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize" to listOf(
+        RegistryValueEntry("AppsUseLightTheme", "REG_DWORD", "1"),
+        RegistryValueEntry("SystemUsesLightTheme", "REG_DWORD", "1"),
+        RegistryValueEntry("EnableTransparency", "REG_DWORD", "1"),
+        RegistryValueEntry("ColorPrevalence", "REG_DWORD", "0")
+    ),
+    "Computer\\HKEY_CURRENT_USER\\Software\\PlayVerse\\GamingRig" to listOf(
+        RegistryValueEntry("GPU", "REG_SZ", "NVIDIA GeForce RTX 5060"),
+        RegistryValueEntry("CPU", "REG_SZ", "AMD Ryzen 7 7800X3D"),
+        RegistryValueEntry("GameMode", "REG_DWORD", "1"),
+        RegistryValueEntry("TargetFPS", "REG_DWORD", "60")
+    ),
+    "Computer\\HKEY_CURRENT_CONFIG\\System\\CurrentControlSet\\Control\\Video" to listOf(
+        RegistryValueEntry("DriverDesc", "REG_SZ", "Play Verse Virtual Display"),
+        RegistryValueEntry("RefreshRate", "REG_DWORD", "120"),
+        RegistryValueEntry("HDRSupported", "REG_DWORD", "1")
+    ),
+    "Computer\\HKEY_USERS\\.DEFAULT\\Control Panel\\Mouse" to listOf(
+        RegistryValueEntry("MouseSpeed", "REG_SZ", "1"),
+        RegistryValueEntry("MouseThreshold1", "REG_SZ", "6"),
+        RegistryValueEntry("TouchIndicator", "REG_DWORD", "1")
+    )
 )
 
 internal object CloudPcStorage {
@@ -95,12 +146,37 @@ internal object CloudPcStorage {
     private const val KEY_USER_ITEMS = "desktop_user_items_json"
     private const val KEY_WALLPAPER_IDX = "wallpaper_idx_v2"
     private const val KEY_THEME_MODE = "pc_theme_mode"
-    private const val KEY_CURSOR_STYLE = "pc_cursor_style"
+    private const val KEY_CURSOR_STYLE = "pc_cursor_style_v2"
+    private const val KEY_CURSOR_COLOR = "pc_cursor_color_long"
+    private const val KEY_CURSOR_SIZE = "pc_cursor_size_scale"
+    private const val KEY_TOUCH_INDICATOR = "pc_touch_indicator"
     private const val KEY_SHOW_ICONS = "pc_show_desktop_icons"
+    private const val KEY_PC_NAME = "pc_device_name"
+    private const val KEY_FOCUS_ASSIST = "pc_focus_assist"
+    private const val KEY_NIGHT_LIGHT = "pc_night_light"
+    private const val KEY_GAME_MODE = "pc_game_mode"
+    private const val KEY_PINNED_START = "pc_pinned_start_csv"
+    private const val KEY_PINNED_TASKBAR = "pc_pinned_taskbar_csv"
+    private const val KEY_REGISTRY_JSON = "pc_registry_json_v1"
     private const val KEY_RDP_HOST = "rdp_host"
     private const val KEY_RDP_PORT = "rdp_port"
     private const val KEY_RDP_USER = "rdp_user"
     private const val KEY_NOTES_LEGACY = "notes_txt"
+
+    val defaultPinnedStartIds = listOf(
+        "pc_edge", "pc_chrome", "pc_gtav", "pc_explorer", "pc_ms_store",
+        "pc_this_pc", "pc_settings", "pc_notepad", "pc_calc", "pc_paint",
+        "pc_terminal", "pc_regedit", "pc_youtube", "pc_steam", "pc_rdp"
+    )
+
+    val defaultPinnedTaskbarWindows = listOf(
+        DesktopWindow.THIS_PC,
+        DesktopWindow.CHROME,
+        DesktopWindow.EDGE,
+        DesktopWindow.GAME_RUNNER,
+        DesktopWindow.STORE,
+        DesktopWindow.SETTINGS
+    )
 
     fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -110,7 +186,7 @@ internal object CloudPcStorage {
         if (raw.isNullOrBlank()) {
             val legacyNote = prefs.getString(
                 KEY_NOTES_LEGACY,
-                "Welcome to Play Verse Cloud PC!\n\n- Chrome, Edge & YouTube open RIGHT INSIDE this desktop window.\n- Right-click (or long-press) the desktop for Refresh, New Folder & New Text File.\n- Open Settings for full Windows 11 Light/Dark theme, Wallpaper, Cursor, Sound, System & Network options.\n"
+                "Welcome to Play Verse Cloud PC (Windows 11 Demo Rig)!\n\n- Double-tap GTA V to play smoothly right inside this Cloud PC window.\n- Open Settings for all 11 Windows 11 categories, Mouse Pointer & Touch indicator, Night Light & Focus Assist.\n- Open Registry Editor (regedit) to browse & edit Windows policy keys.\n- Open Start Menu > All apps to Pin/Unpin apps to Start or Taskbar.\n"
             ).orEmpty()
             return listOf(
                 DesktopUserItem(
@@ -182,17 +258,122 @@ internal object CloudPcStorage {
     }
 
     fun loadCursorStyle(prefs: SharedPreferences): PcCursorStyle =
-        runCatching { PcCursorStyle.valueOf(prefs.getString(KEY_CURSOR_STYLE, PcCursorStyle.BLUE_GREEN.name)!!) }
-            .getOrDefault(PcCursorStyle.BLUE_GREEN)
+        runCatching { PcCursorStyle.valueOf(prefs.getString(KEY_CURSOR_STYLE, PcCursorStyle.CUSTOM.name)!!) }
+            .getOrDefault(PcCursorStyle.CUSTOM)
 
     fun saveCursorStyle(prefs: SharedPreferences, style: PcCursorStyle) {
         prefs.edit().putString(KEY_CURSOR_STYLE, style.name).apply()
+    }
+
+    fun loadCursorColor(prefs: SharedPreferences): Long =
+        prefs.getLong(KEY_CURSOR_COLOR, 0xFFB8FF2C)
+
+    fun saveCursorColor(prefs: SharedPreferences, argb: Long) {
+        prefs.edit().putLong(KEY_CURSOR_COLOR, argb).apply()
+    }
+
+    fun loadCursorSize(prefs: SharedPreferences): Float =
+        prefs.getFloat(KEY_CURSOR_SIZE, 1.0f).coerceIn(0.75f, 2.0f)
+
+    fun saveCursorSize(prefs: SharedPreferences, scale: Float) {
+        prefs.edit().putFloat(KEY_CURSOR_SIZE, scale.coerceIn(0.75f, 2.0f)).apply()
+    }
+
+    fun loadTouchIndicator(prefs: SharedPreferences): Boolean = prefs.getBoolean(KEY_TOUCH_INDICATOR, true)
+
+    fun saveTouchIndicator(prefs: SharedPreferences, enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_TOUCH_INDICATOR, enabled).apply()
     }
 
     fun loadShowDesktopIcons(prefs: SharedPreferences): Boolean = prefs.getBoolean(KEY_SHOW_ICONS, true)
 
     fun saveShowDesktopIcons(prefs: SharedPreferences, show: Boolean) {
         prefs.edit().putBoolean(KEY_SHOW_ICONS, show).apply()
+    }
+
+    fun loadPcName(prefs: SharedPreferences): String =
+        prefs.getString(KEY_PC_NAME, "PlayVerse-PC").orEmpty().ifBlank { "PlayVerse-PC" }
+
+    fun savePcName(prefs: SharedPreferences, name: String) {
+        prefs.edit().putString(KEY_PC_NAME, name.trim().ifBlank { "PlayVerse-PC" }).apply()
+    }
+
+    fun loadFocusAssist(prefs: SharedPreferences): Boolean = prefs.getBoolean(KEY_FOCUS_ASSIST, false)
+    fun saveFocusAssist(prefs: SharedPreferences, enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_FOCUS_ASSIST, enabled).apply()
+    }
+
+    fun loadNightLight(prefs: SharedPreferences): Boolean = prefs.getBoolean(KEY_NIGHT_LIGHT, false)
+    fun saveNightLight(prefs: SharedPreferences, enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_NIGHT_LIGHT, enabled).apply()
+    }
+
+    fun loadGameMode(prefs: SharedPreferences): Boolean = prefs.getBoolean(KEY_GAME_MODE, true)
+    fun saveGameMode(prefs: SharedPreferences, enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_GAME_MODE, enabled).apply()
+    }
+
+    fun loadPinnedStart(prefs: SharedPreferences): List<String> {
+        val raw = prefs.getString(KEY_PINNED_START, null) ?: return defaultPinnedStartIds
+        return raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            .ifEmpty { defaultPinnedStartIds }
+    }
+
+    fun savePinnedStart(prefs: SharedPreferences, ids: List<String>) {
+        prefs.edit().putString(KEY_PINNED_START, ids.distinct().joinToString(",")).apply()
+    }
+
+    fun loadPinnedTaskbar(prefs: SharedPreferences): List<DesktopWindow> {
+        val raw = prefs.getString(KEY_PINNED_TASKBAR, null) ?: return defaultPinnedTaskbarWindows
+        return raw.split(",").mapNotNull { token ->
+            runCatching { DesktopWindow.valueOf(token.trim()) }.getOrNull()
+        }.distinct().ifEmpty { defaultPinnedTaskbarWindows }
+    }
+
+    fun savePinnedTaskbar(prefs: SharedPreferences, windows: List<DesktopWindow>) {
+        prefs.edit().putString(KEY_PINNED_TASKBAR, windows.distinct().joinToString(",") { it.name }).apply()
+    }
+
+    fun loadRegistry(prefs: SharedPreferences): Map<String, List<RegistryValueEntry>> {
+        val raw = prefs.getString(KEY_REGISTRY_JSON, null) ?: return defaultRegistryTree
+        return runCatching {
+            val root = JSONObject(raw)
+            linkedMapOf<String, List<RegistryValueEntry>>().apply {
+                val keys = root.keys()
+                while (keys.hasNext()) {
+                    val path = keys.next()
+                    val arr = root.getJSONArray(path)
+                    put(path, buildList {
+                        for (i in 0 until arr.length()) {
+                            val obj = arr.getJSONObject(i)
+                            add(
+                                RegistryValueEntry(
+                                    name = obj.optString("name"),
+                                    type = obj.optString("type", "REG_SZ"),
+                                    data = obj.optString("data")
+                                )
+                            )
+                        }
+                    })
+                }
+            }.ifEmpty { defaultRegistryTree }
+        }.getOrElse { defaultRegistryTree }
+    }
+
+    fun saveRegistry(prefs: SharedPreferences, tree: Map<String, List<RegistryValueEntry>>) {
+        val root = JSONObject()
+        tree.forEach { (path, entries) ->
+            val arr = JSONArray()
+            entries.forEach { e ->
+                arr.put(JSONObject().apply {
+                    put("name", e.name)
+                    put("type", e.type)
+                    put("data", e.data)
+                })
+            }
+            root.put(path, arr)
+        }
+        prefs.edit().putString(KEY_REGISTRY_JSON, root.toString()).apply()
     }
 
     fun loadRdpHost(prefs: SharedPreferences): String = prefs.getString(KEY_RDP_HOST, "").orEmpty()

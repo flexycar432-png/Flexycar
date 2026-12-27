@@ -266,6 +266,43 @@ internal fun PcAppIcon(iconId: String, size: Dp = 32.dp, hasTrash: Boolean = fal
             drawCircle(Color(0xFFE53935), w * 0.06f, Offset(w * 0.76f, h * 0.48f))
             drawCircle(Color(0xFFFFCA28), w * 0.06f, Offset(w * 0.68f, h * 0.40f))
         }
+        "pc_regedit" -> Canvas(mod) {
+            val w = this.size.width
+            val h = this.size.height
+            // Multi-cube Windows Registry Editor icon
+            drawRoundRect(Color(0xFF0078D4), Offset(w * 0.14f, h * 0.42f), Size(w * 0.28f, h * 0.28f), CornerRadius(w * 0.04f))
+            drawRoundRect(Color(0xFF28A8EA), Offset(w * 0.48f, h * 0.48f), Size(w * 0.28f, h * 0.28f), CornerRadius(w * 0.04f))
+            drawRoundRect(Color(0xFF005A9E), Offset(w * 0.18f, h * 0.72f), Size(w * 0.24f, h * 0.18f), CornerRadius(w * 0.03f))
+            drawRoundRect(Color(0xFF50E6FF), Offset(w * 0.32f, h * 0.14f), Size(w * 0.24f, h * 0.24f), CornerRadius(w * 0.04f))
+            drawRoundRect(Color(0xFF00B7C3), Offset(w * 0.64f, h * 0.18f), Size(w * 0.20f, h * 0.20f), CornerRadius(w * 0.03f))
+        }
+        "pc_gtav" -> Canvas(mod) {
+            val w = this.size.width
+            val h = this.size.height
+            drawRoundRect(
+                brush = Brush.verticalGradient(listOf(Color(0xFF1F3B26), Color(0xFF0F2114))),
+                topLeft = Offset(w * 0.06f, h * 0.06f),
+                size = Size(w * 0.88f, h * 0.88f),
+                cornerRadius = CornerRadius(w * 0.20f)
+            )
+            drawRoundRect(
+                color = Color(0xFF67C15E),
+                topLeft = Offset(w * 0.06f, h * 0.06f),
+                size = Size(w * 0.88f, h * 0.88f),
+                cornerRadius = CornerRadius(w * 0.20f),
+                style = Stroke(width = w * 0.06f)
+            )
+            val vPath = Path().apply {
+                moveTo(w * 0.26f, h * 0.26f)
+                lineTo(w * 0.50f, h * 0.76f)
+                lineTo(w * 0.74f, h * 0.26f)
+            }
+            drawPath(
+                vPath,
+                brush = Brush.verticalGradient(listOf(Color(0xFFB4F07C), Color(0xFF4CAF50))),
+                style = Stroke(width = w * 0.14f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+        }
         else -> Canvas(mod) { // Settings gear
             val c = Offset(this.size.width / 2f, this.size.height / 2f)
             val rad = this.size.minDimension * 0.34f
