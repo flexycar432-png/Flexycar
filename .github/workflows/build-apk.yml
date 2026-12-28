@@ -28,11 +28,13 @@ jobs:
       - name: Accept licenses & install Android SDK 36/37
         run: |
           SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SDKMANAGER="$(command -v sdkmanager || echo "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager")"
           echo "Using ANDROID_SDK_ROOT=$SDK_ROOT"
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager --install "platform-tools" "build-tools;36.0.0" "platforms;android-36"
-          sdkmanager --channel=0 --install "platforms;android-37.0" "build-tools;37.0.0" || true
-          sdkmanager --channel=0 --install "platforms;android-37" || true
+          echo "Using SDKMANAGER=$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platform-tools" "build-tools;36.0.0" "platforms;android-36"
+          "$SDKMANAGER" --channel=0 --install "platforms;android-37.0" "build-tools;37.0.0" || true
+          "$SDKMANAGER" --channel=0 --install "platforms;android-37" || true
           # Bridge android-37.0 <-> android-37 directory naming mismatch on Ubuntu runners
           if [ -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -e "$SDK_ROOT/platforms/android-37" ]; then
             ln -s "$SDK_ROOT/platforms/android-37.0" "$SDK_ROOT/platforms/android-37"
@@ -66,9 +68,13 @@ jobs:
         run: |
           if [ -f "./gradlew" ] && [ -f "gradle/wrapper/gradle-wrapper.jar" ]; then
             chmod +x ./gradlew
-            ./gradlew :app:assembleDebug --no-daemon --no-configuration-cache --stacktrace
+            ./gradlew :app:assembleDebug --no-daemon --no-configuration-cache \
+              -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
+              -Dorg.gradle.workers.max=2 --stacktrace
           else
-            gradle :app:assembleDebug --no-daemon --no-configuration-cache --stacktrace
+            gradle :app:assembleDebug --no-daemon --no-configuration-cache \
+              -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
+              -Dorg.gradle.workers.max=2 --stacktrace
           fi
 
       - name: Prepare Release Asset APK
