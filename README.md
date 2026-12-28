@@ -7,10 +7,10 @@ Native Android cloud gaming launcher built with **Kotlin** and **Jetpack Compose
 Because the `.apk` binary (36 MB) is built automatically by GitHub Actions (and AI Studio push skips large `.apk` files), tapping a raw `.apk` link before the build finishes redirects to **404**.
 
 ### Step 1 — Run the Cloud Build (No 404)
-- **[Open Build Play Verse APK (Actions)](https://github.com/flexycar432-png/Flexycar/actions/workflows/build-apk.yml)** → Tap **Run workflow** → Wait 3–5 minutes for the green checkmark (✓).
+- **[Open Build Play Verse APK (Actions)](https://github.com/flexycar432-png/Flexycar/actions/workflows/build-apk.yml)** → Tap **Run workflow** (choose **Build Play Verse APK**, not `CI`) → Wait 3–5 minutes for the green checkmark (✓).
 
 ### Step 2 — Download the Ready APK
-- **[Open Releases Page (Assets)](https://github.com/flexycar432-png/Flexycar/releases)** → Tap **`Play-Verse-Cloud-Gaming-v1.0-signed.apk`** (36 MB — updated build with full-screen Login screen, ANANTA, NTE, GTA VI, GeForce NOW, Ubisoft, and Cloud Phone).
+- **[Open Releases Page (Assets)](https://github.com/flexycar432-png/Flexycar/releases)** → Tap **`Play-Verse-Cloud-Gaming-v1.0-signed.apk`** (includes full-screen Login screen, **GameHub Virtual Desktop** with translucent gamepad, ANANTA, NTE, GTA VI, GeForce NOW, Ubisoft, and Cloud Phone).
 - *Direct raw link (only active after the green checkmark ✓ above):* `./Play-Verse-Cloud-Gaming-v1.0-signed.apk?raw=1`
 
 ### Or Download Directly from AI Studio (Fastest — No GitHub)

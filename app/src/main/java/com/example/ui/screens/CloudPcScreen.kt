@@ -63,6 +63,7 @@ import androidx.compose.material.icons.rounded.Mouse
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -208,7 +209,9 @@ fun CloudPcScreen(
     onRunSpeedTest: () -> Unit,
     onSaveCloudHost: (url: String, name: String, uuid: String) -> Unit,
     onExit: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    gameHubMode: Boolean = false,
+    onGamepadInput: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -244,7 +247,11 @@ fun CloudPcScreen(
     var nightLightEnabled by remember { mutableStateOf(CloudPcStorage.loadNightLight(pcPrefs)) }
     var gameModeEnabled by remember { mutableStateOf(CloudPcStorage.loadGameMode(pcPrefs)) }
     var showDesktopIcons by remember { mutableStateOf(CloudPcStorage.loadShowDesktopIcons(pcPrefs)) }
-    var wallpaperIndex by remember { mutableIntStateOf(CloudPcStorage.loadWallpaperIndex(pcPrefs)) }
+    val gameHubWallpaperIdx = remember { pcWallpaperOptions.indexOfFirst { it.id == "gamehub_rooftop" }.coerceAtLeast(0) }
+    var wallpaperIndex by remember {
+        mutableIntStateOf(if (gameHubMode) gameHubWallpaperIdx else CloudPcStorage.loadWallpaperIndex(pcPrefs))
+    }
+    var showGamepadOverlay by remember { mutableStateOf(gameHubMode) }
     var pinnedStartIds by remember { mutableStateOf(CloudPcStorage.loadPinnedStart(pcPrefs)) }
     var pinnedTaskbarWindows by remember { mutableStateOf(CloudPcStorage.loadPinnedTaskbar(pcPrefs)) }
     var registryTree by remember { mutableStateOf(CloudPcStorage.loadRegistry(pcPrefs)) }
@@ -812,9 +819,9 @@ fun CloudPcScreen(
                     modifier = Modifier.align(Alignment.TopEnd)
                 ) {
                     Row(modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(if (rdpOnline || isLiveHost) WinSuccessGreen else WinWarnAmber))
+                        Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(if (rdpOnline || isLiveHost) WinSuccessGreen else if (gameHubMode) Color(0xFFA855F7) else WinWarnAmber))
                         Text(
-                            text = if (rdpOnline) "RDP Connected" else if (isLiveHost) "Live Host" else "Demo PC • ${openWindows.size} Open",
+                            text = if (rdpOnline) "RDP Connected" else if (isLiveHost) "Live Host" else if (gameHubMode) "GameHub Desktop • ${openWindows.size} Open" else "Demo PC • ${openWindows.size} Open",
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Medium,
                             color = palette.textPrimary
@@ -1120,6 +1127,102 @@ fun CloudPcScreen(
                     }
                 }
 
+                // GameHub Translucent Frosted Xbox Virtual Gamepad Overlay (center stays click-through for apps & games!)
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = showGamepadOverlay,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier.fillMaxSize().zIndex(850f)
+                ) {
+                    GameHubGamepadOverlay(
+                        opacity = prefs.touchControlOpacity,
+                        onLeftStickMove = { nx, ny ->
+                            val maxW = rootSize.width.toFloat().coerceAtLeast(1f)
+                            val maxH = rootSize.height.toFloat().coerceAtLeast(1f)
+                            cursorPos = Offset(
+                                (cursorPos.x + nx * 10f).coerceIn(0f, maxW),
+                                (cursorPos.y + ny * 10f).coerceIn(0f, maxH)
+                            )
+                            onGamepadInput("Left Stick (${"%.1f".format(nx)}, ${"%.1f".format(ny)})")
+                        },
+                        onRightStickMove = { nx, ny ->
+                            val maxW = rootSize.width.toFloat().coerceAtLeast(1f)
+                            val maxH = rootSize.height.toFloat().coerceAtLeast(1f)
+                            cursorPos = Offset(
+                                (cursorPos.x + nx * 18f).coerceIn(0f, maxW),
+                                (cursorPos.y + ny * 18f).coerceIn(0f, maxH)
+                            )
+                            onGamepadInput("Mouse Stick (${"%.1f".format(nx)}, ${"%.1f".format(ny)})")
+                        },
+                        onDpadStep = { dx, dy ->
+                            val maxW = rootSize.width.toFloat().coerceAtLeast(1f)
+                            val maxH = rootSize.height.toFloat().coerceAtLeast(1f)
+                            cursorPos = Offset(
+                                (cursorPos.x + dx).coerceIn(0f, maxW),
+                                (cursorPos.y + dy).coerceIn(0f, maxH)
+                            )
+                        },
+                        onButtonAction = { btn ->
+                            onGamepadInput("GameHub $btn")
+                            when (btn) {
+                                "A" -> {
+                                    if (openWindows.isEmpty() && !startMenuOpen) {
+                                        openWindow(DesktopWindow.MY_GAMES)
+                                        shortcutToast = "A → Games Library"
+                                    } else {
+                                        shortcutToast = "A → Select"
+                                    }
+                                }
+                                "B" -> {
+                                    when {
+                                        contextMenuPos != null -> contextMenuPos = null
+                                        searchOpen -> searchOpen = false
+                                        startMenuOpen -> startMenuOpen = false
+                                        openWindows.any { !it.isMinimized } -> {
+                                            openWindows.filter { !it.isMinimized }.maxByOrNull { it.zOrder }?.let { minimizeWindow(it.id) }
+                                            shortcutToast = "B → Minimized Window"
+                                        }
+                                        else -> shortcutToast = "B → Back"
+                                    }
+                                }
+                                "X" -> {
+                                    searchOpen = !searchOpen
+                                    startMenuOpen = false
+                                    shortcutToast = "X → Search Apps & Games"
+                                }
+                                "Y" -> {
+                                    openWindow(DesktopWindow.MY_GAMES)
+                                    shortcutToast = "Y → Play Verse Games"
+                                }
+                                "LT" -> {
+                                    openWindow(DesktopWindow.CHROME)
+                                    shortcutToast = "LT → Browser"
+                                }
+                                "RT" -> {
+                                    val featured = allGames.firstOrNull { it.title.contains("Grand Theft Auto", true) } ?: allGames.firstOrNull()
+                                    launchGameInPc(featured)
+                                    shortcutToast = "RT → Play ${featured?.title ?: "Game"}"
+                                }
+                                "LB", "RB" -> cycleNextWindow()
+                                "L3" -> {
+                                    showDesktopIcons = !showDesktopIcons
+                                    shortcutToast = if (showDesktopIcons) "L3 → Icons Shown" else "L3 → Clean Wallpaper"
+                                }
+                                "R3" -> {
+                                    cursorEnabled = !cursorEnabled
+                                    shortcutToast = if (cursorEnabled) "R3 → Cursor On" else "R3 → Cursor Off"
+                                }
+                            }
+                        },
+                        onToggleView = { toggleShowDesktop() },
+                        onToggleMenu = {
+                            startMenuOpen = !startMenuOpen
+                            searchOpen = false
+                            contextMenuPos = null
+                        }
+                    )
+                }
+
                 // Windows 11 24H2/25H2 Start Menu (always above open windows)
                 androidx.compose.animation.AnimatedVisibility(
                     visible = startMenuOpen,
@@ -1240,6 +1343,14 @@ fun CloudPcScreen(
                     }
 
                     Row(modifier = Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        IconButton(onClick = { showGamepadOverlay = !showGamepadOverlay }, modifier = Modifier.size(34.dp).testTag("gamehub_gamepad_toggle")) {
+                            Icon(
+                                Icons.Rounded.SportsEsports,
+                                contentDescription = "Toggle GameHub Virtual Gamepad",
+                                tint = if (showGamepadOverlay) Color(0xFFA855F7) else palette.textSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                         IconButton(onClick = { cursorEnabled = !cursorEnabled }, modifier = Modifier.size(34.dp).testTag("pc_cursor_toggle")) {
                             Icon(Icons.Rounded.Mouse, contentDescription = "Toggle custom cursor", tint = if (cursorEnabled) palette.accent else palette.textSecondary, modifier = Modifier.size(16.dp))
                         }

@@ -66,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.model.ConnectedInputDevices
 import com.example.data.model.GameCategory
 import com.example.data.model.GameEntity
@@ -98,6 +99,7 @@ fun HomeScreen(
     onToggleFavorite: (GameEntity) -> Unit,
     onOpenCloudPhone: () -> Unit,
     onOpenCloudPc: () -> Unit,
+    onOpenGameHubDesktop: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
     onPlayOnGeForceNow: (GameEntity) -> Unit = onGameClick,
     modifier: Modifier = Modifier
@@ -425,6 +427,88 @@ fun HomeScreen(
                                 maxLines = 1
                             )
                         }
+                    }
+                }
+            }
+        }
+
+        // Full-Width GameHub Virtual Desktop Launcher Card
+        item {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable(onClick = onOpenGameHubDesktop)
+                    .testTag("open_gamehub_desktop_card"),
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFF1D1130),
+                border = BorderStroke(1.2.dp, Color(0xFFC084FC).copy(alpha = 0.72f))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color(0xFF2B1348), Color(0xFF1A1033), Color(0xFF101936))
+                            )
+                        )
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(74.dp)
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                    ) {
+                        PlayVerseArtworkImage(
+                            drawableRes = R.drawable.img_gamehub_wallpaper_1798420143464,
+                            contentDescription = "GameHub Virtual Desktop preview",
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color(0xFF2B1348).copy(alpha = 0.25f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SportsEsports,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "GAMEHUB DESKTOP",
+                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                            color = Color(0xFFE9D5FF),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Virtual Desktop • Browser, Apps & Gamepad",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFC4B5FD),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = Color(0xFFA855F7)
+                    ) {
+                        Text(
+                            text = "OPEN",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
                     }
                 }
             }

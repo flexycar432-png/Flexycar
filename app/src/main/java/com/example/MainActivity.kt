@@ -101,6 +101,7 @@ private object Routes {
     const val PROFILE = "profile"
     const val CLOUD_PHONE = "cloud_phone"
     const val CLOUD_PC = "cloud_pc"
+    const val GAMEHUB_DESKTOP = "gamehub_desktop"
     const val DETAILS = "details/{gameId}"
     const val DEMO_HUD = "demo_hud/{gameId}/{mode}/{quality}"
     const val CLOUD_WEB = "cloud_web?url={url}&title={title}&region={region}"
@@ -238,6 +239,7 @@ private fun PlayVerseApp(
     val useImmersiveFullScreen =
         currentRoute == Routes.CLOUD_PHONE ||
             currentRoute == Routes.CLOUD_PC ||
+            currentRoute == Routes.GAMEHUB_DESKTOP ||
             currentRoute.startsWith("demo_hud") ||
             currentRoute.startsWith("cloud_web")
     LaunchedEffect(useImmersiveFullScreen) {
@@ -423,6 +425,7 @@ private fun PlayVerseApp(
                             onToggleFavorite = viewModel::toggleFavorite,
                             onOpenCloudPhone = { navController.navigate(Routes.CLOUD_PHONE) },
                             onOpenCloudPc = { navController.navigate(Routes.CLOUD_PC) },
+                            onOpenGameHubDesktop = { navController.navigate(Routes.GAMEHUB_DESKTOP) },
                             onOpenProfile = { navigateTopLevel(Routes.PROFILE) },
                             onPlayOnGeForceNow = { game -> launchGameOnGeForceNow(game) }
                         )
@@ -440,7 +443,27 @@ private fun PlayVerseApp(
                             onLaunchMoonlight = viewModel::openMoonlightClient,
                             onRunSpeedTest = viewModel::runNetworkSpeedTest,
                             onSaveCloudHost = viewModel::saveAndCheckCloudHost,
-                            onExit = { navController.popBackStack() }
+                            onExit = { navController.popBackStack() },
+                            gameHubMode = false,
+                            onGamepadInput = viewModel::recordHardwareInput
+                        )
+                    }
+
+                    composable(Routes.GAMEHUB_DESKTOP) {
+                        CloudPcScreen(
+                            allGames = allGames,
+                            prefs = prefs,
+                            hostStatus = hostStatus,
+                            networkTestState = networkTestState,
+                            connectedDevices = connectedDevices,
+                            onOpenGameDetails = { game -> navController.navigate(Routes.details(game.id)) },
+                            onLaunchSteamLink = viewModel::openSteamLinkClient,
+                            onLaunchMoonlight = viewModel::openMoonlightClient,
+                            onRunSpeedTest = viewModel::runNetworkSpeedTest,
+                            onSaveCloudHost = viewModel::saveAndCheckCloudHost,
+                            onExit = { navController.popBackStack() },
+                            gameHubMode = true,
+                            onGamepadInput = viewModel::recordHardwareInput
                         )
                     }
 

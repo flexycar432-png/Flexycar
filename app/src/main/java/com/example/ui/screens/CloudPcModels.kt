@@ -86,6 +86,7 @@ internal data class PcWallpaperOption(
 
 internal val pcWallpaperOptions = listOf(
     PcWallpaperOption("bloom_blue", "Bloom Blue", null),
+    PcWallpaperOption("gamehub_rooftop", "GameHub Rooftop", R.drawable.img_gamehub_wallpaper_1798420143464),
     PcWallpaperOption("horizon_race", "Horizon Race", R.drawable.img_card_horizon_race),
     PcWallpaperOption("coastal_heist", "Coastal Heist", R.drawable.img_hero_coastal_heist),
     PcWallpaperOption("cyber_night", "Cyber Night", R.drawable.img_card_cyber_night),
