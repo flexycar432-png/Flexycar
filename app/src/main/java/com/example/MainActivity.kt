@@ -33,10 +33,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DesktopWindows
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material.icons.outlined.WorkspacePremium
+import androidx.compose.material.icons.rounded.DesktopWindows
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.VideoLibrary
@@ -78,6 +80,7 @@ import com.example.data.launch.RealCloudServerCatalog
 import com.example.data.model.GamingMode
 import com.example.data.model.StreamQuality
 import com.example.ui.PlayVerseViewModel
+import com.example.ui.RealCloudPcViewModel
 import com.example.ui.UiEvent
 import com.example.ui.components.MissingCompanionAppDialog
 import com.example.ui.components.PlayVerseEmblem
@@ -89,8 +92,10 @@ import com.example.ui.screens.GameDetailsScreen
 import com.example.ui.screens.GameHubEmulatorScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LibraryScreen
+import com.example.ui.screens.NvidiaPcHostScreen
 import com.example.ui.screens.PremiumScreen
 import com.example.ui.screens.ProfileScreen
+import com.example.ui.screens.RealCloudPcScreen
 import com.example.ui.screens.SplashScreen
 import com.example.ui.screens.ThreeACloudScreen
 import com.example.ui.screens.WelcomeLoginScreen
@@ -106,6 +111,8 @@ private object Routes {
     const val GAMEHUB_DESKTOP = "gamehub_desktop"
     const val GAMEHUB_EMULATOR = "gamehub_emulator"
     const val THREE_A_CLOUD = "three_a_cloud"
+    const val NVIDIA_PC_HOST = "nvidia_pc_host"
+    const val REAL_CLOUD_PC = "real_cloud_pc"
     const val DETAILS = "details/{gameId}"
     const val DEMO_HUD = "demo_hud/{gameId}/{mode}/{quality}"
     const val CLOUD_WEB = "cloud_web?url={url}&title={title}&region={region}"
@@ -127,12 +134,14 @@ private data class NavDestinationItem(
 private val bottomDestinations = listOf(
     NavDestinationItem(Routes.HOME, "Home", Icons.Rounded.Home, Icons.Outlined.Home),
     NavDestinationItem(Routes.LIBRARY, "Library", Icons.Rounded.VideoLibrary, Icons.Outlined.VideoLibrary),
+    NavDestinationItem(Routes.REAL_CLOUD_PC, "Cloud PC", Icons.Rounded.DesktopWindows, Icons.Outlined.DesktopWindows),
     NavDestinationItem(Routes.PREMIUM, "Premium", Icons.Rounded.WorkspacePremium, Icons.Outlined.WorkspacePremium),
     NavDestinationItem(Routes.PROFILE, "Profile", Icons.Rounded.Person, Icons.Outlined.Person)
 )
 
 class MainActivity : ComponentActivity() {
     private val viewModel: PlayVerseViewModel by viewModels()
+    private val realCloudPcViewModel: RealCloudPcViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -158,6 +167,7 @@ class MainActivity : ComponentActivity() {
             PlayVerseTheme {
                 PlayVerseApp(
                     viewModel = viewModel,
+                    realCloudPcViewModel = realCloudPcViewModel,
                     onToggleImmersive = { immersive -> applyImmersiveMode(immersive) }
                 )
             }
@@ -197,6 +207,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun PlayVerseApp(
     viewModel: PlayVerseViewModel,
+    realCloudPcViewModel: RealCloudPcViewModel,
     onToggleImmersive: (Boolean) -> Unit
 ) {
     val loadedPrefs by viewModel.loadedPrefs.collectAsStateWithLifecycle()
@@ -261,6 +272,12 @@ private fun PlayVerseApp(
     val networkTestState by viewModel.networkTestState.collectAsStateWithLifecycle()
     val connectedDevices by viewModel.connectedDevices.collectAsStateWithLifecycle()
     val lastInputFeedback by viewModel.lastInputFeedback.collectAsStateWithLifecycle()
+    val customServers by viewModel.customServers.collectAsStateWithLifecycle()
+    val serverLatencies by viewModel.serverLatencies.collectAsStateWithLifecycle()
+    val isPingingServers by viewModel.isPingingServers.collectAsStateWithLifecycle()
+    val cloudPcConfig by realCloudPcViewModel.config.collectAsStateWithLifecycle()
+    val cloudPcUiState by realCloudPcViewModel.uiState.collectAsStateWithLifecycle()
+    val cloudPcBusyId by realCloudPcViewModel.busyInstanceId.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     var missingAppPrompt by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -277,6 +294,12 @@ private fun PlayVerseApp(
         }
     }
 
+    LaunchedEffect(Unit) {
+        realCloudPcViewModel.messages.collect { msg ->
+            snackbarHostState.showSnackbar(msg)
+        }
+    }
+
     missingAppPrompt?.let { (appName, pkg) ->
         MissingCompanionAppDialog(
             appName = appName,
@@ -290,7 +313,13 @@ private fun PlayVerseApp(
         )
     }
 
-    val showChrome = currentRoute in setOf(Routes.HOME, Routes.LIBRARY, Routes.PREMIUM, Routes.PROFILE)
+    val showChrome = currentRoute in setOf(
+        Routes.HOME,
+        Routes.LIBRARY,
+        Routes.REAL_CLOUD_PC,
+        Routes.PREMIUM,
+        Routes.PROFILE
+    )
 
     fun navigateTopLevel(route: String) {
         navController.navigate(route) {
@@ -434,6 +463,8 @@ private fun PlayVerseApp(
                             onOpenNewCloudGaming = { navController.navigate(Routes.GAMEHUB_EMULATOR) },
                             onOpenThreeACloud = { navController.navigate(Routes.THREE_A_CLOUD) },
                             onOpenOpenNow = viewModel::openOpenNowClient,
+                            onOpenNvidiaPcHost = { navController.navigate(Routes.NVIDIA_PC_HOST) },
+                            onOpenRealCloudPc = { navigateTopLevel(Routes.REAL_CLOUD_PC) },
                             onOpenProfile = { navigateTopLevel(Routes.PROFILE) },
                             onPlayOnGeForceNow = { game -> launchGameOnGeForceNow(game) }
                         )
@@ -482,7 +513,18 @@ private fun PlayVerseApp(
                     composable(Routes.GAMEHUB_EMULATOR) {
                         GameHubEmulatorScreen(
                             allGames = allGames,
+                            prefs = prefs,
                             steamState = steamState,
+                            customServers = customServers,
+                            serverLatencies = serverLatencies,
+                            isPingingServers = isPingingServers,
+                            onAddCustomServer = viewModel::addCustomServer,
+                            onRemoveCustomServer = viewModel::removeCustomServer,
+                            onPingServers = viewModel::pingAllServers,
+                            onSaveCloudHost = viewModel::saveAndCheckCloudHost,
+                            isGameHubInstalled = viewModel.isGameHubInstalled,
+                            onLaunchGameHubApp = viewModel::openGameHubClient,
+                            onOpenNvidiaPcHost = { navController.navigate(Routes.NVIDIA_PC_HOST) },
                             onOpenCloudServer = { server ->
                                 navController.navigate(
                                     Routes.cloudWeb(
@@ -519,6 +561,21 @@ private fun PlayVerseApp(
                                 )
                             },
                             onOpenOpenNowApp = viewModel::openOpenNowClient,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+
+                    composable(Routes.NVIDIA_PC_HOST) {
+                        NvidiaPcHostScreen(
+                            prefs = prefs,
+                            hostStatus = hostStatus,
+                            isMoonlightInstalled = viewModel.isMoonlightInstalled,
+                            isSteamLinkInstalled = viewModel.isSteamLinkInstalled,
+                            onSaveAndCheckHost = viewModel::saveAndCheckCloudHost,
+                            onRefreshHost = viewModel::checkCloudHost,
+                            onAddCustomServer = viewModel::addCustomServer,
+                            onLaunchMoonlight = viewModel::openMoonlightClient,
+                            onLaunchSteamLink = viewModel::openSteamLinkClient,
                             onBack = { navController.popBackStack() }
                         )
                     }
@@ -565,6 +622,32 @@ private fun PlayVerseApp(
                             onSyncSteam = viewModel::syncSteamLibrary,
                             onExploreHome = { navigateTopLevel(Routes.HOME) },
                             onPlayOnGeForceNow = { game -> launchGameOnGeForceNow(game) }
+                        )
+                    }
+
+                    composable(Routes.REAL_CLOUD_PC) {
+                        RealCloudPcScreen(
+                            config = cloudPcConfig,
+                            uiState = cloudPcUiState,
+                            busyInstanceId = cloudPcBusyId,
+                            ownerTag = prefs.gamerTag.ifBlank { prefs.username },
+                            steamState = steamState,
+                            onSelectWindowsVersion = realCloudPcViewModel::selectWindowsVersion,
+                            onSaveBackendConfig = realCloudPcViewModel::saveBackendConfig,
+                            onDisconnectBackend = realCloudPcViewModel::clearBackendConfig,
+                            onRefresh = realCloudPcViewModel::refreshInstances,
+                            onCreateSession = realCloudPcViewModel::createSession,
+                            onPowerAction = realCloudPcViewModel::performPowerAction,
+                            onConnectInstance = { instance ->
+                                realCloudPcViewModel.connectToInstance(instance) { url, title, region ->
+                                    navController.navigate(Routes.cloudWeb(url, title, region))
+                                }
+                            },
+                            onOpenSteamOnInstance = realCloudPcViewModel::launchSteamOnCloudPc,
+                            onLaunchMoonlight = viewModel::openMoonlightClient,
+                            onLaunchSteamLink = viewModel::openSteamLinkClient,
+                            onOpenNvidiaPcHost = { navController.navigate(Routes.NVIDIA_PC_HOST) },
+                            onOpenExternalPortal = realCloudPcViewModel::openExternalUrl
                         )
                     }
 
@@ -617,6 +700,7 @@ private fun PlayVerseApp(
                                 connectedDevices = connectedDevices,
                                 isSteamLinkInstalled = viewModel.isSteamLinkInstalled,
                                 isMoonlightInstalled = viewModel.isMoonlightInstalled,
+                                customServers = customServers,
                                 onBack = { navController.popBackStack() },
                                 onToggleFavorite = { viewModel.toggleFavorite(game) },
                                 onConnectSteam = viewModel::saveAndSyncSteam,

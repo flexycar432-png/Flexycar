@@ -325,8 +325,10 @@ internal fun MicrosoftStoreApp(
             WinStoreItem("pc_terminal", "Visual Studio Code Web", "Official code editor in Cloud PC", url = "https://vscode.dev/"),
             WinStoreItem("pc_steam", "Steam Store", "Browse your real Steam catalog", url = "https://store.steampowered.com/"),
             WinStoreItem("pc_rdp", "Windows App / Microsoft RDP", "Connect real Windows 10/11 PC", packageName = LaunchBridge.RDP_PACKAGE, action = "Get"),
-            WinStoreItem("pc_explorer", "Xbox Cloud Gaming", "Stream Forza Horizon 5 & Game Pass", url = RealCloudServerCatalog.servers[1].webUrl),
-            WinStoreItem("pc_explorer", "NVIDIA GeForce NOW", "Stream Steam PC library via RTX", url = RealCloudServerCatalog.servers[0].webUrl),
+            WinStoreItem("pc_explorer", "Xbox Cloud Gaming", "Stream Forza Horizon 5 & Game Pass", url = RealCloudServerCatalog.servers.firstOrNull { it.id == "xbox_cloud" }?.webUrl ?: "https://www.xbox.com/play"),
+            WinStoreItem("pc_explorer", "NVIDIA GeForce NOW", "Stream Steam PC library via RTX", url = RealCloudServerCatalog.servers.firstOrNull { it.id == "geforce_now" }?.webUrl ?: "https://play.geforcenow.com"),
+            WinStoreItem("pc_explorer", "OnePlay Cloud Gaming", "India & South Asia cloud gaming PCs", url = RealCloudServerCatalog.servers.firstOrNull { it.id == "oneplay" }?.webUrl ?: "https://www.oneplay.in"),
+            WinStoreItem("pc_explorer", "3A Cloud Gaming (3A云游)", "WeChat cloud gaming portal", url = RealCloudServerCatalog.servers.firstOrNull { it.id == "three_a_cloud" }?.webUrl ?: "https://www.3ayx.net/"),
             WinStoreItem("pc_steam", "Steam Link App", "Official Valve mobile streaming app", packageName = LaunchBridge.STEAM_LINK_PACKAGE, action = "Get"),
             WinStoreItem("pc_explorer", "Moonlight Streaming", "Pair Sunshine PC for low-latency gaming", packageName = LaunchBridge.MOONLIGHT_PACKAGE, action = "Get")
         )

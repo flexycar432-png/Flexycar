@@ -1,0 +1,18 @@
+{
+  "name": "playverse-real-cloud-pc-server",
+  "version": "1.0.0",
+  "description": "Control backend for Play Verse REAL CLOUD PC connecting Android clients to real Windows 10/11 VMs or dedicated PCs.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "optionalDependencies": {
+    "@aws-sdk/client-ec2": "^3.700.0"
+  }
+}

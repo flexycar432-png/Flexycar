@@ -107,6 +107,7 @@ fun GameDetailsScreen(
     connectedDevices: ConnectedInputDevices,
     isSteamLinkInstalled: Boolean,
     isMoonlightInstalled: Boolean,
+    customServers: List<RealCloudServer> = emptyList(),
     onBack: () -> Unit,
     onToggleFavorite: () -> Unit,
     onConnectSteam: (steamId: String, apiKey: String) -> Unit,
@@ -513,6 +514,7 @@ fun GameDetailsScreen(
                         onStartCloud = { onStartGame(GamingMode.CLOUD_STREAMING, selectedQuality, false) },
                         onStartDemo = { onStartGame(GamingMode.CLOUD_STREAMING, selectedQuality, true) },
                         onOpenCloudWeb = onOpenCloudWeb,
+                        customServers = customServers,
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
@@ -831,6 +833,7 @@ private fun CloudStreamingConnectionPanel(
     onStartCloud: () -> Unit,
     onStartDemo: () -> Unit,
     onOpenCloudWeb: (RealCloudServer) -> Unit,
+    customServers: List<RealCloudServer> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     val primary = MaterialTheme.colorScheme.primary
@@ -1011,23 +1014,48 @@ private fun CloudStreamingConnectionPanel(
                 }
             }
 
-            // Primary: Play directly inside GeForce NOW (Free Cloud GPU + RTX)
+            // Primary: Each player uses their own account on 3A Cloud Gaming (WeChat) or NVIDIA GeForce NOW / OpenNOW
             val geForceServer = remember(game.id) { RealCloudServerCatalog.geForceNowForGame(game) }
-            Button(
-                onClick = { onOpenCloudWeb(geForceServer) },
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF76B900),
-                    contentColor = Color.Black
-                ),
-                modifier = Modifier.fillMaxWidth().height(50.dp).testTag("play_geforce_now_primary_btn")
+            val threeAServer = remember(game.id) { RealCloudServerCatalog.threeAForGame(game) }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "PLAY ON GEFORCE NOW (${selectedQuality.label})",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold)
-                )
+                Button(
+                    onClick = { onOpenCloudWeb(threeAServer) },
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFB5F22B),
+                        contentColor = Color(0xFF0A1403)
+                    ),
+                    modifier = Modifier.weight(1f).height(50.dp).testTag("play_three_a_primary_btn")
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "3A云游",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                        maxLines = 1
+                    )
+                }
+
+                Button(
+                    onClick = { onOpenCloudWeb(geForceServer) },
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF76B900),
+                        contentColor = Color.Black
+                    ),
+                    modifier = Modifier.weight(1f).height(50.dp).testTag("play_geforce_now_primary_btn")
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "GEFORCE NOW",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                        maxLines = 1
+                    )
+                }
             }
 
             // Secondary: Custom Sunshine/Moonlight host or Local Demo HUD
@@ -1051,10 +1079,10 @@ private fun CloudStreamingConnectionPanel(
                 )
             }
 
-            // Real Official Cloud Gaming Servers (GeForce NOW, Xbox Cloud, JioGamesCloud, Boosteroid, Luna, Shadow PC)
+            // Real Official Cloud Gaming Servers (3A云游, GeForce NOW, GameHub, Xbox Cloud, OnePlay, JioGamesCloud, etc.)
             val ctx = LocalContext.current
-            val recommendedServers = remember(game.id) {
-                RealCloudServerCatalog.recommendedForGame(game)
+            val recommendedServers = remember(game.id, customServers) {
+                RealCloudServerCatalog.recommendedForGame(game, customServers)
             }
 
             // Native Android launch option for hybrid titles like Minecraft PE/Bedrock
@@ -1123,7 +1151,7 @@ private fun CloudStreamingConnectionPanel(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "AAA PC games (GTA V, Minecraft Java, Cyberpunk, etc.) stream from real cloud GPUs — not locally inside this APK. Pick a free-tier service (GeForce NOW, Xbox Cloud), a nearby server (JioGamesCloud), or pair your own free Sunshine/Moonlight PC.",
+                    text = "Every player signs into their own 3A Cloud Gaming (WeChat) or NVIDIA GeForce NOW / OpenNOW account — no shared passwords are stored. You can also launch the official GameHub (GameSir) app or pair your own Sunshine/Moonlight PC.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(10.dp)

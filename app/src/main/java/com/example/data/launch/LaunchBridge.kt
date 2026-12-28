@@ -22,6 +22,8 @@ object LaunchBridge {
     const val THREE_A_WEB_URL = "https://www.3ayx.net/"
     const val WECHAT_PACKAGE = "com.tencent.mm"
     const val VIRTUAL_MASTER_PACKAGE = "com.clone.android.dual.space"
+    const val GAMEHUB_PACKAGE = "com.xiaoji.egggame"
+    const val GAMEHUB_WEB_URL = "https://gamehub.xiaoji.com/"
 
     sealed interface LaunchResult {
         data class Launched(val message: String) : LaunchResult
@@ -286,6 +288,24 @@ object LaunchBridge {
             LaunchResult.Launched("Opening real Virtual Master VM")
         } catch (e: Exception) {
             LaunchResult.Error(e.localizedMessage ?: "Failed to open Virtual Master")
+        }
+    }
+
+    /**
+     * Launches the real official GameHub (GameSir) Android app from Play Store (com.xiaoji.egggame).
+     */
+    fun launchGameHubApp(context: Context): LaunchResult {
+        if (!isPackageInstalled(context, GAMEHUB_PACKAGE)) {
+            return LaunchResult.MissingApp("GameHub (GameSir)", GAMEHUB_PACKAGE)
+        }
+        val intent = context.packageManager.getLaunchIntentForPackage(GAMEHUB_PACKAGE)
+            ?: return LaunchResult.MissingApp("GameHub (GameSir)", GAMEHUB_PACKAGE)
+        return try {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            LaunchResult.Launched("Opening real GameHub (GameSir) app")
+        } catch (e: Exception) {
+            LaunchResult.Error(e.localizedMessage ?: "Failed to open GameHub")
         }
     }
 

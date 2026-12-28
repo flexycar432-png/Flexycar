@@ -14,6 +14,8 @@
         <package android:name="com.nvidia.geforcenow" />
         <package android:name="com.opencloudgaming.opennow" />
         <package android:name="com.sayx.sagame" />
+        <package android:name="in.oneplay" />
+        <package android:name="com.xiaoji.egggame" />
         <package android:name="com.clone.android.dual.space" />
         <package android:name="com.mojang.minecraftpe" />
         <package android:name="com.discord" />

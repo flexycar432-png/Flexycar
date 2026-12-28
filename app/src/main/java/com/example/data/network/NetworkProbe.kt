@@ -66,6 +66,45 @@ class NetworkProbe {
         }
 
     /**
+     * Measures real HTTP/HTTPS round-trip latency (ms) to a cloud server URL.
+     * Uses HEAD first, falling back to GET if HEAD is rejected (405/403).
+     * Returns null when the server is unreachable or invalid — never fakes a ping number.
+     */
+    suspend fun pingServerLatencyMs(rawUrl: String): Int? = withContext(Dispatchers.IO) {
+        val targetUrl = rawUrl.trim()
+        if (targetUrl.isEmpty()) return@withContext null
+
+        val pingClient = client.newBuilder()
+            .connectTimeout(4, TimeUnit.SECONDS)
+            .readTimeout(4, TimeUnit.SECONDS)
+            .build()
+
+        suspend fun probeWithMethod(useHead: Boolean): Int? {
+            val startNs = System.nanoTime()
+            val reqBuilder = Request.Builder().url(targetUrl)
+            val request = if (useHead) reqBuilder.head().build() else reqBuilder.get().build()
+            return try {
+                pingClient.newCall(request).execute().use { response ->
+                    val rttMs = ((System.nanoTime() - startNs) / 1_000_000L).toInt().coerceAtLeast(1)
+                    if (useHead && (response.code == 405 || response.code == 501)) {
+                        null
+                    } else if (response.code in 200..499) {
+                        rttMs
+                    } else {
+                        null
+                    }
+                }
+            } catch (_: IllegalArgumentException) {
+                null
+            } catch (_: IOException) {
+                null
+            }
+        }
+
+        probeWithMethod(useHead = true) ?: probeWithMethod(useHead = false)
+    }
+
+    /**
      * Measures real HTTPS latency (3 samples), jitter, and bounded download throughput.
      */
     suspend fun runSpeedTest(

@@ -103,6 +103,8 @@ fun HomeScreen(
     onOpenNewCloudGaming: () -> Unit = {},
     onOpenThreeACloud: () -> Unit = {},
     onOpenOpenNow: () -> Unit = {},
+    onOpenNvidiaPcHost: () -> Unit = {},
+    onOpenRealCloudPc: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
     onPlayOnGeForceNow: (GameEntity) -> Unit = onGameClick,
     modifier: Modifier = Modifier
@@ -632,7 +634,7 @@ fun HomeScreen(
                                 maxLines = 1
                             )
                             Text(
-                                text = "WeChat • Forza 5",
+                                text = "Your WeChat Login",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color(0xFFD9F99D),
                                 maxLines = 1
@@ -672,19 +674,156 @@ fun HomeScreen(
                         }
                         Column {
                             Text(
-                                text = "OPENNOW",
+                                text = "NVIDIA / OPENNOW",
                                 style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp, fontWeight = FontWeight.ExtraBold),
                                 color = Color(0xFF86EFAC),
                                 maxLines = 1
                             )
                             Text(
-                                text = "Real Play Store App",
+                                text = "Your Own Account",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color(0xFFBBF7D0),
                                 maxLines = 1
                             )
                         }
                     }
+                }
+            }
+        }
+
+        // New Option: Real Windows 10/11 NVIDIA Gaming PC Host (NVENC + Sunshine + Moonlight + RDP)
+        item {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(onClick = onOpenNvidiaPcHost)
+                    .testTag("open_nvidia_pc_host_card"),
+                shape = RoundedCornerShape(14.dp),
+                color = Color(0xFF0A1410),
+                border = BorderStroke(1.2.dp, Color(0xFF76B900).copy(alpha = 0.85f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFF76B900)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Computer,
+                            contentDescription = "NVIDIA Gaming PC Host",
+                            tint = Color(0xFF081006),
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "NVIDIA GAMING PC HOST",
+                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp, fontWeight = FontWeight.ExtraBold),
+                                color = Color(0xFF9EE02C),
+                                maxLines = 1
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = Color(0xFF76B900).copy(alpha = 0.22f)
+                            ) {
+                                Text(
+                                    text = "NEW",
+                                    color = Color(0xFFBEF264),
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.Black,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            text = when (hostStatus) {
+                                is HostStatusState.Online -> "Online • ${hostStatus.latencyMs}ms • Real Windows NVENC"
+                                else -> "Real Windows 10/11 PC • Sunshine, Moonlight, Tailscale & RDP"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFD9F99D),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = "Open NVIDIA Gaming PC Host",
+                        tint = Color(0xFF76B900),
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+        }
+
+        // Independent REAL CLOUD PC Option (Blue/Purple Gaming Design)
+        item {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(onClick = onOpenRealCloudPc)
+                    .testTag("open_real_cloud_pc_card"),
+                shape = RoundedCornerShape(14.dp),
+                color = Color(0xFF0E0E24),
+                border = BorderStroke(
+                    1.2.dp,
+                    Brush.linearGradient(listOf(Color(0xFF3B82F6), Color(0xFF8B5CF6)))
+                )
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Brush.linearGradient(listOf(Color(0xFF3B82F6), Color(0xFF8B5CF6)))),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Computer,
+                            contentDescription = "Real Cloud PC",
+                            tint = Color.White,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "REAL CLOUD PC",
+                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp, fontWeight = FontWeight.ExtraBold),
+                            color = Color(0xFF93C5FD),
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "Windows 10/11 VM • RDP, NICE DCV, Parsec & Steam",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFC4B5FD),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = "Open Real Cloud PC",
+                        tint = Color(0xFFC4B5FD),
+                        modifier = Modifier.size(22.dp)
+                    )
                 }
             }
         }

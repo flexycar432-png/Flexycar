@@ -4,7 +4,10 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.input.ControllerMonitor
+import com.example.data.launch.CustomServerStore
 import com.example.data.launch.LaunchBridge
+import com.example.data.launch.RealCloudServer
+import com.example.data.launch.RealCloudServerCatalog
 import com.example.data.local.AppDatabase
 import com.example.data.local.PlayVerseRepository
 import com.example.data.local.PreferencesManager
@@ -26,6 +29,8 @@ import androidx.credentials.CredentialManager
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -50,6 +55,7 @@ class PlayVerseViewModel(application: Application) : AndroidViewModel(applicatio
     private val repository = PlayVerseRepository(db.gameDao())
     private val prefsManager = PreferencesManager(application)
     private val networkProbe = NetworkProbe()
+    private val customServerStore = CustomServerStore(application)
     val controllerMonitor = ControllerMonitor(application)
 
     val allGames: StateFlow<List<GameEntity>> = repository.allGames
@@ -87,6 +93,16 @@ class PlayVerseViewModel(application: Application) : AndroidViewModel(applicatio
     private val _lastInputFeedback = MutableStateFlow("Ready — press any gamepad, key, or touch button")
     val lastInputFeedback: StateFlow<String> = _lastInputFeedback.asStateFlow()
 
+    private val _customServers = MutableStateFlow(customServerStore.loadServers())
+    val customServers: StateFlow<List<RealCloudServer>> = _customServers.asStateFlow()
+
+    // Maps server id -> real measured HTTP RTT in ms (> 0), or -1 if probed and unreachable.
+    private val _serverLatencies = MutableStateFlow<Map<String, Int>>(emptyMap())
+    val serverLatencies: StateFlow<Map<String, Int>> = _serverLatencies.asStateFlow()
+
+    private val _isPingingServers = MutableStateFlow(false)
+    val isPingingServers: StateFlow<Boolean> = _isPingingServers.asStateFlow()
+
     val isSteamLinkInstalled: Boolean
         get() = LaunchBridge.isPackageInstalled(getApplication(), LaunchBridge.STEAM_LINK_PACKAGE)
 
@@ -101,6 +117,9 @@ class PlayVerseViewModel(application: Application) : AndroidViewModel(applicatio
 
     val isWeChatInstalled: Boolean
         get() = LaunchBridge.isPackageInstalled(getApplication(), LaunchBridge.WECHAT_PACKAGE)
+
+    val isGameHubInstalled: Boolean
+        get() = LaunchBridge.isPackageInstalled(getApplication(), LaunchBridge.GAMEHUB_PACKAGE)
 
     val filteredHomeGames: StateFlow<List<GameEntity>> = combine(
         allGames,
@@ -332,6 +351,58 @@ class PlayVerseViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun addCustomServer(name: String, region: String, rawUrl: String): String? {
+        val created = RealCloudServerCatalog.createCustomServer(
+            name = name,
+            region = region,
+            rawUrl = rawUrl
+        ) ?: return "Enter a valid http:// or https:// server URL."
+
+        val updated = listOf(created) + _customServers.value
+        _customServers.value = updated
+        customServerStore.saveServers(updated)
+        _events.tryEmit(UiEvent.ShowMessage("Added server: ${created.name}"))
+
+        viewModelScope.launch {
+            val rtt = networkProbe.pingServerLatencyMs(created.webUrl) ?: -1
+            _serverLatencies.value = _serverLatencies.value + (created.id to rtt)
+        }
+        return null
+    }
+
+    fun removeCustomServer(id: String) {
+        val current = _customServers.value
+        val target = current.firstOrNull { it.id == id } ?: return
+        val updated = current.filterNot { it.id == id }
+        _customServers.value = updated
+        customServerStore.saveServers(updated)
+        _serverLatencies.value = _serverLatencies.value - id
+        _events.tryEmit(UiEvent.ShowMessage("Removed server: ${target.name}"))
+    }
+
+    fun pingAllServers() {
+        if (_isPingingServers.value) return
+        viewModelScope.launch {
+            _isPingingServers.value = true
+            try {
+                val allServers = _customServers.value + RealCloudServerCatalog.servers
+                val results = allServers.map { server ->
+                    async {
+                        val rtt = networkProbe.pingServerLatencyMs(server.webUrl) ?: -1
+                        server.id to rtt
+                    }
+                }.awaitAll()
+                _serverLatencies.value = _serverLatencies.value + results.toMap()
+                val reachable = results.count { it.second > 0 }
+                _events.tryEmit(
+                    UiEvent.ShowMessage("Server ping complete: $reachable/${results.size} reachable")
+                )
+            } finally {
+                _isPingingServers.value = false
+            }
+        }
+    }
+
     fun startGameSession(
         game: GameEntity,
         mode: GamingMode,
@@ -445,6 +516,14 @@ class PlayVerseViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun openWeChatApp() {
         when (val res = LaunchBridge.launchWeChat(getApplication())) {
+            is LaunchBridge.LaunchResult.Launched -> _events.tryEmit(UiEvent.ShowMessage(res.message))
+            is LaunchBridge.LaunchResult.MissingApp -> _events.tryEmit(UiEvent.MissingAppDialog(res.appName, res.packageName))
+            is LaunchBridge.LaunchResult.Error -> _events.tryEmit(UiEvent.ShowMessage(res.message, isError = true))
+        }
+    }
+
+    fun openGameHubClient() {
+        when (val res = LaunchBridge.launchGameHubApp(getApplication())) {
             is LaunchBridge.LaunchResult.Launched -> _events.tryEmit(UiEvent.ShowMessage(res.message))
             is LaunchBridge.LaunchResult.MissingApp -> _events.tryEmit(UiEvent.MissingAppDialog(res.appName, res.packageName))
             is LaunchBridge.LaunchResult.Error -> _events.tryEmit(UiEvent.ShowMessage(res.message, isError = true))
