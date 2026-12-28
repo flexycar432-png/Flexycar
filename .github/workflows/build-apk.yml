@@ -22,16 +22,24 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Set up Android SDK (v4)
+        uses: android-actions/setup-android@v4
 
-      - name: Accept licenses & install Android SDK packages
+      - name: Accept licenses & install Android SDK 36/37
         run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          echo "Using ANDROID_SDK_ROOT=$SDK_ROOT"
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platform-tools" "build-tools;36.0.0" "platforms;android-36" || true
-          sdkmanager --channel=0 "platforms;android-37.0" || true
-          sdkmanager --channel=0 "platforms;android-37" || true
-          sdkmanager --channel=0 "build-tools;37.0.0" || true
+          sdkmanager --install "platform-tools" "build-tools;36.0.0" "platforms;android-36"
+          sdkmanager --channel=0 --install "platforms;android-37.0" "build-tools;37.0.0" || true
+          sdkmanager --channel=0 --install "platforms;android-37" || true
+          # Bridge android-37.0 <-> android-37 directory naming mismatch on Ubuntu runners
+          if [ -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -e "$SDK_ROOT/platforms/android-37" ]; then
+            ln -s "$SDK_ROOT/platforms/android-37.0" "$SDK_ROOT/platforms/android-37"
+          elif [ -d "$SDK_ROOT/platforms/android-37" ] && [ ! -e "$SDK_ROOT/platforms/android-37.0" ]; then
+            ln -s "$SDK_ROOT/platforms/android-37" "$SDK_ROOT/platforms/android-37.0"
+          fi
+          ls -la "$SDK_ROOT/platforms" "$SDK_ROOT/build-tools"
 
       - name: Prepare debug signing keystore
         run: |
@@ -58,13 +66,14 @@ jobs:
         run: |
           if [ -f "./gradlew" ] && [ -f "gradle/wrapper/gradle-wrapper.jar" ]; then
             chmod +x ./gradlew
-            ./gradlew :app:assembleDebug --no-daemon --stacktrace
+            ./gradlew :app:assembleDebug --no-daemon --no-configuration-cache --stacktrace
           else
-            gradle :app:assembleDebug --no-daemon --stacktrace
+            gradle :app:assembleDebug --no-daemon --no-configuration-cache --stacktrace
           fi
 
       - name: Prepare Release Asset APK
         run: |
+          test -f app/build/outputs/apk/debug/app-debug.apk
           cp app/build/outputs/apk/debug/app-debug.apk Play-Verse-Cloud-Gaming-v1.0-signed.apk
           ls -lh Play-Verse-Cloud-Gaming-v1.0-signed.apk
           sha256sum Play-Verse-Cloud-Gaming-v1.0-signed.apk
@@ -86,6 +95,8 @@ jobs:
           name: Play Verse Cloud Gaming v1.0.0
           body: |
             ## Play Verse Cloud Gaming (Android 10+ Full Screen)
+
+            Includes full-screen yellow/white/purple **Login / Sign Up**, **GameHub Virtual Desktop** with translucent gamepad, **ANANTA (Coming Soon)**, **NTE (Available)**, **GTA VI (Coming Soon)**, **GeForce NOW Free Games**, **Ubisoft on GeForce NOW**, **iPhone 18 Pro**, and **Cloud PC**.
 
             Scroll down to **Assets** and tap **`Play-Verse-Cloud-Gaming-v1.0-signed.apk`** to download directly to Chrome Downloads and install on your phone.
 
