@@ -100,6 +100,9 @@ fun HomeScreen(
     onOpenCloudPhone: () -> Unit,
     onOpenCloudPc: () -> Unit,
     onOpenGameHubDesktop: () -> Unit = {},
+    onOpenNewCloudGaming: () -> Unit = {},
+    onOpenThreeACloud: () -> Unit = {},
+    onOpenOpenNow: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
     onPlayOnGeForceNow: (GameEntity) -> Unit = onGameClick,
     modifier: Modifier = Modifier
@@ -237,10 +240,10 @@ fun HomeScreen(
                                 textColor = MaterialTheme.colorScheme.primary
                             )
                             else -> StatusPill(
-                                text = "DEMO MODE ACTIVE",
-                                dotColor = DemoAmber,
-                                containerColor = DemoAmberBg,
-                                textColor = DemoAmber
+                                text = "VIRTUAL DESKTOP READY",
+                                dotColor = OnlineGreen,
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                textColor = OnlineGreen
                             )
                         }
                     }
@@ -369,13 +372,13 @@ fun HomeScreen(
                         }
                         Column {
                             Text(
-                                text = "IPHONE 18 PRO",
+                                text = "CLOUD PHONE VM",
                                 style = MaterialTheme.typography.labelLarge.copy(fontSize = 11.sp),
                                 color = MaterialTheme.colorScheme.primary,
                                 maxLines = 1
                             )
                             Text(
-                                text = "iOS Demo • All games",
+                                text = "iPhone 18 • Android 17/15",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1
@@ -509,6 +512,178 @@ fun HomeScreen(
                             color = Color.White,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                         )
+                    }
+                }
+            }
+        }
+
+        // Full-Width GameHub Cloud Gaming Launcher Card
+        item {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable(onClick = onOpenNewCloudGaming)
+                    .testTag("open_new_cloud_gaming_card"),
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFF0A211C),
+                border = BorderStroke(1.2.dp, Color(0xFF22C55E).copy(alpha = 0.78f))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color(0xFF0D2E25), Color(0xFF0E2334), Color(0xFF101936))
+                            )
+                        )
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(74.dp)
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                    ) {
+                        PlayVerseArtworkImage(
+                            drawableRes = R.drawable.img_hero_coastal_heist,
+                            imageUrl = "https://cdn.cloudflare.steamstatic.com/steam/apps/271590/header.jpg",
+                            contentDescription = "GameHub Cloud Gaming preview",
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "GameHub Cloud Gaming",
+                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.ExtraBold),
+                            color = Color(0xFFDCFCE7),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "PIN Vault • OpenNOW, 3A云游 & Real Games",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFF86EFAC),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = Color(0xFF16A34A)
+                    ) {
+                        Text(
+                            text = "PLAY",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Side-by-Side Real Cloud Clients: 3A Cloud Gaming (3A云游) & OpenNOW
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(onClick = onOpenThreeACloud)
+                        .testTag("open_three_a_cloud_card"),
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFF0E1707),
+                    border = BorderStroke(1.2.dp, Color(0xFFB5F22B).copy(alpha = 0.78f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0xFFB5F22B)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "3A",
+                                color = Color(0xFF0A1403),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                        }
+                        Column {
+                            Text(
+                                text = "3A云游",
+                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp, fontWeight = FontWeight.ExtraBold),
+                                color = Color(0xFFB5F22B),
+                                maxLines = 1
+                            )
+                            Text(
+                                text = "WeChat • Forza 5",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFFD9F99D),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(onClick = onOpenOpenNow)
+                        .testTag("open_opennow_card"),
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFF071E18),
+                    border = BorderStroke(1.2.dp, Color(0xFF4ADE80).copy(alpha = 0.78f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0xFF22C55E)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PlayArrow,
+                                contentDescription = "OpenNOW",
+                                tint = Color(0xFF052E16),
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Column {
+                            Text(
+                                text = "OPENNOW",
+                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp, fontWeight = FontWeight.ExtraBold),
+                                color = Color(0xFF86EFAC),
+                                maxLines = 1
+                            )
+                            Text(
+                                text = "Real Play Store App",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFFBBF7D0),
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
             }

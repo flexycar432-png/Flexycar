@@ -86,11 +86,13 @@ import com.example.ui.screens.CloudPhoneScreen
 import com.example.ui.screens.CloudWebPlayerScreen
 import com.example.ui.screens.DemoStreamHudScreen
 import com.example.ui.screens.GameDetailsScreen
+import com.example.ui.screens.GameHubEmulatorScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LibraryScreen
 import com.example.ui.screens.PremiumScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.SplashScreen
+import com.example.ui.screens.ThreeACloudScreen
 import com.example.ui.screens.WelcomeLoginScreen
 import com.example.ui.theme.PlayVerseTheme
 
@@ -102,6 +104,8 @@ private object Routes {
     const val CLOUD_PHONE = "cloud_phone"
     const val CLOUD_PC = "cloud_pc"
     const val GAMEHUB_DESKTOP = "gamehub_desktop"
+    const val GAMEHUB_EMULATOR = "gamehub_emulator"
+    const val THREE_A_CLOUD = "three_a_cloud"
     const val DETAILS = "details/{gameId}"
     const val DEMO_HUD = "demo_hud/{gameId}/{mode}/{quality}"
     const val CLOUD_WEB = "cloud_web?url={url}&title={title}&region={region}"
@@ -240,6 +244,7 @@ private fun PlayVerseApp(
         currentRoute == Routes.CLOUD_PHONE ||
             currentRoute == Routes.CLOUD_PC ||
             currentRoute == Routes.GAMEHUB_DESKTOP ||
+            currentRoute == Routes.GAMEHUB_EMULATOR ||
             currentRoute.startsWith("demo_hud") ||
             currentRoute.startsWith("cloud_web")
     LaunchedEffect(useImmersiveFullScreen) {
@@ -426,6 +431,9 @@ private fun PlayVerseApp(
                             onOpenCloudPhone = { navController.navigate(Routes.CLOUD_PHONE) },
                             onOpenCloudPc = { navController.navigate(Routes.CLOUD_PC) },
                             onOpenGameHubDesktop = { navController.navigate(Routes.GAMEHUB_DESKTOP) },
+                            onOpenNewCloudGaming = { navController.navigate(Routes.GAMEHUB_EMULATOR) },
+                            onOpenThreeACloud = { navController.navigate(Routes.THREE_A_CLOUD) },
+                            onOpenOpenNow = viewModel::openOpenNowClient,
                             onOpenProfile = { navigateTopLevel(Routes.PROFILE) },
                             onPlayOnGeForceNow = { game -> launchGameOnGeForceNow(game) }
                         )
@@ -445,7 +453,9 @@ private fun PlayVerseApp(
                             onSaveCloudHost = viewModel::saveAndCheckCloudHost,
                             onExit = { navController.popBackStack() },
                             gameHubMode = false,
-                            onGamepadInput = viewModel::recordHardwareInput
+                            onGamepadInput = viewModel::recordHardwareInput,
+                            onLaunchOpenNow = viewModel::openOpenNowClient,
+                            onOpenThreeACloud = { navController.navigate(Routes.THREE_A_CLOUD) }
                         )
                     }
 
@@ -463,7 +473,53 @@ private fun PlayVerseApp(
                             onSaveCloudHost = viewModel::saveAndCheckCloudHost,
                             onExit = { navController.popBackStack() },
                             gameHubMode = true,
-                            onGamepadInput = viewModel::recordHardwareInput
+                            onGamepadInput = viewModel::recordHardwareInput,
+                            onLaunchOpenNow = viewModel::openOpenNowClient,
+                            onOpenThreeACloud = { navController.navigate(Routes.THREE_A_CLOUD) }
+                        )
+                    }
+
+                    composable(Routes.GAMEHUB_EMULATOR) {
+                        GameHubEmulatorScreen(
+                            allGames = allGames,
+                            steamState = steamState,
+                            onOpenCloudServer = { server ->
+                                navController.navigate(
+                                    Routes.cloudWeb(
+                                        url = server.webUrl,
+                                        title = server.name,
+                                        region = server.region
+                                    )
+                                )
+                            },
+                            onLaunchSteamLink = viewModel::openSteamLinkClient,
+                            onLaunchMoonlight = viewModel::openMoonlightClient,
+                            onLaunchOpenNow = viewModel::openOpenNowClient,
+                            onOpenThreeACloud = { navController.navigate(Routes.THREE_A_CLOUD) },
+                            onLaunchSteamLogin = viewModel::openSteamLoginClient,
+                            onGamepadInput = viewModel::recordHardwareInput,
+                            onExit = { navController.popBackStack() }
+                        )
+                    }
+
+                    composable(Routes.THREE_A_CLOUD) {
+                        ThreeACloudScreen(
+                            allGames = allGames,
+                            isThreeAInstalled = viewModel.isThreeAInstalled,
+                            isWeChatInstalled = viewModel.isWeChatInstalled,
+                            onLaunchThreeAApp = viewModel::openThreeACloudClient,
+                            onLaunchWeChat = viewModel::openWeChatApp,
+                            onOpenThreeAWeb = { server ->
+                                navController.navigate(
+                                    Routes.cloudWeb(
+                                        url = server.webUrl,
+                                        title = server.name,
+                                        region = server.region
+                                    )
+                                )
+                            },
+                            onOpenOpenNowApp = viewModel::openOpenNowClient,
+                            onBack = { navController.popBackStack() }
                         )
                     }
 
@@ -483,6 +539,15 @@ private fun PlayVerseApp(
                             onLaunchMoonlight = viewModel::openMoonlightClient,
                             onRunSpeedTest = viewModel::runNetworkSpeedTest,
                             onSaveCloudHost = viewModel::saveAndCheckCloudHost,
+                            onOpenCloudVmUrl = { url, title ->
+                                navController.navigate(
+                                    Routes.cloudWeb(
+                                        url = url,
+                                        title = title,
+                                        region = "Cloud Phone VM"
+                                    )
+                                )
+                            },
                             onExit = { navController.popBackStack() }
                         )
                     }
@@ -648,6 +713,9 @@ private fun PlayVerseApp(
                                     )
                                 }
                             },
+                            onOpenOpenNowApp = viewModel::openOpenNowClient,
+                            onOpenThreeAApp = viewModel::openThreeACloudClient,
+                            onOpenWeChat = viewModel::openWeChatApp,
                             onBack = { navController.popBackStack() }
                         )
                     }

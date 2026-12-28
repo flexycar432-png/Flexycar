@@ -24,6 +24,64 @@ internal object IosDemoSpecs {
         (STORAGE_TOTAL_GB - totalUsedGb(cacheGb)).coerceAtLeast(0.0)
 }
 
+internal enum class CloudPhoneProfile(
+    val shortLabel: String,
+    val displayName: String,
+    val osLabel: String,
+    val specLine: String,
+    val accentHex: Long,
+    val showDynamicIsland: Boolean
+) {
+    IPHONE_18_PRO(
+        shortLabel = "iPhone 18 Pro",
+        displayName = "iPhone 18 Pro",
+        osLabel = "iOS 18.4 (Style)",
+        specLine = "A19 Pro • 12 GB RAM • 512 GB",
+        accentHex = 0xFFFF9F0A,
+        showDynamicIsland = true
+    ),
+    ANDROID_17(
+        shortLabel = "Android 17",
+        displayName = "Android 17 Cloud VM",
+        osLabel = "Android 17 (Preview)",
+        specLine = "Cloud VM • 16 GB RAM • 512 GB",
+        accentHex = 0xFF38BDF8,
+        showDynamicIsland = false
+    ),
+    ANDROID_15(
+        shortLabel = "Android 15",
+        displayName = "Android 15 Gaming VM",
+        osLabel = "Android 15 (Gaming)",
+        specLine = "Cloud VM • 12 GB RAM • 256 GB",
+        accentHex = 0xFF4ADE80,
+        showDynamicIsland = false
+    )
+}
+
+internal data class RealCloudPhoneVm(
+    val id: String,
+    val name: String,
+    val subtitle: String,
+    val webUrl: String,
+    val packageName: String? = null
+)
+
+internal object RealCloudPhoneVmCatalog {
+    val providers = listOf(
+        RealCloudPhoneVm(
+            "virtual_master",
+            "Virtual Master (Play Store App)",
+            "Real on-device Android VM • Multiple Android OS instances",
+            "https://virtualmaster.app/",
+            packageName = "com.clone.android.dual.space"
+        ),
+        RealCloudPhoneVm("vmos", "VMOS Cloud", "Real remote Android cloud phone VM", "https://www.vmoscloud.com/"),
+        RealCloudPhoneVm("redfinger", "Redfinger", "24/7 cloud Android gaming phone", "https://www.cloudemulator.net/"),
+        RealCloudPhoneVm("ldcloud", "LDCloud", "Virtual Android phone for gaming", "https://www.ldcloud.net/"),
+        RealCloudPhoneVm("ugphone", "UgPhone", "Remote cloud phone with multi-OS", "https://www.ugphone.com/")
+    )
+}
+
 internal enum class IosSettingsPage(val title: String) {
     ROOT("Settings"),
     GENERAL("General"),
@@ -94,12 +152,15 @@ internal data class IosDemoPrefs(
     val showCcInStatusBar: Boolean = true,
     val swipeDownCcEnabled: Boolean = true,
     val showFlashlightInCc: Boolean = true,
-    val showMediaInCc: Boolean = true
+    val showMediaInCc: Boolean = true,
+    val activeProfile: CloudPhoneProfile = CloudPhoneProfile.IPHONE_18_PRO
 )
 
 internal fun loadIosDemoPrefs(sp: SharedPreferences): IosDemoPrefs {
     val wpName = sp.getString("wallpaper", IPhoneWallpaper.DESERT_TITANIUM.name)
     val wp = runCatching { IPhoneWallpaper.valueOf(wpName ?: "") }.getOrDefault(IPhoneWallpaper.DESERT_TITANIUM)
+    val profName = sp.getString("activeProfile", CloudPhoneProfile.IPHONE_18_PRO.name)
+    val prof = runCatching { CloudPhoneProfile.valueOf(profName ?: "") }.getOrDefault(CloudPhoneProfile.IPHONE_18_PRO)
     return IosDemoPrefs(
         deviceName = sp.getString("deviceName", "iPhone 18 Pro") ?: "iPhone 18 Pro",
         isDark = sp.getBoolean("isDark", true),
@@ -143,7 +204,8 @@ internal fun loadIosDemoPrefs(sp: SharedPreferences): IosDemoPrefs {
         showCcInStatusBar = sp.getBoolean("showCcInStatusBar", true),
         swipeDownCcEnabled = sp.getBoolean("swipeDownCcEnabled", true),
         showFlashlightInCc = sp.getBoolean("showFlashlightInCc", true),
-        showMediaInCc = sp.getBoolean("showMediaInCc", true)
+        showMediaInCc = sp.getBoolean("showMediaInCc", true),
+        activeProfile = prof
     )
 }
 
@@ -192,5 +254,6 @@ internal fun saveIosDemoPrefs(sp: SharedPreferences, next: IosDemoPrefs) {
         .putBoolean("swipeDownCcEnabled", next.swipeDownCcEnabled)
         .putBoolean("showFlashlightInCc", next.showFlashlightInCc)
         .putBoolean("showMediaInCc", next.showMediaInCc)
+        .putString("activeProfile", next.activeProfile.name)
         .apply()
 }

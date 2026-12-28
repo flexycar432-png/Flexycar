@@ -1,8 +1,12 @@
 package com.example.ui.screens
 
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -105,10 +109,17 @@ internal fun IPhoneSettingsApp(
     onOpenHostDialog: () -> Unit,
     onOpenGames: () -> Unit
 ) {
+    val context = LocalContext.current
     var page by remember { mutableStateOf(IosSettingsPage.ROOT) }
     var query by remember { mutableStateOf("") }
     var showEditName by remember { mutableStateOf(false) }
     var nameDraft by remember(iosPrefs.deviceName) { mutableStateOf(iosPrefs.deviceName) }
+
+    fun openAndroidSetting(action: String) {
+        runCatching {
+            context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
 
     val isDark = iosPrefs.isDark
     val bg = if (isDark) Color(0xFF000000) else Color(0xFFF2F2F7)
@@ -277,10 +288,14 @@ internal fun IPhoneSettingsApp(
                         }
                     }
 
-                    // Games, Privacy, Reset
+                    // Games, Real Android System Controls, Privacy, Reset
                     item {
                         IosSectionCard(card) {
                             if (show("Cloud Gaming")) IosNavRow("Cloud Gaming", Icons.Rounded.SportsEsports, IosGreen, "$gamesCount Games", fg, sub) { page = IosSettingsPage.CLOUD_GAMES }
+                            if (show("Real Wi-Fi")) IosNavRow("Real Wi-Fi Settings", Icons.Rounded.Wifi, IosBlue, "System", fg, sub) { openAndroidSetting(Settings.ACTION_WIFI_SETTINGS) }
+                            if (show("Real Bluetooth")) IosNavRow("Real Bluetooth Settings", Icons.Rounded.Bluetooth, Color(0xFF007AFF), "System", fg, sub) { openAndroidSetting(Settings.ACTION_BLUETOOTH_SETTINGS) }
+                            if (show("Real Display")) IosNavRow("Real Display Settings", Icons.Rounded.BrightnessHigh, IosAmber, "System", fg, sub) { openAndroidSetting(Settings.ACTION_DISPLAY_SETTINGS) }
+                            if (show("Real Sound")) IosNavRow("Real Sound Settings", Icons.Rounded.VolumeUp, Color(0xFFFF2D55), "System", fg, sub) { openAndroidSetting(Settings.ACTION_SOUND_SETTINGS) }
                             if (show("Privacy & Security")) IosNavRow("Privacy & Security", Icons.Rounded.Lock, IosBlue, "Demo", fg, sub) { page = IosSettingsPage.PRIVACY }
                             if (show("Reset")) IosNavRow("Reset All Demo Settings", Icons.Rounded.RestartAlt, IosRed, "", fg, sub) {
                                 onUpdatePrefs(IosDemoPrefs())
@@ -338,7 +353,14 @@ internal fun IPhoneSettingsApp(
                     }
                 }
                 item {
-                    Text("Demo Profile Notice: Specs above represent the simulated iOS 18 / iPhone 18 Pro interface preview (tap Name above to customize). No real Apple hardware or remote server is attached.", color = sub, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp))
+                    IosSectionCard(card) {
+                        IosKeyValueRow("Real Device", "${Build.MANUFACTURER} ${Build.MODEL}", fg, sub)
+                        IosKeyValueRow("Real OS", "Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})", fg, sub)
+                        IosKeyValueRow("Real Battery", "$batteryPct%", fg, sub)
+                    }
+                }
+                item {
+                    Text("Honest Note: This screen gives you an iPhone 18 Pro style UI and real Android controls (brightness slider, volume, flashlight, Wi-Fi/Bluetooth/Display/Sound settings). Apple iOS cannot run natively on Android hardware.", color = sub, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp))
                 }
             }
 

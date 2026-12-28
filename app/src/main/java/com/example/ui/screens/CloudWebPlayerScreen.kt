@@ -7,11 +7,13 @@ import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.view.ViewGroup
+import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -36,7 +38,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.OpenInBrowser
@@ -59,8 +63,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import android.widget.Toast
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -72,12 +74,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 
 private const val DESKTOP_CHROME_UA =
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
 /**
- * Full-screen landscape in-app WebView player for real official cloud gaming services
- * (GeForce NOW, Xbox Cloud Gaming, JioGamesCloud, Boosteroid, Amazon Luna, Shadow PC).
- * Defaults to Desktop Chrome User-Agent so web game streaming portals render their full play UI.
+ * Full-screen landscape in-app WebView player for REAL official cloud gaming services
+ * (GeForce NOW / OpenNOW web, Xbox Cloud Gaming, JioGamesCloud, Boosteroid, Amazon Luna, Shadow PC).
+ * Persists cookies & DOM storage so the user's own account stays signed in on this device.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -86,16 +88,27 @@ fun CloudWebPlayerScreen(
     serverName: String,
     serverRegion: String,
     onOpenExternal: () -> Unit,
+    onOpenOpenNowApp: (() -> Unit)? = null,
+    onOpenThreeAApp: (() -> Unit)? = null,
+    onOpenWeChat: (() -> Unit)? = null,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    val isGeForceNow = serverName.contains("GeForce NOW", ignoreCase = true)
+    val isGeForceOrOpenNow = serverName.contains("GeForce NOW", ignoreCase = true) ||
+        serverName.contains("OpenNOW", ignoreCase = true) ||
+        url.contains("geforcenow.com", ignoreCase = true)
+    val isThreeA = serverName.contains("3A", ignoreCase = true) ||
+        url.contains("3ayx.net", ignoreCase = true)
     val gameTitleHint = remember(serverName) {
         serverName.substringAfter("•", "").trim()
     }
-    val primary = if (isGeForceNow) Color(0xFF76B900) else MaterialTheme.colorScheme.primary
+    val primary = when {
+        isThreeA -> Color(0xFFB5F22B)
+        isGeForceOrOpenNow -> Color(0xFF76B900)
+        else -> MaterialTheme.colorScheme.primary
+    }
 
     DisposableEffect(context) {
         val activity = context.findWebActivity()
@@ -126,6 +139,7 @@ fun CloudWebPlayerScreen(
 
     DisposableEffect(Unit) {
         onDispose {
+            runCatching { CookieManager.getInstance().flush() }
             webViewRef?.apply {
                 stopLoading()
                 destroy()
@@ -149,9 +163,16 @@ fun CloudWebPlayerScreen(
                         ViewGroup.LayoutParams.MATCH_PARENT
                     )
                     setBackgroundColor(android.graphics.Color.BLACK)
+
+                    // Persist cookies & login sessions so the user stays signed into their own cloud account
+                    val cookieManager = CookieManager.getInstance()
+                    cookieManager.setAcceptCookie(true)
+                    cookieManager.setAcceptThirdPartyCookies(this, true)
+
                     settings.apply {
                         javaScriptEnabled = true
                         domStorageEnabled = true
+                        databaseEnabled = true
                         mediaPlaybackRequiresUserGesture = false
                         useWideViewPort = true
                         loadWithOverviewMode = true
@@ -159,7 +180,9 @@ fun CloudWebPlayerScreen(
                         displayZoomControls = false
                         mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
                         javaScriptCanOpenWindowsAutomatically = true
-                        userAgentString = if (desktopMode) DESKTOP_CHROME_UA else null
+                        setSupportMultipleWindows(false)
+                        cacheMode = WebSettings.LOAD_DEFAULT
+                        userAgentString = if (desktopMode) DESKTOP_CHROME_UA else WebSettings.getDefaultUserAgent(ctx)
                     }
                     webChromeClient = object : WebChromeClient() {
                         override fun onProgressChanged(view: WebView?, newProgress: Int) {
@@ -173,18 +196,19 @@ fun CloudWebPlayerScreen(
                             request: WebResourceRequest?
                         ): Boolean = false
 
-                        override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                        override fun onPageStarted(view: WebView?, pageUrl: String?, favicon: Bitmap?) {
                             isLoading = true
-                            if (!url.isNullOrBlank()) currentUrl = url
+                            if (!pageUrl.isNullOrBlank()) currentUrl = pageUrl
                             canGoBack = view?.canGoBack() == true
                             canGoForward = view?.canGoForward() == true
                         }
 
-                        override fun onPageFinished(view: WebView?, url: String?) {
+                        override fun onPageFinished(view: WebView?, pageUrl: String?) {
                             isLoading = false
-                            if (!url.isNullOrBlank()) currentUrl = url
+                            if (!pageUrl.isNullOrBlank()) currentUrl = pageUrl
                             canGoBack = view?.canGoBack() == true
                             canGoForward = view?.canGoForward() == true
+                            runCatching { CookieManager.getInstance().flush() }
                         }
                     }
                     loadUrl(url)
@@ -225,8 +249,8 @@ fun CloudWebPlayerScreen(
         ) {
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = Color(0xFF0E131B).copy(alpha = 0.88f),
-                border = BorderStroke(1.dp, primary.copy(alpha = 0.45f))
+                color = Color(0xFF0E131B).copy(alpha = 0.90f),
+                border = BorderStroke(1.dp, primary.copy(alpha = 0.50f))
             ) {
                 Row(
                     modifier = Modifier
@@ -297,6 +321,7 @@ fun CloudWebPlayerScreen(
                                         color = primary,
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
                                 }
@@ -311,8 +336,8 @@ fun CloudWebPlayerScreen(
                         )
                     }
 
-                    // Quick copy game title helper when inside GeForce NOW
-                    if (isGeForceNow && gameTitleHint.isNotBlank()) {
+                    // Quick copy game title helper inside GeForce NOW / OpenNOW
+                    if (isGeForceOrOpenNow && gameTitleHint.isNotBlank()) {
                         Surface(
                             shape = RoundedCornerShape(8.dp),
                             color = primary.copy(alpha = 0.22f),
@@ -323,7 +348,7 @@ fun CloudWebPlayerScreen(
                                     clipboard.setText(AnnotatedString(gameTitleHint))
                                     Toast.makeText(
                                         context,
-                                        "Copied \"$gameTitleHint\" — paste in GeForce NOW search",
+                                        "Copied \"$gameTitleHint\" — paste in search",
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 }
@@ -347,6 +372,78 @@ fun CloudWebPlayerScreen(
                                     fontWeight = FontWeight.Bold
                                 )
                             }
+                        }
+                    }
+
+                    // Direct launch into the real OpenNOW Android app when viewing GeForce NOW / OpenNOW
+                    if (isGeForceOrOpenNow && onOpenOpenNowApp != null) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color(0xFF14532D).copy(alpha = 0.85f),
+                            border = BorderStroke(0.8.dp, Color(0xFF4ADE80)),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(onClick = onOpenOpenNowApp)
+                                .padding(horizontal = 8.dp, vertical = 6.dp)
+                                .testTag("cloud_web_open_opennow")
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Cloud,
+                                    contentDescription = "Open OpenNOW App",
+                                    tint = Color(0xFFDCFCE7),
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    "OpenNOW App",
+                                    color = Color(0xFFDCFCE7),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+
+                    // Direct launch into real 3A云游 app or WeChat when viewing 3ayx.net
+                    if (isThreeA && onOpenWeChat != null) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color(0xFF064E3B).copy(alpha = 0.9f),
+                            border = BorderStroke(0.8.dp, Color(0xFF07C160)),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(onClick = onOpenWeChat)
+                                .padding(horizontal = 8.dp, vertical = 6.dp)
+                                .testTag("cloud_web_open_wechat")
+                        ) {
+                            Text(
+                                "WeChat",
+                                color = Color(0xFFBBF7D0),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    if (isThreeA && onOpenThreeAApp != null) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color(0xFF1F3308).copy(alpha = 0.92f),
+                            border = BorderStroke(0.8.dp, Color(0xFFB5F22B)),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(onClick = onOpenThreeAApp)
+                                .padding(horizontal = 8.dp, vertical = 6.dp)
+                                .testTag("cloud_web_open_3a")
+                        ) {
+                            Text(
+                                "3A App",
+                                color = Color(0xFFB5F22B),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
 

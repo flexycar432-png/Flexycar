@@ -16,6 +16,13 @@ object LaunchBridge {
     const val MOONLIGHT_PACKAGE = "com.limelight"
     const val MOONLIGHT_SHORTCUT_ACTIVITY = "com.limelight.ShortcutTrampoline"
 
+    const val OPEN_NOW_PACKAGE = "com.opencloudgaming.opennow"
+    const val GEFORCE_NOW_PACKAGE = "com.nvidia.geforcenow"
+    const val THREE_A_PACKAGE = "com.sayx.sagame"
+    const val THREE_A_WEB_URL = "https://www.3ayx.net/"
+    const val WECHAT_PACKAGE = "com.tencent.mm"
+    const val VIRTUAL_MASTER_PACKAGE = "com.clone.android.dual.space"
+
     sealed interface LaunchResult {
         data class Launched(val message: String) : LaunchResult
         data class MissingApp(val appName: String, val packageName: String) : LaunchResult
@@ -207,6 +214,78 @@ object LaunchBridge {
             } else {
                 LaunchResult.MissingApp("Windows App (Microsoft RDP)", RDP_PACKAGE)
             }
+        }
+    }
+
+    /**
+     * Launches the real OpenNOW (GeForce NOW open-source client) Android app from Play Store.
+     */
+    fun launchOpenNow(context: Context): LaunchResult {
+        if (!isPackageInstalled(context, OPEN_NOW_PACKAGE)) {
+            return LaunchResult.MissingApp("OpenNOW", OPEN_NOW_PACKAGE)
+        }
+        val intent = context.packageManager.getLaunchIntentForPackage(OPEN_NOW_PACKAGE)
+            ?: return LaunchResult.MissingApp("OpenNOW", OPEN_NOW_PACKAGE)
+        return try {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            LaunchResult.Launched("Opening real OpenNOW cloud gaming app")
+        } catch (e: Exception) {
+            LaunchResult.Error(e.localizedMessage ?: "Failed to open OpenNOW")
+        }
+    }
+
+    /**
+     * Launches the real 3A Cloud Gaming (3A云游) Android app (com.sayx.sagame).
+     */
+    fun launchThreeACloud(context: Context): LaunchResult {
+        if (!isPackageInstalled(context, THREE_A_PACKAGE)) {
+            return LaunchResult.MissingApp("3A Cloud Gaming (3A云游)", THREE_A_PACKAGE)
+        }
+        val intent = context.packageManager.getLaunchIntentForPackage(THREE_A_PACKAGE)
+            ?: return LaunchResult.MissingApp("3A Cloud Gaming (3A云游)", THREE_A_PACKAGE)
+        return try {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            LaunchResult.Launched("Opening real 3A Cloud Gaming (3A云游)")
+        } catch (e: Exception) {
+            LaunchResult.Error(e.localizedMessage ?: "Failed to open 3A Cloud Gaming")
+        }
+    }
+
+    /**
+     * Opens the official WeChat app so the user can approve login for 3A Cloud Gaming directly on WeChat.
+     */
+    fun launchWeChat(context: Context): LaunchResult {
+        if (!isPackageInstalled(context, WECHAT_PACKAGE)) {
+            return LaunchResult.MissingApp("WeChat", WECHAT_PACKAGE)
+        }
+        val intent = context.packageManager.getLaunchIntentForPackage(WECHAT_PACKAGE)
+            ?: return LaunchResult.MissingApp("WeChat", WECHAT_PACKAGE)
+        return try {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            LaunchResult.Launched("Opening WeChat for 3A Cloud Gaming sign-in")
+        } catch (e: Exception) {
+            LaunchResult.Error(e.localizedMessage ?: "Failed to open WeChat")
+        }
+    }
+
+    /**
+     * Launches the real Virtual Master Android VM app (com.clone.android.dual.space).
+     */
+    fun launchVirtualMaster(context: Context): LaunchResult {
+        if (!isPackageInstalled(context, VIRTUAL_MASTER_PACKAGE)) {
+            return LaunchResult.MissingApp("Virtual Master", VIRTUAL_MASTER_PACKAGE)
+        }
+        val intent = context.packageManager.getLaunchIntentForPackage(VIRTUAL_MASTER_PACKAGE)
+            ?: return LaunchResult.MissingApp("Virtual Master", VIRTUAL_MASTER_PACKAGE)
+        return try {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            LaunchResult.Launched("Opening real Virtual Master VM")
+        } catch (e: Exception) {
+            LaunchResult.Error(e.localizedMessage ?: "Failed to open Virtual Master")
         }
     }
 

@@ -107,7 +107,7 @@ data class GameEntity(
             "upcoming_gta_vi" -> "https://www.rockstargames.com/VI/_next/static/media/Jason_Lucia_Rooftop_With_Logos_landscape.04l3xybfa4~6m.jpg?akim=1&imdensity=1&imwidth=3840"
             "upcoming_ananta" -> "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4814120/72a93e44443ca5a6178cad227d4889de6d84c160/header.jpg"
             "nte_neverness_to_everness" -> "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/4508340/header.jpg"
-            "minecraft_java_bedrock" -> "https://cdn.cloudflare.steamstatic.com/steam/apps/1672970/header.jpg"
+            "minecraft_java_bedrock" -> "https://www.minecraft.net/content/dam/minecraftnet/games/minecraft/key-art/Vanilla_bundle_2.png"
             "gfn_fortnite" -> "https://cdn2.unrealengine.com/social-image-chapter4-s3-3840x2160-d35912cc25ad.jpg"
             "gfn_genshin" -> "https://fastcdn.hoyoverse.com/content-v2/hk4e/126258/05c9f11a9d98f91cf22f6c7811484217_4851164873129771996.jpg"
             "gfn_hsr" -> "https://fastcdn.hoyoverse.com/content-v2/hkrpg/126614/b535f81d4e72ebcbff3f8190b6bf9ed8_7850606423438328761.jpg"

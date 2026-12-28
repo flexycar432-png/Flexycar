@@ -92,21 +92,28 @@ jobs:
 
       - name: Build Signed Debug APK
         env:
-          GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
+          GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
         run: |
+          set -o pipefail
+          GRADLE_CMD="gradle"
           if [ -f "./gradlew" ] && [ -f "gradle/wrapper/gradle-wrapper.jar" ]; then
             chmod +x ./gradlew
-            ./gradlew :app:assembleDebug --no-daemon --no-configuration-cache \
-              -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
-              -Dorg.gradle.workers.max=2 \
-              -Dorg.gradle.parallel=false \
-              --stacktrace
-          else
-            gradle :app:assembleDebug --no-daemon --no-configuration-cache \
-              -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
-              -Dorg.gradle.workers.max=2 \
-              -Dorg.gradle.parallel=false \
-              --stacktrace
+            GRADLE_CMD="./gradlew"
+          fi
+          if ! $GRADLE_CMD :app:assembleDebug --no-daemon --no-configuration-cache \
+              -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
+              -Dorg.gradle.workers.max=1 \
+              -Dorg.gradle.parallel=false 2>&1 | tee build.log; then
+            echo "================ EXACT GRADLE ERROR ================"
+            grep -nE "FAILURE:|What went wrong:|> Task .*FAILED|Caused by:|OutOfMemoryError|Metaspace|e: |Exception:" build.log | tail -n 35 || tail -n 45 build.log
+            echo "===================================================="
+            {
+              echo "### Build Failed — Exact Error"
+              echo '```'
+              grep -nE "FAILURE:|What went wrong:|> Task .*FAILED|Caused by:|OutOfMemoryError|Metaspace|e: |Exception:" build.log | tail -n 25 || tail -n 30 build.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           fi
 
       - name: Prepare Release Asset APK

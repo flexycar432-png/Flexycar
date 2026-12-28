@@ -93,6 +93,15 @@ class PlayVerseViewModel(application: Application) : AndroidViewModel(applicatio
     val isMoonlightInstalled: Boolean
         get() = LaunchBridge.isPackageInstalled(getApplication(), LaunchBridge.MOONLIGHT_PACKAGE)
 
+    val isOpenNowInstalled: Boolean
+        get() = LaunchBridge.isPackageInstalled(getApplication(), LaunchBridge.OPEN_NOW_PACKAGE)
+
+    val isThreeAInstalled: Boolean
+        get() = LaunchBridge.isPackageInstalled(getApplication(), LaunchBridge.THREE_A_PACKAGE)
+
+    val isWeChatInstalled: Boolean
+        get() = LaunchBridge.isPackageInstalled(getApplication(), LaunchBridge.WECHAT_PACKAGE)
+
     val filteredHomeGames: StateFlow<List<GameEntity>> = combine(
         allGames,
         _selectedCategory,
@@ -412,6 +421,38 @@ class PlayVerseViewModel(application: Application) : AndroidViewModel(applicatio
             null
         )
         when (res) {
+            is LaunchBridge.LaunchResult.Launched -> _events.tryEmit(UiEvent.ShowMessage(res.message))
+            is LaunchBridge.LaunchResult.MissingApp -> _events.tryEmit(UiEvent.MissingAppDialog(res.appName, res.packageName))
+            is LaunchBridge.LaunchResult.Error -> _events.tryEmit(UiEvent.ShowMessage(res.message, isError = true))
+        }
+    }
+
+    fun openOpenNowClient() {
+        when (val res = LaunchBridge.launchOpenNow(getApplication())) {
+            is LaunchBridge.LaunchResult.Launched -> _events.tryEmit(UiEvent.ShowMessage(res.message))
+            is LaunchBridge.LaunchResult.MissingApp -> _events.tryEmit(UiEvent.MissingAppDialog(res.appName, res.packageName))
+            is LaunchBridge.LaunchResult.Error -> _events.tryEmit(UiEvent.ShowMessage(res.message, isError = true))
+        }
+    }
+
+    fun openThreeACloudClient() {
+        when (val res = LaunchBridge.launchThreeACloud(getApplication())) {
+            is LaunchBridge.LaunchResult.Launched -> _events.tryEmit(UiEvent.ShowMessage(res.message))
+            is LaunchBridge.LaunchResult.MissingApp -> _events.tryEmit(UiEvent.ShowMessage("3A Cloud Gaming (3A云游) is not installed. Use 3A Web Portal inside the app or install com.sayx.sagame.", isError = true))
+            is LaunchBridge.LaunchResult.Error -> _events.tryEmit(UiEvent.ShowMessage(res.message, isError = true))
+        }
+    }
+
+    fun openWeChatApp() {
+        when (val res = LaunchBridge.launchWeChat(getApplication())) {
+            is LaunchBridge.LaunchResult.Launched -> _events.tryEmit(UiEvent.ShowMessage(res.message))
+            is LaunchBridge.LaunchResult.MissingApp -> _events.tryEmit(UiEvent.MissingAppDialog(res.appName, res.packageName))
+            is LaunchBridge.LaunchResult.Error -> _events.tryEmit(UiEvent.ShowMessage(res.message, isError = true))
+        }
+    }
+
+    fun openSteamLoginClient() {
+        when (val res = LaunchBridge.openSteamLogin(getApplication())) {
             is LaunchBridge.LaunchResult.Launched -> _events.tryEmit(UiEvent.ShowMessage(res.message))
             is LaunchBridge.LaunchResult.MissingApp -> _events.tryEmit(UiEvent.MissingAppDialog(res.appName, res.packageName))
             is LaunchBridge.LaunchResult.Error -> _events.tryEmit(UiEvent.ShowMessage(res.message, isError = true))

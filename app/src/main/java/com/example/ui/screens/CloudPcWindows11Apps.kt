@@ -335,7 +335,10 @@ internal fun CloudPcGamePlayerApp(
     onToggleMaximize: () -> Unit,
     onLaunchSteamLink: () -> Unit,
     onLaunchMoonlight: () -> Unit,
-    onOpenRdp: () -> Unit
+    onOpenRdp: () -> Unit,
+    onLaunchOpenNow: () -> Unit = {},
+    onOpenThreeACloud: () -> Unit = {},
+    onOpenCloudUrl: (String) -> Unit = {}
 ) {
     val gameTitle = game?.title ?: "Grand Theft Auto V"
     var isPlaying by remember { mutableStateOf(true) }
@@ -577,11 +580,27 @@ internal fun CloudPcGamePlayerApp(
                         Text(radioStations[radioIdx], fontSize = 8.sp, color = Color.White, maxLines = 1)
                     }
                 }
-                IconButton(onClick = onToggleMaximize, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Rounded.Fullscreen, contentDescription = "Fullscreen", tint = Color.White, modifier = Modifier.size(17.dp))
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color(0xFF14532D).copy(alpha = 0.9f),
+                    border = BorderStroke(0.8.dp, Color(0xFF4ADE80)),
+                    modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable(onClick = onLaunchOpenNow)
+                ) {
+                    Text("OpenNOW", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color(0xFFDCFCE7), modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                 }
-                IconButton(onClick = { isPaused = !isPaused }, modifier = Modifier.size(28.dp)) {
-                    Icon(if (isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, contentDescription = "Pause", tint = Color.White, modifier = Modifier.size(17.dp))
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color(0xFF1F3308).copy(alpha = 0.9f),
+                    border = BorderStroke(0.8.dp, Color(0xFFB5F22B)),
+                    modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable(onClick = onOpenThreeACloud)
+                ) {
+                    Text("3A云游", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB5F22B), modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                }
+                IconButton(onClick = onToggleMaximize, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Rounded.Fullscreen, contentDescription = "Fullscreen", tint = Color.White, modifier = Modifier.size(18.dp))
+                }
+                IconButton(onClick = { isPaused = !isPaused }, modifier = Modifier.size(48.dp)) {
+                    Icon(if (isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, contentDescription = "Pause", tint = Color.White, modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -658,6 +677,11 @@ internal fun CloudPcGamePlayerApp(
                             Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             Text("Resume Demo Game", fontSize = 11.sp, color = Color.White)
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedButton(onClick = onLaunchOpenNow, modifier = Modifier.weight(1f)) { Text("OpenNOW", fontSize = 10.sp) }
+                            OutlinedButton(onClick = onOpenThreeACloud, modifier = Modifier.weight(1f)) { Text("3A云游", fontSize = 10.sp) }
+                            OutlinedButton(onClick = { onOpenCloudUrl("https://play.geforcenow.com/") }, modifier = Modifier.weight(1f)) { Text("GFN", fontSize = 10.sp) }
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             OutlinedButton(onClick = onLaunchSteamLink, modifier = Modifier.weight(1f)) { Text("Steam Link", fontSize = 10.sp) }

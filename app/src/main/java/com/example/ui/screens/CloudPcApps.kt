@@ -647,12 +647,16 @@ internal fun RdpConnectionApp(
     onTestPort: () -> Unit,
     onLaunchRdp: () -> Unit,
     onOpenSunshine: () -> Unit,
-    onOpenUrlInBrowser: (String) -> Unit
+    onOpenUrlInBrowser: (String) -> Unit,
+    onLaunchOpenNow: () -> Unit = {},
+    onOpenThreeACloud: () -> Unit = {},
+    onLaunchSteamLink: () -> Unit = {},
+    onLaunchMoonlight: () -> Unit = {}
 ) {
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Surface(shape = RoundedCornerShape(8.dp), color = palette.accent.copy(alpha = 0.10f), border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.35f))) {
             Text(
-                "Connect a real Windows 10/11 PC (free via Tailscale) or a real cloud Windows PC (Windows 365 / Shadow PC) using Microsoft RDP to run real .exe apps & PC games.",
+                "Connect a REAL Windows 10/11 PC (Tailscale / LAN RDP), a cloud Windows PC (Shadow PC / Windows 365), or stream real AAA games via OpenNOW, 3A云游, GeForce NOW, Xbox Cloud, Moonlight & Steam Link.",
                 fontSize = 11.sp,
                 color = palette.textPrimary,
                 modifier = Modifier.padding(8.dp)
@@ -675,9 +679,20 @@ internal fun RdpConnectionApp(
             }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedButton(onClick = onOpenSunshine, modifier = Modifier.weight(1f)) { Text("Sunshine PC", fontSize = 10.sp) }
+            OutlinedButton(onClick = onOpenSunshine, modifier = Modifier.weight(1f)) { Text("Sunshine", fontSize = 10.sp) }
             OutlinedButton(onClick = { onOpenUrlInBrowser("https://shadow.tech/") }, modifier = Modifier.weight(1f)) { Text("Shadow PC", fontSize = 10.sp) }
             OutlinedButton(onClick = { onOpenUrlInBrowser("https://www.microsoft.com/windows-365") }, modifier = Modifier.weight(1f)) { Text("Win 365", fontSize = 10.sp) }
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedButton(onClick = onLaunchOpenNow, modifier = Modifier.weight(1f)) { Text("OpenNOW", fontSize = 10.sp) }
+            OutlinedButton(onClick = onOpenThreeACloud, modifier = Modifier.weight(1f)) { Text("3A云游", fontSize = 10.sp) }
+            OutlinedButton(onClick = onLaunchMoonlight, modifier = Modifier.weight(1f)) { Text("Moonlight", fontSize = 10.sp) }
+            OutlinedButton(onClick = onLaunchSteamLink, modifier = Modifier.weight(1f)) { Text("Steam Link", fontSize = 10.sp) }
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedButton(onClick = { onOpenUrlInBrowser("https://play.geforcenow.com/") }, modifier = Modifier.weight(1f)) { Text("GeForce NOW", fontSize = 10.sp) }
+            OutlinedButton(onClick = { onOpenUrlInBrowser("https://www.xbox.com/play") }, modifier = Modifier.weight(1f)) { Text("Xbox Cloud", fontSize = 10.sp) }
+            OutlinedButton(onClick = { onOpenUrlInBrowser("https://cloud.boosteroid.com/") }, modifier = Modifier.weight(1f)) { Text("Boosteroid", fontSize = 10.sp) }
         }
     }
 }

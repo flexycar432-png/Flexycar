@@ -17,7 +17,30 @@ data class RealCloudServer(
 )
 
 object RealCloudServerCatalog {
+    const val OPEN_NOW_PACKAGE = "com.opencloudgaming.opennow"
+    const val THREE_A_PACKAGE = "com.sayx.sagame"
+
     val servers = listOf(
+        RealCloudServer(
+            id = "three_a_cloud",
+            name = "3A Cloud Gaming (3A云游)",
+            region = "Asia / China • Real App & Web",
+            subtitle = "WeChat login • Forza Horizon 5, GTA V, RDR2 & AAA titles",
+            tierInfo = "Real 3A云游 client • Sign in via WeChat",
+            isFreeTier = false,
+            webUrl = "https://www.3ayx.net/",
+            packageName = THREE_A_PACKAGE
+        ),
+        RealCloudServer(
+            id = "open_now",
+            name = "OpenNOW (GeForce NOW)",
+            region = "Global • Real Play Store App & Web",
+            subtitle = "Open-source GeForce NOW client • Sign in with your own account",
+            tierInfo = "Free tier available • Real app & in-app web",
+            isFreeTier = true,
+            webUrl = "https://play.geforcenow.com/",
+            packageName = OPEN_NOW_PACKAGE
+        ),
         RealCloudServer(
             id = "geforce_now",
             name = "NVIDIA GeForce NOW",
@@ -80,6 +103,17 @@ object RealCloudServerCatalog {
         )
     )
 
+    fun openNowForGame(game: GameEntity): RealCloudServer = RealCloudServer(
+        id = "open_now",
+        name = "OpenNOW • ${game.title}",
+        region = "GeForce NOW RTX • Real Client",
+        subtitle = "Play ${game.title} via OpenNOW / GeForce NOW with your account",
+        tierInfo = "Free tier available (1-hr sessions)",
+        isFreeTier = true,
+        webUrl = "https://play.geforcenow.com/",
+        packageName = OPEN_NOW_PACKAGE
+    )
+
     fun geForceNowForGame(game: GameEntity): RealCloudServer = RealCloudServer(
         id = "geforce_now",
         name = "GeForce NOW • ${game.title}",
@@ -91,13 +125,24 @@ object RealCloudServerCatalog {
         packageName = "com.nvidia.geforcenow"
     )
 
+    fun threeAForGame(game: GameEntity): RealCloudServer = RealCloudServer(
+        id = "three_a_cloud",
+        name = "3A云游 • ${game.title}",
+        region = "3A Cloud Gaming • WeChat Login",
+        subtitle = "Play ${game.title} on real 3A Cloud Gaming",
+        tierInfo = "Sign in with your own WeChat account",
+        isFreeTier = false,
+        webUrl = "https://www.3ayx.net/",
+        packageName = THREE_A_PACKAGE
+    )
+
     fun recommendedForGame(game: GameEntity): List<RealCloudServer> {
         val byId = servers.associateBy { it.id }
         val order = when (game.id) {
-            "minecraft_java_bedrock" -> listOf("geforce_now", "xbox_cloud", "boosteroid", "shadow_pc", "jiogames_cloud", "amazon_luna")
-            "forza_horizon_5" -> listOf("geforce_now", "xbox_cloud", "boosteroid", "jiogames_cloud", "shadow_pc", "amazon_luna")
-            "gta_v", "rdr2" -> listOf("geforce_now", "boosteroid", "shadow_pc", "xbox_cloud", "jiogames_cloud", "amazon_luna")
-            else -> listOf("geforce_now", "boosteroid", "xbox_cloud", "jiogames_cloud", "amazon_luna", "shadow_pc")
+            "minecraft_java_bedrock" -> listOf("open_now", "geforce_now", "xbox_cloud", "three_a_cloud", "boosteroid", "shadow_pc", "jiogames_cloud", "amazon_luna")
+            "forza_horizon_5" -> listOf("three_a_cloud", "open_now", "geforce_now", "xbox_cloud", "boosteroid", "jiogames_cloud", "shadow_pc", "amazon_luna")
+            "gta_v", "rdr2" -> listOf("three_a_cloud", "open_now", "geforce_now", "boosteroid", "shadow_pc", "xbox_cloud", "jiogames_cloud", "amazon_luna")
+            else -> listOf("open_now", "three_a_cloud", "geforce_now", "boosteroid", "xbox_cloud", "jiogames_cloud", "amazon_luna", "shadow_pc")
         }
         return order.mapNotNull { byId[it] }
     }

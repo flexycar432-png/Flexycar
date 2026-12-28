@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
@@ -8,6 +10,7 @@ import android.media.AudioManager
 import android.net.Uri
 import android.os.BatteryManager
 import android.provider.MediaStore
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -103,6 +106,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.example.data.launch.LaunchBridge
 import com.example.data.model.ConnectedInputDevices
 import com.example.data.model.GameEntity
 import com.example.data.model.HostStatusState
@@ -111,6 +115,9 @@ import com.example.data.model.SteamConnectionState
 import com.example.data.model.UserPreferences
 import com.example.ui.components.CloudHostSetupDialog
 import com.example.ui.components.PlayVerseArtworkImage
+import com.example.ui.components.VirtualDesktopConnectedBadge
+import com.example.ui.components.VirtualDesktopConnectorOverlay
+import com.example.ui.components.VirtualDesktopTarget
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -170,6 +177,7 @@ fun CloudPhoneScreen(
     onOpenGamepadTest: (GameEntity) -> Unit,
     onRunSpeedTest: () -> Unit,
     onSaveCloudHost: (url: String, name: String, uuid: String) -> Unit,
+    onOpenCloudVmUrl: (url: String, title: String) -> Unit = { _, _ -> },
     onExit: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -180,6 +188,7 @@ fun CloudPhoneScreen(
     val maxVol = remember(audioMgr) { audioMgr.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
 
     var iosPrefs by remember { mutableStateOf(loadIosDemoPrefs(demoSp)) }
+    var isCloudPhoneConnected by remember { mutableStateOf(false) }
 
     fun updateIosPrefs(next: IosDemoPrefs) {
         iosPrefs = next
@@ -192,6 +201,26 @@ fun CloudPhoneScreen(
     var volumeFraction by remember { mutableFloatStateOf(audioMgr.getStreamVolume(AudioManager.STREAM_MUSIC) / maxVol.toFloat()) }
     var brightnessDim by remember { mutableFloatStateOf(0f) }
 
+    // Apply REAL device window brightness so the Control Center slider actually adjusts screen backlight
+    val hostActivity = remember(context) { context.findPhoneActivity() }
+    val initialWindowBrightness = remember(hostActivity) {
+        hostActivity?.window?.attributes?.screenBrightness ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+    }
+    DisposableEffect(hostActivity) {
+        onDispose {
+            hostActivity?.window?.let { win ->
+                win.attributes = win.attributes.apply { screenBrightness = initialWindowBrightness }
+            }
+        }
+    }
+    fun applyRealBrightness(level: Float) {
+        val clamped = level.coerceIn(0.08f, 1f)
+        brightnessDim = (1f - clamped).coerceIn(0f, 0.7f)
+        hostActivity?.window?.let { win ->
+            win.attributes = win.attributes.apply { screenBrightness = clamped }
+        }
+    }
+
     val openTasks = remember { mutableStateListOf<OpenIosTask>() }
     var visibleTaskId by remember { mutableStateOf<IosAppId?>(null) }
 
@@ -202,6 +231,9 @@ fun CloudPhoneScreen(
     var switcherOpen by remember { mutableStateOf(false) }
     var libraryQuery by remember { mutableStateOf("") }
     var showHostDialog by remember { mutableStateOf(false) }
+    var showRealVmDialog by remember { mutableStateOf(false) }
+    val activeProfile = iosPrefs.activeProfile
+    val profileAccent = Color(activeProfile.accentHex)
 
     val cameraMgr = remember(context) { context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager }
     val torchCameraId = remember(cameraMgr) {
@@ -293,6 +325,80 @@ fun CloudPhoneScreen(
         )
     }
 
+    if (showRealVmDialog) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.78f))
+                .clickable { showRealVmDialog = false }
+                .zIndex(95f),
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = Color(0xFF101521),
+                border = BorderStroke(1.dp, profileAccent.copy(alpha = 0.7f)),
+                modifier = Modifier
+                    .fillMaxWidth(0.90f)
+                    .clickable(enabled = false) {}
+                    .testTag("real_cloud_vm_dialog")
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Real Cloud Phone VM Services", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                            Text("Opens official remote Android VM portals inside Play Verse", color = Color.White.copy(alpha = 0.68f), fontSize = 11.sp)
+                        }
+                        IconButton(onClick = { showRealVmDialog = false }) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White)
+                        }
+                    }
+                    RealCloudPhoneVmCatalog.providers.forEach { vm ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFF182032),
+                            border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.14f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    showRealVmDialog = false
+                                    val pkg = vm.packageName
+                                    if (pkg != null && LaunchBridge.isPackageInstalled(context, pkg)) {
+                                        LaunchBridge.launchVirtualMaster(context)
+                                    } else {
+                                        onOpenCloudVmUrl(vm.webUrl, vm.name)
+                                    }
+                                }
+                                .testTag("real_vm_${vm.id}")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(vm.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text(vm.subtitle, color = Color.White.copy(alpha = 0.68f), fontSize = 10.sp)
+                                }
+                                Surface(shape = RoundedCornerShape(999.dp), color = profileAccent.copy(alpha = 0.22f)) {
+                                    Text("OPEN", color = profileAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     val homeApps = remember(allGames) {
         listOf(
             IosHomeApp("ios_appstore", "App Store", "appstore") { openAppTask(IosAppId.APP_STORE) },
@@ -366,11 +472,11 @@ fun CloudPhoneScreen(
                     Text(currentTime, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
 
-                if (iosPrefs.dynamicIslandEnabled) {
+                if (iosPrefs.dynamicIslandEnabled && activeProfile.showDynamicIsland) {
                     IPhoneDynamicIslandPill(
                         runningCount = openTasks.size,
                         expanded = islandExpanded,
-                        deviceName = iosPrefs.deviceName,
+                        deviceName = activeProfile.displayName,
                         activeAppLabel = openTasks.lastOrNull()?.id?.label,
                         onToggleExpand = { islandExpanded = !islandExpanded },
                         onOpenControlCenter = {
@@ -384,6 +490,17 @@ fun CloudPhoneScreen(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .padding(top = 2.dp)
+                    )
+                } else {
+                    // Android 15 / 17 punch-hole camera style indicator
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 8.dp)
+                            .size(12.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black)
+                            .border(1.dp, Color.White.copy(alpha = 0.2f), CircleShape)
                     )
                 }
 
@@ -442,12 +559,12 @@ fun CloudPhoneScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 contentPadding = PaddingValues(bottom = 10.dp)
             ) {
-                // Sleek iOS Glass Top Widget (Date + Real Storage + Battery + Honest Demo tag)
+                // Sleek Cloud Phone VM Card (shows active iPhone 18 Pro / Android 17 / Android 15 profile)
                 item {
                     Surface(
                         shape = RoundedCornerShape(22.dp),
-                        color = Color.Black.copy(alpha = 0.34f),
-                        border = BorderStroke(0.6.dp, Color.White.copy(alpha = 0.22f)),
+                        color = Color.Black.copy(alpha = 0.38f),
+                        border = BorderStroke(0.8.dp, profileAccent.copy(alpha = 0.45f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { openAppTask(IosAppId.SETTINGS) }
@@ -457,15 +574,17 @@ fun CloudPhoneScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(currentDate.uppercase(), color = Color(0xFFFF9F0A), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                                Text("${iosPrefs.deviceName} • iOS 18.4", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(currentDate.uppercase(), color = profileAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                Text("${activeProfile.displayName} • ${activeProfile.osLabel}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
-                                    "Storage: %.0f / 512 GB  •  RAM: 12 GB (Demo)".format(
-                                        IosDemoSpecs.totalUsedGb(iosPrefs.demoCacheGb)
-                                    ),
+                                    activeProfile.specLine,
                                     color = Color.White.copy(alpha = 0.78f),
                                     fontSize = 11.sp
+                                )
+                                VirtualDesktopConnectedBadge(
+                                    text = "Virtual Phone Ready",
+                                    darkSurface = true
                                 )
                             }
                             Surface(shape = RoundedCornerShape(12.dp), color = Color.White.copy(alpha = 0.14f)) {
@@ -482,6 +601,58 @@ fun CloudPhoneScreen(
                                     )
                                     Text("$batteryPct%", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 }
+                            }
+                        }
+                    }
+                }
+
+                // Cloud Phone VM Selector (Switch between iPhone 18 Pro, Android 17, Android 15 + Real VM Services!)
+                item {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        items(CloudPhoneProfile.entries, key = { it.name }) { profile ->
+                            val selected = profile == activeProfile
+                            val accent = Color(profile.accentHex)
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (selected) accent.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.36f),
+                                border = BorderStroke(
+                                    width = if (selected) 1.2.dp else 0.7.dp,
+                                    color = if (selected) accent else Color.White.copy(alpha = 0.22f)
+                                ),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .clickable { updateIosPrefs(iosPrefs.copy(activeProfile = profile, deviceName = profile.displayName)) }
+                                    .testTag("cloud_vm_chip_${profile.name.lowercase()}")
+                            ) {
+                                Text(
+                                    text = profile.shortLabel,
+                                    color = if (selected) Color.White else Color.White.copy(alpha = 0.78f),
+                                    fontSize = 11.sp,
+                                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp)
+                                )
+                            }
+                        }
+                        item {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = Color(0xFF1E293B).copy(alpha = 0.85f),
+                                border = BorderStroke(0.8.dp, Color(0xFF60A5FA).copy(alpha = 0.7f)),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .clickable { showRealVmDialog = true }
+                                    .testTag("open_real_vm_services_btn")
+                            ) {
+                                Text(
+                                    text = "Virtual Master ›",
+                                    color = Color(0xFF93C5FD),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp)
+                                )
                             }
                         }
                     }
@@ -694,7 +865,9 @@ fun CloudPhoneScreen(
                                             audioMgr.setStreamVolume(AudioManager.STREAM_MUSIC, (it * maxVol).toInt(), 0)
                                         },
                                         brightnessDim = brightnessDim,
-                                        onBrightnessDimChange = { brightnessDim = it },
+                                        onBrightnessDimChange = { dim ->
+                                            applyRealBrightness(1f - dim)
+                                        },
                                         batteryPct = batteryPct,
                                         gamesCount = allGames.size,
                                         hostStatus = hostStatus,
@@ -772,11 +945,11 @@ fun CloudPhoneScreen(
                 batteryPct = batteryPct,
                 openTasksCount = openTasks.size,
                 activeLabel = openTasks.lastOrNull()?.id?.label ?: allGames.firstOrNull()?.title,
-                brightnessFraction = (1f - brightnessDim).coerceIn(0.3f, 1f),
+                brightnessFraction = (1f - brightnessDim).coerceIn(0.08f, 1f),
                 volumeFraction = volumeFraction,
                 flashlightOn = flashlightOn,
                 onUpdatePrefs = ::updateIosPrefs,
-                onBrightnessChange = { level -> brightnessDim = (1f - level).coerceIn(0f, 0.7f) },
+                onBrightnessChange = { level -> applyRealBrightness(level) },
                 onVolumeChange = { vol ->
                     volumeFraction = vol
                     audioMgr.setStreamVolume(AudioManager.STREAM_MUSIC, (vol * maxVol).toInt(), 0)
@@ -1065,11 +1238,18 @@ fun CloudPhoneScreen(
         if (iosPrefs.nightShiftEnabled) {
             Box(modifier = Modifier.fillMaxSize().background(Color(0xFFFF9800).copy(alpha = 0.14f)).zIndex(96f))
         }
-        // Brightness Dim Overlay
-        if (brightnessDim > 0f) {
-            Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = brightnessDim)).zIndex(100f))
-        }
+        VirtualDesktopConnectorOverlay(
+            visible = !isCloudPhoneConnected,
+            target = VirtualDesktopTarget.CLOUD_PHONE,
+            onConnected = { isCloudPhoneConnected = true }
+        )
     }
+}
+
+private tailrec fun Context.findPhoneActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findPhoneActivity()
+    else -> null
 }
 
 @Composable

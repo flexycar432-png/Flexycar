@@ -137,6 +137,9 @@ import com.example.data.model.NetworkTestState
 import com.example.data.model.UserPreferences
 import com.example.ui.components.CloudHostSetupDialog
 import com.example.ui.components.PlayVerseArtworkImage
+import com.example.ui.components.VirtualDesktopConnectedBadge
+import com.example.ui.components.VirtualDesktopConnectorOverlay
+import com.example.ui.components.VirtualDesktopTarget
 import com.example.ui.theme.SteamCyan
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -211,7 +214,9 @@ fun CloudPcScreen(
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
     gameHubMode: Boolean = false,
-    onGamepadInput: (String) -> Unit = {}
+    onGamepadInput: (String) -> Unit = {},
+    onLaunchOpenNow: () -> Unit = {},
+    onOpenThreeACloud: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -252,6 +257,7 @@ fun CloudPcScreen(
         mutableIntStateOf(if (gameHubMode) gameHubWallpaperIdx else CloudPcStorage.loadWallpaperIndex(pcPrefs))
     }
     var showGamepadOverlay by remember { mutableStateOf(gameHubMode) }
+    var isVirtualDesktopConnected by remember(gameHubMode) { mutableStateOf(false) }
     var pinnedStartIds by remember { mutableStateOf(CloudPcStorage.loadPinnedStart(pcPrefs)) }
     var pinnedTaskbarWindows by remember { mutableStateOf(CloudPcStorage.loadPinnedTaskbar(pcPrefs)) }
     var registryTree by remember { mutableStateOf(CloudPcStorage.loadRegistry(pcPrefs)) }
@@ -811,23 +817,12 @@ fun CloudPcScreen(
                 val deskWidthDp = maxWidth.value
                 val deskHeightDp = maxHeight.value
 
-                // Subtle honest status badge
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = if (palette.isDark) Color(0xFF1F1F1F).copy(alpha = 0.78f) else Color.White.copy(alpha = 0.80f),
-                    border = BorderStroke(0.6.dp, taskbarBorder),
+                // Top-right Virtual Desktop connected status badge
+                VirtualDesktopConnectedBadge(
+                    text = if (rdpOnline) "RDP • Virtual Desktop is connected" else "Virtual Desktop is connected",
+                    darkSurface = palette.isDark || gameHubMode,
                     modifier = Modifier.align(Alignment.TopEnd)
-                ) {
-                    Row(modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(if (rdpOnline || isLiveHost) WinSuccessGreen else if (gameHubMode) Color(0xFFA855F7) else WinWarnAmber))
-                        Text(
-                            text = if (rdpOnline) "RDP Connected" else if (isLiveHost) "Live Host" else if (gameHubMode) "GameHub Desktop • ${openWindows.size} Open" else "Demo PC • ${openWindows.size} Open",
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = palette.textPrimary
-                        )
-                    }
-                }
+                )
 
                 // Left Desktop Icons Grid
                 if (showDesktopIcons) {
@@ -1064,7 +1059,10 @@ fun CloudPcScreen(
                                         onToggleMaximize = { toggleMaximize(DesktopWindow.GAME_RUNNER) },
                                         onLaunchSteamLink = onLaunchSteamLink,
                                         onLaunchMoonlight = onLaunchMoonlight,
-                                        onOpenRdp = { openWindow(DesktopWindow.RDP) }
+                                        onOpenRdp = { openWindow(DesktopWindow.RDP) },
+                                        onLaunchOpenNow = onLaunchOpenNow,
+                                        onOpenThreeACloud = onOpenThreeACloud,
+                                        onOpenCloudUrl = { url -> openWindow(DesktopWindow.CHROME, url) }
                                     )
                                     DesktopWindow.EXE_RUNNER -> ExeRunnerApp(palette, { openWindow(it) }, onLaunchSteamLink)
                                     DesktopWindow.CODE_STUDIO -> CodeStudioApp(palette)
@@ -1075,7 +1073,11 @@ fun CloudPcScreen(
                                         LaunchBridge.isPackageInstalled(context, LaunchBridge.RDP_PACKAGE),
                                         { rdpHost = it }, { rdpPort = it }, { rdpUser = it },
                                         { probeRdpPort() }, { launchRealRdp() }, { showHostDialog = true },
-                                        { url -> openWindow(DesktopWindow.CHROME, url) }
+                                        { url -> openWindow(DesktopWindow.CHROME, url) },
+                                        onLaunchOpenNow = onLaunchOpenNow,
+                                        onOpenThreeACloud = onOpenThreeACloud,
+                                        onLaunchSteamLink = onLaunchSteamLink,
+                                        onLaunchMoonlight = onLaunchMoonlight
                                     )
                                     DesktopWindow.TASK_MANAGER -> TaskManagerApp(
                                         context, palette, networkTestState, connectedDevices,
@@ -1482,6 +1484,11 @@ fun CloudPcScreen(
         if (cursorEnabled) {
             VirtualMouseCursor(offset = cursorPos, style = cursorStyle, customColor = Color(cursorColorArgb), sizeScale = cursorSizeScale)
         }
+        VirtualDesktopConnectorOverlay(
+            visible = !isVirtualDesktopConnected,
+            target = if (gameHubMode) VirtualDesktopTarget.GAMEHUB_DESKTOP else VirtualDesktopTarget.CLOUD_PC,
+            onConnected = { isVirtualDesktopConnected = true }
+        )
     }
 }
 
