@@ -11,10 +11,15 @@ permissions:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 1
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -33,15 +38,34 @@ jobs:
           echo "Using SDKMANAGER=$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
           "$SDKMANAGER" --install "platform-tools" "build-tools;36.0.0" "platforms;android-36"
-          "$SDKMANAGER" --channel=0 --install "platforms;android-37.0" "build-tools;37.0.0" || true
-          "$SDKMANAGER" --channel=0 --install "platforms;android-37" || true
+          # Install API 37 platform & build-tools across release/preview channels
+          if [ ! -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -d "$SDK_ROOT/platforms/android-37" ]; then
+            "$SDKMANAGER" --channel=0 --install "platforms;android-37.0" || true
+          fi
+          if [ ! -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -d "$SDK_ROOT/platforms/android-37" ]; then
+            "$SDKMANAGER" --channel=1 --install "platforms;android-37.0" || true
+          fi
+          if [ ! -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -d "$SDK_ROOT/platforms/android-37" ]; then
+            "$SDKMANAGER" --channel=3 --install "platforms;android-37.0" || true
+          fi
+          if [ ! -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -d "$SDK_ROOT/platforms/android-37" ]; then
+            "$SDKMANAGER" --install "platforms;android-37" || true
+          fi
+          if [ ! -d "$SDK_ROOT/build-tools/37.0.0" ]; then
+            "$SDKMANAGER" --channel=0 --install "build-tools;37.0.0" || \
+            "$SDKMANAGER" --channel=1 --install "build-tools;37.0.0" || \
+            "$SDKMANAGER" --channel=3 --install "build-tools;37.0.0" || true
+          fi
           # Bridge android-37.0 <-> android-37 directory naming mismatch on Ubuntu runners
           if [ -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -e "$SDK_ROOT/platforms/android-37" ]; then
             ln -s "$SDK_ROOT/platforms/android-37.0" "$SDK_ROOT/platforms/android-37"
           elif [ -d "$SDK_ROOT/platforms/android-37" ] && [ ! -e "$SDK_ROOT/platforms/android-37.0" ]; then
             ln -s "$SDK_ROOT/platforms/android-37" "$SDK_ROOT/platforms/android-37.0"
           fi
-          ls -la "$SDK_ROOT/platforms" "$SDK_ROOT/build-tools"
+          echo "=== Installed platforms ==="
+          ls -la "$SDK_ROOT/platforms"
+          echo "=== Installed build-tools ==="
+          ls -la "$SDK_ROOT/build-tools"
 
       - name: Prepare debug signing keystore
         run: |
@@ -62,19 +86,27 @@ jobs:
           fi
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
 
       - name: Build Signed Debug APK
+        env:
+          GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
         run: |
           if [ -f "./gradlew" ] && [ -f "gradle/wrapper/gradle-wrapper.jar" ]; then
             chmod +x ./gradlew
             ./gradlew :app:assembleDebug --no-daemon --no-configuration-cache \
               -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
-              -Dorg.gradle.workers.max=2 --stacktrace
+              -Dorg.gradle.workers.max=2 \
+              -Dorg.gradle.parallel=false \
+              --stacktrace
           else
             gradle :app:assembleDebug --no-daemon --no-configuration-cache \
               -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
-              -Dorg.gradle.workers.max=2 --stacktrace
+              -Dorg.gradle.workers.max=2 \
+              -Dorg.gradle.parallel=false \
+              --stacktrace
           fi
 
       - name: Prepare Release Asset APK
@@ -91,14 +123,32 @@ jobs:
           path: Play-Verse-Cloud-Gaming-v1.0-signed.apk
           retention-days: 30
 
+      - name: Commit APK to branch for direct Chrome download
+        continue-on-error: true
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f Play-Verse-Cloud-Gaming-v1.0-signed.apk
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: update Play-Verse-Cloud-Gaming-v1.0-signed.apk [skip ci]"
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || true
+            if ! git push origin "HEAD:${GITHUB_REF_NAME}"; then
+              echo "::error::Could not push APK to ${GITHUB_REF_NAME}. Enable Settings -> Actions -> General -> Workflow permissions -> Read and write permissions."
+            fi
+          else
+            echo "APK is already up to date on ${GITHUB_REF_NAME}."
+          fi
+
       - name: Publish APK under GitHub Releases -> Assets
-        uses: softprops/action-gh-release@v2
+        continue-on-error: true
+        uses: softprops/action-gh-release@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tag_name: v1.0.0
           target_commitish: ${{ github.sha }}
           name: Play Verse Cloud Gaming v1.0.0
+          overwrite_files: true
           body: |
             ## Play Verse Cloud Gaming (Android 10+ Full Screen)
 
@@ -108,25 +158,10 @@ jobs:
 
             - **Direct Chrome Download:** https://github.com/${{ github.repository }}/releases/latest/download/Play-Verse-Cloud-Gaming-v1.0-signed.apk
           files: Play-Verse-Cloud-Gaming-v1.0-signed.apk
-          make_latest: true
-
-      - name: Commit APK to branch so direct download link never 404s
-        continue-on-error: true
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          cp app/build/outputs/apk/debug/app-debug.apk Play-Verse-Cloud-Gaming-v1.0-signed.apk
-          git add -f Play-Verse-Cloud-Gaming-v1.0-signed.apk
-          if ! git diff --cached --quiet; then
-            git commit -m "chore: update Play-Verse-Cloud-Gaming-v1.0-signed.apk [skip ci]"
-            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || true
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          else
-            echo "APK is already up to date on ${GITHUB_REF_NAME}."
-          fi
+          make_latest: 'true'
 
       - name: Summary
         run: |
           echo "### Play Verse Cloud Gaming APK Ready!" >> $GITHUB_STEP_SUMMARY
-          echo "Open **Releases -> Assets** and tap \`Play-Verse-Cloud-Gaming-v1.0-signed.apk\`." >> $GITHUB_STEP_SUMMARY
-          echo "Direct link: https://github.com/${{ github.repository }}/releases/latest/download/Play-Verse-Cloud-Gaming-v1.0-signed.apk" >> $GITHUB_STEP_SUMMARY
+          echo "Tap the blue download link in README to download \`Play-Verse-Cloud-Gaming-v1.0-signed.apk\` directly into Chrome Downloads." >> $GITHUB_STEP_SUMMARY
+          echo "Release direct link: https://github.com/${{ github.repository }}/releases/latest/download/Play-Verse-Cloud-Gaming-v1.0-signed.apk" >> $GITHUB_STEP_SUMMARY
