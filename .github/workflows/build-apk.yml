@@ -31,6 +31,7 @@ jobs:
           sdkmanager "platform-tools" "build-tools;36.0.0" "platforms;android-36" || true
           sdkmanager --channel=0 "platforms;android-37.0" || true
           sdkmanager --channel=0 "platforms;android-37" || true
+          sdkmanager --channel=0 "build-tools;37.0.0" || true
 
       - name: Prepare debug signing keystore
         run: |
@@ -81,6 +82,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tag_name: v1.0.0
+          target_commitish: ${{ github.sha }}
           name: Play Verse Cloud Gaming v1.0.0
           body: |
             ## Play Verse Cloud Gaming (Android 10+ Full Screen)
