@@ -30,38 +30,30 @@ jobs:
       - name: Set up Android SDK (v4)
         uses: android-actions/setup-android@v4
 
-      - name: Accept licenses & install Android SDK 36/37
+      - name: Accept licenses & ensure Android SDK 36/37
         run: |
           SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
           SDKMANAGER="$(command -v sdkmanager || echo "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager")"
           echo "Using ANDROID_SDK_ROOT=$SDK_ROOT"
-          echo "Using SDKMANAGER=$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
           "$SDKMANAGER" --install "platform-tools" "build-tools;36.0.0" "platforms;android-36"
-          # Install API 37 platform & build-tools across release/preview channels
-          if [ ! -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -d "$SDK_ROOT/platforms/android-37" ]; then
-            "$SDKMANAGER" --channel=0 --install "platforms;android-37.0" || true
+          if [ ! -f "$SDK_ROOT/platforms/android-37.0/android.jar" ] && [ ! -f "$SDK_ROOT/platforms/android-37/android.jar" ]; then
+            "$SDKMANAGER" --channel=0 --install "platforms;android-37.0" || \
+            "$SDKMANAGER" --channel=1 --install "platforms;android-37.0" || \
+            "$SDKMANAGER" --channel=3 --install "platforms;android-37.0" || \
+            "$SDKMANAGER" --install "platforms;android-37"
           fi
-          if [ ! -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -d "$SDK_ROOT/platforms/android-37" ]; then
-            "$SDKMANAGER" --channel=1 --install "platforms;android-37.0" || true
-          fi
-          if [ ! -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -d "$SDK_ROOT/platforms/android-37" ]; then
-            "$SDKMANAGER" --channel=3 --install "platforms;android-37.0" || true
-          fi
-          if [ ! -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -d "$SDK_ROOT/platforms/android-37" ]; then
-            "$SDKMANAGER" --install "platforms;android-37" || true
-          fi
-          if [ ! -d "$SDK_ROOT/build-tools/37.0.0" ]; then
+          if [ ! -f "$SDK_ROOT/build-tools/37.0.0/aapt2" ]; then
             "$SDKMANAGER" --channel=0 --install "build-tools;37.0.0" || \
             "$SDKMANAGER" --channel=1 --install "build-tools;37.0.0" || \
             "$SDKMANAGER" --channel=3 --install "build-tools;37.0.0" || true
           fi
-          # Bridge android-37.0 <-> android-37 directory naming mismatch on Ubuntu runners
           if [ -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -e "$SDK_ROOT/platforms/android-37" ]; then
             ln -s "$SDK_ROOT/platforms/android-37.0" "$SDK_ROOT/platforms/android-37"
           elif [ -d "$SDK_ROOT/platforms/android-37" ] && [ ! -e "$SDK_ROOT/platforms/android-37.0" ]; then
             ln -s "$SDK_ROOT/platforms/android-37" "$SDK_ROOT/platforms/android-37.0"
           fi
+          echo "sdk.dir=$SDK_ROOT" > local.properties
           echo "=== Installed platforms ==="
           ls -la "$SDK_ROOT/platforms"
           echo "=== Installed build-tools ==="
@@ -84,6 +76,7 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
             echo "Generated new debug.keystore"
           fi
+          ls -lh debug.keystore
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
@@ -101,20 +94,29 @@ jobs:
             GRADLE_CMD="./gradlew"
           fi
           if ! $GRADLE_CMD :app:assembleDebug --no-daemon --no-configuration-cache \
-              -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
-              -Dorg.gradle.workers.max=1 \
-              -Dorg.gradle.parallel=false 2>&1 | tee build.log; then
+              -Dorg.gradle.workers.max=2 \
+              -Dorg.gradle.parallel=false \
+              --stacktrace 2>&1 | tee build.log; then
             echo "================ EXACT GRADLE ERROR ================"
-            grep -nE "FAILURE:|What went wrong:|> Task .*FAILED|Caused by:|OutOfMemoryError|Metaspace|e: |Exception:" build.log | tail -n 35 || tail -n 45 build.log
+            grep -nE "FAILURE:|What went wrong:|> Task .*FAILED|Caused by:|OutOfMemoryError|Metaspace|e: |Exception:" build.log | tail -n 45 || tail -n 60 build.log
             echo "===================================================="
             {
               echo "### Build Failed — Exact Error"
               echo '```'
-              grep -nE "FAILURE:|What went wrong:|> Task .*FAILED|Caused by:|OutOfMemoryError|Metaspace|e: |Exception:" build.log | tail -n 25 || tail -n 30 build.log
+              tail -n 60 build.log
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-failure-log
+          path: build.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Prepare Release Asset APK
         run: |
@@ -139,6 +141,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: Play Verse Cloud Gaming v1.0.0
           overwrite_files: true
+          make_latest: 'true'
           body: |
             ## Play Verse Cloud Gaming (Android 10+ Full Screen)
 
@@ -146,10 +149,9 @@ jobs:
 
             Scroll down to **Assets** and tap **`Play-Verse-Cloud-Gaming-v1.0-signed.apk`** to download directly and install on your phone.
 
-            - **Direct Chrome Download (Releases):** https://github.com/${{ github.repository }}/releases/latest/download/Play-Verse-Cloud-Gaming-v1.0-signed.apk
-            - **Direct Chrome Download (Repo Root):** https://github.com/${{ github.repository }}/raw/${{ github.ref_name }}/Play-Verse-Cloud-Gaming-v1.0-signed.apk
+            - **Direct APK Download (Releases):** https://github.com/${{ github.repository }}/releases/latest/download/Play-Verse-Cloud-Gaming-v1.0-signed.apk
+            - **Direct APK Download (Repo Root):** https://github.com/${{ github.repository }}/raw/${{ github.ref_name }}/Play-Verse-Cloud-Gaming-v1.0-signed.apk
           files: Play-Verse-Cloud-Gaming-v1.0-signed.apk
-          make_latest: 'true'
 
       - name: Commit APK to branch for direct Chrome download
         continue-on-error: true
@@ -169,5 +171,5 @@ jobs:
       - name: Summary
         run: |
           echo "### Play Verse Cloud Gaming APK Ready!" >> $GITHUB_STEP_SUMMARY
+          echo "Direct download (Releases): https://github.com/${{ github.repository }}/releases/latest/download/Play-Verse-Cloud-Gaming-v1.0-signed.apk" >> $GITHUB_STEP_SUMMARY
           echo "Direct download (Repo Root): https://github.com/${{ github.repository }}/raw/${{ github.ref_name }}/Play-Verse-Cloud-Gaming-v1.0-signed.apk" >> $GITHUB_STEP_SUMMARY
-          echo "Direct download (Release): https://github.com/${{ github.repository }}/releases/latest/download/Play-Verse-Cloud-Gaming-v1.0-signed.apk" >> $GITHUB_STEP_SUMMARY

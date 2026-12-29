@@ -1033,8 +1033,16 @@ private fun launchGoogleCredentialSignIn(
         return
     }
     val clientId = try {
-        context.getString(R.string.default_web_client_id)
+        val resId = context.resources.getIdentifier(
+            "default_web_client_id",
+            "string",
+            context.packageName
+        )
+        if (resId != 0) context.getString(resId) else ""
     } catch (_: Exception) {
+        ""
+    }
+    if (clientId.isBlank()) {
         onError("Google Sign-In configuration missing.")
         return
     }
