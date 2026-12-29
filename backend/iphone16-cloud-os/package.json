@@ -1,0 +1,13 @@
+{
+  "name": "iphone16-cloud-os-orchestrator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Free open-source Redroid + ws-scrcpy Cloud Phone OS session orchestrator",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

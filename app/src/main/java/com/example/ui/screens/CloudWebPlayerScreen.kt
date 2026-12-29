@@ -210,6 +210,14 @@ fun CloudWebPlayerScreen(
                             canGoForward = view?.canGoForward() == true
                             runCatching { CookieManager.getInstance().flush() }
                         }
+
+                        override fun onRenderProcessGone(
+                            view: WebView?,
+                            detail: android.webkit.RenderProcessGoneDetail?
+                        ): Boolean {
+                            isLoading = false
+                            return true
+                        }
                     }
                     loadUrl(url)
                     webViewRef = this

@@ -385,6 +385,14 @@ internal fun InAppWebBrowser(
                                 canGoBack = view?.canGoBack() == true
                                 canGoForward = view?.canGoForward() == true
                             }
+
+                            override fun onRenderProcessGone(
+                                view: WebView?,
+                                detail: android.webkit.RenderProcessGoneDetail?
+                            ): Boolean {
+                                loadingProgress = 100
+                                return true
+                            }
                         }
                         webViewRef = this
                         loadUrl(initialUrl)

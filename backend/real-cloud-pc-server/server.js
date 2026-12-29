@@ -25,11 +25,53 @@ app.use(express.json({ limit: '64kb' }));
 
 const PORT = clampInt(process.env.PORT, 8443, 1, 65535);
 const BACKEND_API_TOKEN = (process.env.BACKEND_API_TOKEN || '').trim();
+const AGENT_API_TOKEN = (process.env.AGENT_API_TOKEN || '').trim();
 const CLOUD_PROVIDER = (process.env.CLOUD_PROVIDER || 'none').trim().toLowerCase();
 const REGISTERED_HOSTS_FILE = path.resolve(
   __dirname,
   (process.env.REGISTERED_HOSTS_FILE || './hosts.json').trim()
 );
+
+const AGENT_TTL_MS = 2 * 60 * 1000;
+const agentSnapshots = new Map();
+const pendingInstalls = new Map();
+const rateBuckets = new Map();
+
+// Strict allow-list for remote software installation (prevents arbitrary command injection)
+const ALLOWLISTED_APPS = {
+  chrome: { label: 'Google Chrome', wingetId: 'Google.Chrome' },
+  edge: { label: 'Microsoft Edge', wingetId: 'Microsoft.Edge' },
+  vscode: { label: 'VS Code', wingetId: 'Microsoft.VisualStudioCode' },
+  visual_studio: { label: 'Visual Studio Community', wingetId: 'Microsoft.VisualStudio.2022.Community' },
+  steam: { label: 'Steam', wingetId: 'Valve.Steam' },
+  vlc: { label: 'VLC Media Player', wingetId: 'VideoLAN.VLC' },
+  git: { label: 'Git', wingetId: 'Git.Git' },
+  nodejs: { label: 'Node.js LTS', wingetId: 'OpenJS.NodeJS.LTS' },
+  python: { label: 'Python 3.12', wingetId: 'Python.Python.3.12' },
+  ffmpeg: { label: 'FFmpeg', wingetId: 'Gyan.FFmpeg' },
+  gimp: { label: 'GIMP Image Editor', wingetId: 'GIMP.GIMP' },
+  audacity: { label: 'Audacity Audio Editor', wingetId: 'Audacity.Audacity' },
+  davinci_resolve: { label: 'DaVinci Resolve', wingetId: 'BlackmagicDesign.DaVinciResolve' }
+};
+
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  const now = Date.now();
+  const key = req.ip || 'local';
+  const bucket = rateBuckets.get(key) || { count: 0, resetAt: now + 60_000 };
+  if (now > bucket.resetAt) {
+    bucket.count = 0;
+    bucket.resetAt = now + 60_000;
+  }
+  bucket.count += 1;
+  rateBuckets.set(key, bucket);
+  if (bucket.count > 120) {
+    return res.status(429).json({ error: 'Rate limit exceeded. Try again shortly.' });
+  }
+  return next();
+});
 
 const VALID_PROTOCOLS = new Set(['rdp', 'moonlight', 'nice_dcv', 'parsec']);
 const VALID_WINDOWS = new Set(['windows_10', 'windows_11']);
@@ -100,6 +142,33 @@ function requireBearerAuth(req, res, next) {
     return res.status(401).json({ error: 'Invalid API token.' });
   }
   return next();
+}
+
+function requireAgentAuth(req, res, next) {
+  if (!AGENT_API_TOKEN) {
+    return res.status(503).json({
+      error: 'AGENT_API_TOKEN is not configured on the backend.'
+    });
+  }
+  const auth = req.header('Authorization') || '';
+  if (!auth.startsWith('Bearer ')) {
+    return res.status(401).json({ error: 'Missing Authorization: Bearer agent token.' });
+  }
+  const token = auth.slice('Bearer '.length).trim();
+  if (!token || !safeTokenEquals(token, AGENT_API_TOKEN)) {
+    return res.status(401).json({ error: 'Invalid agent token.' });
+  }
+  return next();
+}
+
+function getFreshAgentSnapshot(instanceId) {
+  const snap = agentSnapshots.get(instanceId);
+  if (!snap) return null;
+  if (Date.now() - snap.receivedAtMs > AGENT_TTL_MS) {
+    agentSnapshots.delete(instanceId);
+    return null;
+  }
+  return snap;
 }
 
 function probeTcpPort(host, port, timeoutMs = 1500) {
@@ -182,13 +251,15 @@ async function formatRegisteredHost(host) {
     ? await probeTcpPort(host.hostAddress, probePort)
     : false;
 
-  // Never fabricate live CPU/RAM/disk usage; pass null unless the host supplies real readings.
+  // Never fabricate live CPU/RAM/disk usage; merge only fresh real telemetry from windows-host-agent.ps1.
   const hw = host.hardware || {};
+  const snap = getFreshAgentSnapshot(host.id);
+  const agentHw = snap?.hardware || {};
   return {
     id: host.id,
     name: sanitizeText(host.name || 'Windows Cloud PC', 64),
     windowsVersion: VALID_WINDOWS.has(host.windowsVersion) ? host.windowsVersion : 'windows_11',
-    state: isReachable ? 'running' : 'stopped',
+    state: isReachable || snap ? 'running' : 'stopped',
     region: sanitizeText(host.region || 'Registered Host', 48),
     hostAddress: host.hostAddress || '',
     rdpPort,
@@ -197,25 +268,52 @@ async function formatRegisteredHost(host) {
     protocol,
     sessionUrl: host.sessionUrl || '',
     moonlightUuid: sanitizeText(host.moonlightUuid || '', 80),
-    steamInstalled: Boolean(host.steamInstalled),
+    steamInstalled: snap ? snap.installedApps.includes('steam') : Boolean(host.steamInstalled),
+    agentOnline: Boolean(snap),
+    installedApps: snap ? snap.installedApps : [],
     hardware: {
-      cpuCores: clampInt(hw.cpuCores, 0, 0, 512),
+      cpuCores: clampInt(agentHw.cpuCores ?? hw.cpuCores, 0, 0, 512),
       cpuUsagePercent:
-        typeof hw.cpuUsagePercent === 'number' ? Math.round(hw.cpuUsagePercent) : null,
-      ramTotalGb: clampInt(hw.ramTotalGb, 0, 0, 2048),
-      ramUsedGb: typeof hw.ramUsedGb === 'number' ? Number(hw.ramUsedGb.toFixed(1)) : null,
-      gpuModel: sanitizeText(hw.gpuModel || 'Not reported', 80),
-      gpuVramGb: typeof hw.gpuVramGb === 'number' ? Math.round(hw.gpuVramGb) : null,
-      storageTotalGb: clampInt(hw.storageTotalGb, 0, 0, 65536),
+        typeof agentHw.cpuUsagePercent === 'number'
+          ? Math.round(agentHw.cpuUsagePercent)
+          : typeof hw.cpuUsagePercent === 'number'
+            ? Math.round(hw.cpuUsagePercent)
+            : null,
+      ramTotalGb: clampInt(agentHw.ramTotalGb ?? hw.ramTotalGb, 0, 0, 2048),
+      ramUsedGb:
+        typeof agentHw.ramUsedGb === 'number'
+          ? Number(agentHw.ramUsedGb.toFixed(1))
+          : typeof hw.ramUsedGb === 'number'
+            ? Number(hw.ramUsedGb.toFixed(1))
+            : null,
+      gpuModel: sanitizeText(agentHw.gpuModel || hw.gpuModel || 'Not reported', 80),
+      gpuVramGb:
+        typeof agentHw.gpuVramGb === 'number'
+          ? Math.round(agentHw.gpuVramGb)
+          : typeof hw.gpuVramGb === 'number'
+            ? Math.round(hw.gpuVramGb)
+            : null,
+      storageTotalGb: clampInt(agentHw.storageTotalGb ?? hw.storageTotalGb, 0, 0, 65536),
       storageUsedGb:
-        typeof hw.storageUsedGb === 'number' ? Number(hw.storageUsedGb.toFixed(1)) : null,
+        typeof agentHw.storageUsedGb === 'number'
+          ? Number(agentHw.storageUsedGb.toFixed(1))
+          : typeof hw.storageUsedGb === 'number'
+            ? Number(hw.storageUsedGb.toFixed(1))
+            : null,
       persistentStorage: hw.persistentStorage !== false,
-      bandwidthMbps: clampInt(hw.bandwidthMbps, 0, 0, 10000)
+      bandwidthMbps: clampInt(hw.bandwidthMbps, 0, 0, 10000),
+      internetSpeedMbps:
+        typeof agentHw.internetSpeedMbps === 'number'
+          ? Number(agentHw.internetSpeedMbps.toFixed(1))
+          : null,
+      streamFps: typeof agentHw.streamFps === 'number' ? Math.round(agentHw.streamFps) : null,
+      streamResolution: agentHw.streamResolution ? sanitizeText(agentHw.streamResolution, 32) : null,
+      latencyMs: typeof agentHw.latencyMs === 'number' ? Math.round(agentHw.latencyMs) : null
     },
     supportsClipboard: protocol === 'rdp' || protocol === 'nice_dcv',
     supportsFileTransfer: protocol === 'rdp' || protocol === 'nice_dcv',
     supportsAudio: true,
-    updatedAt: new Date().toISOString()
+    updatedAt: snap ? new Date(snap.receivedAtMs).toISOString() : new Date().toISOString()
   };
 }
 
@@ -270,6 +368,9 @@ function formatEc2Instance(inst) {
   const ramGb = clampInt(tagValue(inst, 'PlayVerseRamGb'), 0, 0, 2048);
   const storageGb = clampInt(tagValue(inst, 'PlayVerseStorageGb'), 0, 0, 65536);
 
+  const snap = getFreshAgentSnapshot(inst.InstanceId);
+  const agentHw = snap?.hardware || {};
+
   return {
     id: inst.InstanceId,
     name: tagValue(inst, 'Name') || inst.InstanceId,
@@ -283,23 +384,29 @@ function formatEc2Instance(inst) {
     protocol,
     sessionUrl: tagValue(inst, 'PlayVerseSessionUrl') || '',
     moonlightUuid: tagValue(inst, 'PlayVerseMoonlightUuid') || '',
-    steamInstalled: tagValue(inst, 'PlayVerseSteam') !== 'false',
+    steamInstalled: snap ? snap.installedApps.includes('steam') : tagValue(inst, 'PlayVerseSteam') !== 'false',
+    agentOnline: Boolean(snap),
+    installedApps: snap ? snap.installedApps : [],
     hardware: {
-      cpuCores,
-      cpuUsagePercent: null,
-      ramTotalGb: ramGb,
-      ramUsedGb: null,
-      gpuModel: tagValue(inst, 'PlayVerseGpu') || inst.InstanceType || 'AWS EC2 Instance',
-      gpuVramGb: null,
-      storageTotalGb: storageGb,
-      storageUsedGb: null,
+      cpuCores: clampInt(agentHw.cpuCores ?? cpuCores, 0, 0, 512),
+      cpuUsagePercent: typeof agentHw.cpuUsagePercent === 'number' ? Math.round(agentHw.cpuUsagePercent) : null,
+      ramTotalGb: clampInt(agentHw.ramTotalGb ?? ramGb, 0, 0, 2048),
+      ramUsedGb: typeof agentHw.ramUsedGb === 'number' ? Number(agentHw.ramUsedGb.toFixed(1)) : null,
+      gpuModel: sanitizeText(agentHw.gpuModel || tagValue(inst, 'PlayVerseGpu') || inst.InstanceType || 'AWS EC2 Instance', 80),
+      gpuVramGb: typeof agentHw.gpuVramGb === 'number' ? Math.round(agentHw.gpuVramGb) : null,
+      storageTotalGb: clampInt(agentHw.storageTotalGb ?? storageGb, 0, 0, 65536),
+      storageUsedGb: typeof agentHw.storageUsedGb === 'number' ? Number(agentHw.storageUsedGb.toFixed(1)) : null,
       persistentStorage: true,
-      bandwidthMbps: clampInt(tagValue(inst, 'PlayVerseBandwidthMbps'), 0, 0, 10000)
+      bandwidthMbps: clampInt(tagValue(inst, 'PlayVerseBandwidthMbps'), 0, 0, 10000),
+      internetSpeedMbps: typeof agentHw.internetSpeedMbps === 'number' ? Number(agentHw.internetSpeedMbps.toFixed(1)) : null,
+      streamFps: typeof agentHw.streamFps === 'number' ? Math.round(agentHw.streamFps) : null,
+      streamResolution: agentHw.streamResolution ? sanitizeText(agentHw.streamResolution, 32) : null,
+      latencyMs: typeof agentHw.latencyMs === 'number' ? Math.round(agentHw.latencyMs) : null
     },
     supportsClipboard: protocol === 'rdp' || protocol === 'nice_dcv',
     supportsFileTransfer: protocol === 'rdp' || protocol === 'nice_dcv',
     supportsAudio: true,
-    updatedAt: new Date().toISOString()
+    updatedAt: snap ? new Date(snap.receivedAtMs).toISOString() : new Date().toISOString()
   };
 }
 
@@ -322,7 +429,85 @@ app.get('/health', (_req, res) => {
     provider: CLOUD_PROVIDER,
     configured: CLOUD_PROVIDER === 'registered_hosts' || CLOUD_PROVIDER === 'aws',
     authConfigured: Boolean(BACKEND_API_TOKEN),
+    agentAuthConfigured: Boolean(AGENT_API_TOKEN),
     timestamp: new Date().toISOString()
+  });
+});
+
+// --- Real Windows Host Telemetry Agent heartbeat (separate AGENT_API_TOKEN) ---
+app.post('/api/cloudpc/agent/heartbeat', requireAgentAuth, (req, res) => {
+  const body = req.body || {};
+  const instanceId = sanitizeText(body.instanceId || '', 64);
+  if (!INSTANCE_ID_RE.test(instanceId)) {
+    return res.status(400).json({ error: 'Invalid or missing instanceId.' });
+  }
+  const hw = body.hardware || {};
+  const installedApps = Array.isArray(body.installedApps)
+    ? body.installedApps
+        .map((id) => sanitizeText(id, 40).toLowerCase())
+        .filter((id) => Boolean(ALLOWLISTED_APPS[id]) || id === 'office' || id === 'photoshop' || id === 'minecraft' || id === 'gta_v' || id === 'forza_horizon')
+    : [];
+
+  agentSnapshots.set(instanceId, {
+    receivedAtMs: Date.now(),
+    installedApps: Array.from(new Set(installedApps)),
+    hardware: {
+      cpuCores: typeof hw.cpuCores === 'number' ? clampInt(hw.cpuCores, 0, 0, 512) : undefined,
+      cpuUsagePercent: typeof hw.cpuUsagePercent === 'number' ? Math.min(100, Math.max(0, hw.cpuUsagePercent)) : null,
+      ramTotalGb: typeof hw.ramTotalGb === 'number' ? clampInt(hw.ramTotalGb, 0, 0, 2048) : undefined,
+      ramUsedGb: typeof hw.ramUsedGb === 'number' ? Math.max(0, hw.ramUsedGb) : null,
+      gpuModel: hw.gpuModel ? sanitizeText(hw.gpuModel, 80) : undefined,
+      gpuVramGb: typeof hw.gpuVramGb === 'number' ? Math.max(0, hw.gpuVramGb) : null,
+      storageTotalGb: typeof hw.storageTotalGb === 'number' ? clampInt(hw.storageTotalGb, 0, 0, 65536) : undefined,
+      storageUsedGb: typeof hw.storageUsedGb === 'number' ? Math.max(0, hw.storageUsedGb) : null,
+      internetSpeedMbps: typeof hw.internetSpeedMbps === 'number' ? Math.max(0, hw.internetSpeedMbps) : null,
+      streamFps: typeof hw.streamFps === 'number' ? Math.max(0, hw.streamFps) : null,
+      streamResolution: hw.streamResolution ? sanitizeText(hw.streamResolution, 32) : null,
+      latencyMs: typeof hw.latencyMs === 'number' ? Math.max(0, hw.latencyMs) : null
+    }
+  });
+
+  const queued = pendingInstalls.get(instanceId) || [];
+  pendingInstalls.set(instanceId, []);
+  return res.json({
+    ok: true,
+    installTasks: queued.map((appId) => ({
+      appId,
+      wingetId: ALLOWLISTED_APPS[appId].wingetId,
+      label: ALLOWLISTED_APPS[appId].label
+    }))
+  });
+});
+
+// --- Allow-listed remote software install queue ---
+app.post('/api/cloudpc/instances/:id/install', requireBearerAuth, (req, res) => {
+  if (!ensureConfigured(res)) return;
+  const { id } = req.params;
+  if (!INSTANCE_ID_RE.test(id)) {
+    return res.status(400).json({ error: 'Invalid instance ID.' });
+  }
+  const appId = sanitizeText(req.body?.appId || '', 40).toLowerCase();
+  const spec = ALLOWLISTED_APPS[appId];
+  if (!spec) {
+    return res.status(400).json({
+      error: `App "${appId}" is not in the safe winget allow-list. Supported: ${Object.keys(ALLOWLISTED_APPS).join(', ')}.`
+    });
+  }
+  const snap = getFreshAgentSnapshot(id);
+  if (!snap) {
+    return res.status(409).json({
+      error: `Windows host agent is not reporting for "${id}". Run windows-host-agent.ps1 on your PC, or run: winget install ${spec.wingetId}`
+    });
+  }
+  const list = pendingInstalls.get(id) || [];
+  if (!list.includes(appId)) list.push(appId);
+  pendingInstalls.set(id, list);
+  return res.status(202).json({
+    queued: true,
+    appId,
+    wingetId: spec.wingetId,
+    label: spec.label,
+    message: `Queued ${spec.label} installation on ${id}. The Windows agent will install it on the next heartbeat.`
   });
 });
 

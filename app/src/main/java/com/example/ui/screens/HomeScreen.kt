@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.PhoneIphone
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -105,6 +106,9 @@ fun HomeScreen(
     onOpenOpenNow: () -> Unit = {},
     onOpenNvidiaPcHost: () -> Unit = {},
     onOpenRealCloudPc: () -> Unit = {},
+    onOpenNewCloudPc: () -> Unit = {},
+    onOpenCustomRom: () -> Unit = {},
+    onOpenIphone16CloudOs: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
     onPlayOnGeForceNow: (GameEntity) -> Unit = onGameClick,
     modifier: Modifier = Modifier
@@ -432,6 +436,158 @@ fun HomeScreen(
                                 maxLines = 1
                             )
                         }
+                    }
+                }
+            }
+        }
+
+        // Full-Width CUSTOM ROM Launcher Card (iPhone 15/16 Pro Max + Samsung S23/S26 Ultra)
+        item {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable(onClick = onOpenCustomRom)
+                    .testTag("open_custom_rom_card"),
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFF141126),
+                border = BorderStroke(
+                    1.2.dp,
+                    Brush.horizontalGradient(listOf(Color(0xFFE09F67), Color(0xFF8B5CF6)))
+                )
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color(0xFF231712), Color(0xFF18142C), Color(0xFF0E162B))
+                            )
+                        )
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                Brush.linearGradient(listOf(Color(0xFFE09F67), Color(0xFF8B5CF6)))
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.TouchApp,
+                            contentDescription = "Custom ROM Studio",
+                            tint = Color.White,
+                            modifier = Modifier.size(23.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "CUSTOM ROM • iPhone 15/16 & Samsung S26/S23",
+                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold),
+                            color = Color(0xFFF5CCA0),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Control Menu, AssistiveTouch, Edge Panel & Cloud Games",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFC4B5FD),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = Color(0xFF8B5CF6)
+                    ) {
+                        Text(
+                            text = "BOOT",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Dedicated Separate Product Option: iPhone 16 Cloud OS (AOSP + CameraX + Redroid)
+        item {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable(onClick = onOpenIphone16CloudOs)
+                    .testTag("open_iphone_16_cloud_os_card"),
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFF0A1424),
+                border = BorderStroke(
+                    1.3.dp,
+                    Brush.horizontalGradient(listOf(Color(0xFF0A84FF), Color(0xFF30D158)))
+                )
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color(0xFF091A34), Color(0xFF0C1829), Color(0xFF0A2118))
+                            )
+                        )
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                Brush.linearGradient(listOf(Color(0xFF0A84FF), Color(0xFF30D158)))
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PhoneIphone,
+                            contentDescription = "iPhone 16 Cloud OS",
+                            tint = Color.White,
+                            modifier = Modifier.size(23.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "iPhone 16 Cloud OS",
+                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.ExtraBold),
+                            color = Color(0xFFE0F2FE),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Android AOSP Cloud OS • CameraX, Photo Editor, 15 Real Settings & Sessions",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFF93C5FD),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = Color(0xFF0A84FF)
+                    ) {
+                        Text(
+                            text = "LAUNCH",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
                     }
                 }
             }
@@ -805,13 +961,13 @@ fun HomeScreen(
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "REAL CLOUD PC",
+                            text = "CLOUD PC",
                             style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp, fontWeight = FontWeight.ExtraBold),
                             color = Color(0xFF93C5FD),
                             maxLines = 1
                         )
                         Text(
-                            text = "Windows 10/11 VM • RDP, NICE DCV, Parsec & Steam",
+                            text = "Windows Desktop • Apps, Coding, Media, Gaming & Steam",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFFC4B5FD),
                             maxLines = 1,
@@ -822,6 +978,66 @@ fun HomeScreen(
                         imageVector = Icons.Rounded.PlayArrow,
                         contentDescription = "Open Real Cloud PC",
                         tint = Color(0xFFC4B5FD),
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+        }
+
+        // Independent New Cloud PC (Windows 11 Setup & Desktop) Card
+        item {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(onClick = onOpenNewCloudPc)
+                    .testTag("open_new_cloud_pc_card"),
+                shape = RoundedCornerShape(14.dp),
+                color = Color(0xFF0A1228),
+                border = BorderStroke(
+                    1.2.dp,
+                    Brush.linearGradient(listOf(Color(0xFF38BDF8), Color(0xFF6366F1)))
+                )
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Brush.linearGradient(listOf(Color(0xFF38BDF8), Color(0xFF6366F1)))),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Computer,
+                            contentDescription = "New Cloud PC",
+                            tint = Color.White,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "New Cloud PC",
+                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.ExtraBold),
+                            color = Color(0xFF7DD3FC),
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "Windows 11/10 First-Time Setup • Full Desktop & Remote PC",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFA5B4FC),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = "Open New Cloud PC",
+                        tint = Color(0xFF7DD3FC),
                         modifier = Modifier.size(22.dp)
                     )
                 }

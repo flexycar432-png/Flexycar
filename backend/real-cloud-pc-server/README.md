@@ -58,7 +58,9 @@ Create `hosts.json` in this directory (replace with your real Tailscale/VPS host
   }
 ]
 ```
-`server.js` actively TCP-probes the host's port (`47989` for Moonlight/Sunshine, `3389` for RDP, `8443` for NICE DCV) to report real `running` / `stopped` status. Live CPU/RAM/storage utilization stays `null` unless your host reports real readings.
+`server.js` actively TCP-probes the host's port (`47989` for Moonlight/Sunshine, `3389` for RDP, `8443` for NICE DCV) to report real `running` / `stopped` status. Live CPU/RAM/storage utilization and streaming telemetry (`internetSpeedMbps`, `streamFps`, `streamResolution`, `latencyMs`) stay `null` unless your host reports real readings.
+
+For gaming, coding, and media software on your licensed Windows 10/11 PC, install Steam, Chrome, VS Code, Visual Studio, Office, DaVinci Resolve, VLC, or FFmpeg directly on the Windows machine (e.g., via `winget`). Play Verse's **CLOUD PC** workspace launches your real remote session and copies commands cleanly.
 
 ## 2. Run as a Service & Enable HTTPS
 Create `/etc/systemd/system/playverse-cloudpc.service`:
@@ -106,11 +108,37 @@ sudo certbot --nginx -d cloudpc.yourdomain.com
 - Keep `BACKEND_API_TOKEN` private; rotate it if compromised.
 - For multi-user cloud hosting, add per-user JWT/OAuth identity checks and AWS security-group isolation per session.
 
-## 4. Connect Play Verse Android App
-1. Open **Play Verse → Cloud PC** tab (or the **REAL CLOUD PC** card on Home).
+## 4. Real Windows Telemetry & Safe Installer Agent
+On your licensed Windows 10/11 PC (or AWS GPU Windows VM), run `windows-host-agent.ps1` to push **real** CPU, RAM, GPU/VRAM (`nvidia-smi`), SSD usage, and installed app detection every 20s, and to process allow-listed `winget` install requests:
+```powershell
+$env:CLOUDPC_BACKEND_URL = "https://cloudpc.yourdomain.com"
+$env:CLOUDPC_INSTANCE_ID = "home-win11-rtx"
+$env:AGENT_API_TOKEN     = "<same AGENT_API_TOKEN from backend .env>"
+.\windows-host-agent.ps1
+```
+
+## 5. Docker Compose & Hardened Nginx TLS
+```bash
+docker compose -f deploy/docker-compose.yml up -d --build
+sudo cp deploy/nginx-cloudpc.conf /etc/nginx/sites-available/cloudpc.yourdomain.com
+sudo ln -s /etc/nginx/sites-available/cloudpc.yourdomain.com /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d cloudpc.yourdomain.com
+```
+
+## 6. Terraform AWS GPU Windows Infrastructure (Optional)
+Edit `infra/terraform-aws/` variables (never set `allowed_client_cidr` to `0.0.0.0/0`), supply your licensed Windows AMI ID (`windows_ami_id`), then run:
+```bash
+cd infra/terraform-aws
+terraform init
+terraform plan -var="vpc_id=vpc-..." -var="subnet_id=subnet-..." -var="availability_zone=ap-south-1a" -var="allowed_client_cidr=YOUR_IP/32" -var="key_pair_name=YOUR_KEY"
+```
+
+## 7. Connect Play Verse Android App
+1. Open **Play Verse → Cloud PC** tab (or the **CLOUD PC** card on Home).
 2. Tap **Configure Backend**.
 3. Enter `https://cloudpc.yourdomain.com` and your `BACKEND_API_TOKEN`.
-4. Tap **Save & Refresh** — your real Windows 10/11 PCs load with real status, protocol launchers (**Microsoft RDP**, **Moonlight/Sunshine**, **NICE DCV**, **Parsec**), and **Steam** launch support.
+4. Tap **Save & Connect** — your real Windows 10/11 PCs load with live telemetry, installed software status, safe remote installs, protocol launchers (**Microsoft RDP**, **Moonlight/Sunshine**, **NICE DCV**, **Parsec**), and **Steam** support.
 
 ## Costs Note
 - **Oracle Cloud Always Free / your own PC + Tailscale**: $0/month (electricity & ISP only).

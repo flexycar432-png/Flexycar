@@ -1,0 +1,24 @@
+[
+  {
+    "id": "home-win11-rtx",
+    "name": "My Windows 11 Gaming PC",
+    "windowsVersion": "windows_11",
+    "region": "Tailscale",
+    "hostAddress": "100.x.y.z",
+    "rdpPort": 3389,
+    "sunshinePort": 47989,
+    "username": "YourWindowsUser",
+    "protocol": "moonlight",
+    "moonlightUuid": "",
+    "steamInstalled": true,
+    "hardware": {
+      "cpuCores": 8,
+      "ramTotalGb": 32,
+      "gpuModel": "NVIDIA GeForce RTX",
+      "gpuVramGb": 12,
+      "storageTotalGb": 1000,
+      "persistentStorage": true,
+      "bandwidthMbps": 100
+    }
+  }
+]

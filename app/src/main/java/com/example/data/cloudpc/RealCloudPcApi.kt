@@ -114,6 +114,24 @@ class RealCloudPcApi {
         }
     }
 
+    suspend fun requestAppInstall(
+        config: RealCloudPcBackendConfig,
+        instanceId: String,
+        appId: String
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val url = "${config.baseUrl.trimEnd('/')}/api/cloudpc/instances/$instanceId/install"
+            val payload = JSONObject().put("appId", appId)
+            val request = buildBaseRequest(url, config)
+                .post(payload.toString().toRequestBody(jsonMediaType))
+                .build()
+            executeJson(request) { body ->
+                val obj = JSONObject(body)
+                obj.optString("message").ifBlank { "Install queued on remote Windows PC." }
+            }
+        }
+    }
+
     private fun buildBaseRequest(url: String, config: RealCloudPcBackendConfig): Request.Builder {
         val builder = Request.Builder()
             .url(url)
@@ -166,12 +184,26 @@ class RealCloudPcApi {
                 storageTotalGb = hw.optInt("storageTotalGb", 0),
                 storageUsedGb = if (hw.has("storageUsedGb") && !hw.isNull("storageUsedGb")) hw.optDouble("storageUsedGb").toFloat() else null,
                 persistentStorage = hw.optBoolean("persistentStorage", true),
-                bandwidthMbps = hw.optInt("bandwidthMbps", 0)
+                bandwidthMbps = hw.optInt("bandwidthMbps", 0),
+                internetSpeedMbps = if (hw.has("internetSpeedMbps") && !hw.isNull("internetSpeedMbps")) hw.optDouble("internetSpeedMbps").toFloat() else null,
+                streamFps = if (hw.has("streamFps") && !hw.isNull("streamFps")) hw.optInt("streamFps") else null,
+                streamResolution = if (hw.has("streamResolution") && !hw.isNull("streamResolution")) hw.optString("streamResolution").ifBlank { null } else null,
+                latencyMs = if (hw.has("latencyMs") && !hw.isNull("latencyMs")) hw.optInt("latencyMs") else null
             ),
             supportsClipboard = obj.optBoolean("supportsClipboard", true),
             supportsFileTransfer = obj.optBoolean("supportsFileTransfer", true),
             supportsAudio = obj.optBoolean("supportsAudio", true),
-            lastUpdatedLabel = obj.optString("updatedAt")
+            lastUpdatedLabel = obj.optString("updatedAt"),
+            agentOnline = obj.optBoolean("agentOnline", false),
+            installedApps = buildList {
+                val arr = obj.optJSONArray("installedApps")
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        val id = arr.optString(i).trim()
+                        if (id.isNotEmpty()) add(id)
+                    }
+                }
+            }
         )
     }
 }

@@ -328,30 +328,51 @@ internal fun IPhoneSettingsApp(
                 }
             }
 
-            IosSettingsPage.ABOUT -> LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                item {
-                    IosSectionCard(card) {
-                        IosKeyValueRow("Name", iosPrefs.deviceName, fg, sub) { nameDraft = iosPrefs.deviceName; showEditName = true }
-                        IosKeyValueRow("iOS Version", IosDemoSpecs.IOS_VERSION, fg, sub)
-                        IosKeyValueRow("Model Name", "${IosDemoSpecs.MODEL_NAME} (Demo)", fg, sub)
-                        IosKeyValueRow("Model Number", IosDemoSpecs.MODEL_NUMBER, fg, sub)
-                        IosKeyValueRow("Serial Number", IosDemoSpecs.SERIAL_NUMBER, fg, sub)
-                    }
+            IosSettingsPage.ABOUT -> {
+                val activeProf = iosPrefs.activeProfile
+                val capacityStr = when (activeProf) {
+                    CloudPhoneProfile.IPHONE_16_PRO_MAX -> "1 TB"
+                    CloudPhoneProfile.IPHONE_15_PRO_MAX -> "512 GB"
+                    else -> "512 GB"
                 }
-                item {
-                    IosSectionCard(card) {
-                        IosKeyValueRow("Capacity", "512 GB", fg, sub)
-                        IosKeyValueRow("Available", "%.1f GB".format(IosDemoSpecs.availableGb(iosPrefs.demoCacheGb)), fg, sub)
-                        IosKeyValueRow("Memory", IosDemoSpecs.RAM_LABEL, fg, sub)
-                        IosKeyValueRow("Chip", IosDemoSpecs.CHIP_NAME, fg, sub)
-                        IosKeyValueRow("Display", IosDemoSpecs.DISPLAY_SPEC, fg, sub)
-                        IosKeyValueRow("Carrier", IosDemoSpecs.CARRIER_NAME, fg, sub)
-                        IosKeyValueRow("Games Ready", "$gamesCount Titles", fg, sub)
-                    }
+                val chipStr = when (activeProf) {
+                    CloudPhoneProfile.IPHONE_15_PRO_MAX -> "Apple A17 Pro • 6-Core"
+                    CloudPhoneProfile.IPHONE_16_PRO_MAX -> "Apple A18 Pro • 6-Core"
+                    else -> IosDemoSpecs.CHIP_NAME
                 }
+                val ramStr = when (activeProf) {
+                    CloudPhoneProfile.IPHONE_15_PRO_MAX, CloudPhoneProfile.IPHONE_16_PRO_MAX -> "8 GB Unified"
+                    else -> IosDemoSpecs.RAM_LABEL
+                }
+                val modelNum = when (activeProf) {
+                    CloudPhoneProfile.IPHONE_15_PRO_MAX -> "MU683LL/A"
+                    CloudPhoneProfile.IPHONE_16_PRO_MAX -> "MYWV3LL/A"
+                    else -> IosDemoSpecs.MODEL_NUMBER
+                }
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item {
+                        IosSectionCard(card) {
+                            IosKeyValueRow("Name", iosPrefs.deviceName, fg, sub) { nameDraft = iosPrefs.deviceName; showEditName = true }
+                            IosKeyValueRow("iOS Version", activeProf.osLabel, fg, sub)
+                            IosKeyValueRow("Model Name", "${activeProf.displayName} (ROM)", fg, sub)
+                            IosKeyValueRow("Model Number", modelNum, fg, sub)
+                            IosKeyValueRow("Serial Number", IosDemoSpecs.SERIAL_NUMBER, fg, sub)
+                        }
+                    }
+                    item {
+                        IosSectionCard(card) {
+                            IosKeyValueRow("Capacity", capacityStr, fg, sub)
+                            IosKeyValueRow("Available", "%.1f GB".format(IosDemoSpecs.availableGb(iosPrefs.demoCacheGb)), fg, sub)
+                            IosKeyValueRow("Memory", ramStr, fg, sub)
+                            IosKeyValueRow("Chip", chipStr, fg, sub)
+                            IosKeyValueRow("Display", IosDemoSpecs.DISPLAY_SPEC, fg, sub)
+                            IosKeyValueRow("Carrier", IosDemoSpecs.CARRIER_NAME, fg, sub)
+                            IosKeyValueRow("Games Ready", "$gamesCount Titles", fg, sub)
+                        }
+                    }
                 item {
                     IosSectionCard(card) {
                         IosKeyValueRow("Real Device", "${Build.MANUFACTURER} ${Build.MODEL}", fg, sub)
@@ -360,8 +381,9 @@ internal fun IPhoneSettingsApp(
                     }
                 }
                 item {
-                    Text("Honest Note: This screen gives you an iPhone 18 Pro style UI and real Android controls (brightness slider, volume, flashlight, Wi-Fi/Bluetooth/Display/Sound settings). Apple iOS cannot run natively on Android hardware.", color = sub, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp))
+                    Text("Honest Note: This screen gives you an iPhone Custom ROM UI and real Android controls (brightness slider, volume, flashlight, AssistiveTouch, Wi-Fi/Bluetooth/Display/Sound settings). Apple iOS cannot run natively on Android hardware.", color = sub, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp))
                 }
+            }
             }
 
             IosSettingsPage.SOFTWARE_UPDATE -> {

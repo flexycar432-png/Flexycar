@@ -32,6 +32,22 @@ internal enum class CloudPhoneProfile(
     val accentHex: Long,
     val showDynamicIsland: Boolean
 ) {
+    IPHONE_15_PRO_MAX(
+        shortLabel = "iPhone 15 Pro Max",
+        displayName = "iPhone 15 Pro Max",
+        osLabel = "iOS 18.4 (ROM)",
+        specLine = "A17 Pro • 8 GB RAM • 512 GB",
+        accentHex = 0xFF60A5FA,
+        showDynamicIsland = true
+    ),
+    IPHONE_16_PRO_MAX(
+        shortLabel = "iPhone 16 Pro Max",
+        displayName = "iPhone 16 Pro Max",
+        osLabel = "iOS 18.4 (ROM)",
+        specLine = "A18 Pro • 8 GB RAM • 1 TB",
+        accentHex = 0xFFE09F67,
+        showDynamicIsland = true
+    ),
     IPHONE_18_PRO(
         shortLabel = "iPhone 18 Pro",
         displayName = "iPhone 18 Pro",
@@ -153,7 +169,8 @@ internal data class IosDemoPrefs(
     val swipeDownCcEnabled: Boolean = true,
     val showFlashlightInCc: Boolean = true,
     val showMediaInCc: Boolean = true,
-    val activeProfile: CloudPhoneProfile = CloudPhoneProfile.IPHONE_18_PRO
+    val assistiveTouchEnabled: Boolean = true,
+    val activeProfile: CloudPhoneProfile = CloudPhoneProfile.IPHONE_16_PRO_MAX
 )
 
 internal fun loadIosDemoPrefs(sp: SharedPreferences): IosDemoPrefs {
@@ -205,6 +222,7 @@ internal fun loadIosDemoPrefs(sp: SharedPreferences): IosDemoPrefs {
         swipeDownCcEnabled = sp.getBoolean("swipeDownCcEnabled", true),
         showFlashlightInCc = sp.getBoolean("showFlashlightInCc", true),
         showMediaInCc = sp.getBoolean("showMediaInCc", true),
+        assistiveTouchEnabled = sp.getBoolean("assistiveTouchEnabled", true),
         activeProfile = prof
     )
 }
@@ -254,6 +272,7 @@ internal fun saveIosDemoPrefs(sp: SharedPreferences, next: IosDemoPrefs) {
         .putBoolean("swipeDownCcEnabled", next.swipeDownCcEnabled)
         .putBoolean("showFlashlightInCc", next.showFlashlightInCc)
         .putBoolean("showMediaInCc", next.showMediaInCc)
+        .putBoolean("assistiveTouchEnabled", next.assistiveTouchEnabled)
         .putString("activeProfile", next.activeProfile.name)
         .apply()
 }

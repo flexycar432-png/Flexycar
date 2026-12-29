@@ -910,6 +910,16 @@ private fun SocialOAuthWebDialog(
     onDismiss: () -> Unit
 ) {
     var handleDraft by remember { mutableStateOf("") }
+    var dialogWebViewRef by remember { mutableStateOf<WebView?>(null) }
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching {
+                dialogWebViewRef?.stopLoading()
+                dialogWebViewRef?.destroy()
+            }
+            dialogWebViewRef = null
+        }
+    }
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -962,8 +972,19 @@ private fun SocialOAuthWebDialog(
                                 override fun shouldOverrideUrlLoading(
                                     view: WebView?,
                                     request: WebResourceRequest?
-                                ): Boolean = false
+                                ): Boolean {
+                                    val scheme = request?.url?.scheme?.lowercase().orEmpty()
+                                    return scheme != "http" && scheme != "https"
+                                }
+
+                                override fun onRenderProcessGone(
+                                    view: WebView?,
+                                    detail: android.webkit.RenderProcessGoneDetail?
+                                ): Boolean {
+                                    return true
+                                }
                             }
+                            dialogWebViewRef = this
                             loadUrl(provider.loginUrl)
                         }
                     }

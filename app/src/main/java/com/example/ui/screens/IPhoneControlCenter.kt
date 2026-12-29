@@ -53,7 +53,9 @@ import androidx.compose.material.icons.rounded.SignalCellularAlt
 import androidx.compose.material.icons.rounded.SignalWifi4Bar
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.VolumeMute
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.VolumeUp
@@ -282,6 +284,7 @@ internal fun IPhoneControlCenterOverlay(
     onOpenSettings: () -> Unit,
     onExitPhone: () -> Unit,
     onDismiss: () -> Unit,
+    onSwitchToSamsungRom: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var mediaPlaying by remember { mutableStateOf(false) }
@@ -747,6 +750,27 @@ internal fun IPhoneControlCenterOverlay(
                     modifier = Modifier.weight(1f),
                     onClick = onOpenGames
                 )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                IosCcWideAction(
+                    icon = Icons.Rounded.TouchApp,
+                    label = if (iosPrefs.assistiveTouchEnabled) "AssistiveTouch: ON" else "AssistiveTouch: OFF",
+                    accent = if (iosPrefs.assistiveTouchEnabled) Color(0xFF30D158) else Color(0xFF8E8E93),
+                    modifier = Modifier.weight(1f),
+                    onClick = { onUpdatePrefs(iosPrefs.copy(assistiveTouchEnabled = !iosPrefs.assistiveTouchEnabled)) }
+                )
+                if (onSwitchToSamsungRom != null) {
+                    IosCcWideAction(
+                        icon = Icons.Rounded.SwapHoriz,
+                        label = "Samsung S26 ROM",
+                        accent = Color(0xFF8B5CF6),
+                        modifier = Modifier.weight(1f),
+                        onClick = onSwitchToSamsungRom
+                    )
+                }
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),

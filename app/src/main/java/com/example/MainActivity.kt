@@ -80,6 +80,7 @@ import com.example.data.launch.RealCloudServerCatalog
 import com.example.data.model.GamingMode
 import com.example.data.model.StreamQuality
 import com.example.ui.PlayVerseViewModel
+import com.example.ui.CloudPcWorkspaceViewModel
 import com.example.ui.RealCloudPcViewModel
 import com.example.ui.UiEvent
 import com.example.ui.components.MissingCompanionAppDialog
@@ -87,6 +88,7 @@ import com.example.ui.components.PlayVerseEmblem
 import com.example.ui.screens.CloudPcScreen
 import com.example.ui.screens.CloudPhoneScreen
 import com.example.ui.screens.CloudWebPlayerScreen
+import com.example.ui.screens.CustomRomHubScreen
 import com.example.ui.screens.DemoStreamHudScreen
 import com.example.ui.screens.GameDetailsScreen
 import com.example.ui.screens.GameHubEmulatorScreen
@@ -95,10 +97,14 @@ import com.example.ui.screens.LibraryScreen
 import com.example.ui.screens.NvidiaPcHostScreen
 import com.example.ui.screens.PremiumScreen
 import com.example.ui.screens.ProfileScreen
+import com.example.ui.screens.NewCloudPcScreen
 import com.example.ui.screens.RealCloudPcScreen
+import com.example.ui.screens.SamsungDeviceModel
+import com.example.ui.screens.SamsungOneUiRomScreen
 import com.example.ui.screens.SplashScreen
 import com.example.ui.screens.ThreeACloudScreen
 import com.example.ui.screens.WelcomeLoginScreen
+import com.example.ui.cloudos.IPhone16CloudOsScreen
 import com.example.ui.theme.PlayVerseTheme
 
 private object Routes {
@@ -107,16 +113,23 @@ private object Routes {
     const val PREMIUM = "premium"
     const val PROFILE = "profile"
     const val CLOUD_PHONE = "cloud_phone"
+    const val CUSTOM_ROM = "custom_rom"
+    const val IPHONE_16_CLOUD_OS = "iphone_16_cloud_os"
+    const val IPHONE_CUSTOM_ROM = "iphone_custom_rom?profile={profile}"
+    const val SAMSUNG_ROM = "samsung_rom?model={model}"
     const val CLOUD_PC = "cloud_pc"
     const val GAMEHUB_DESKTOP = "gamehub_desktop"
     const val GAMEHUB_EMULATOR = "gamehub_emulator"
     const val THREE_A_CLOUD = "three_a_cloud"
     const val NVIDIA_PC_HOST = "nvidia_pc_host"
     const val REAL_CLOUD_PC = "real_cloud_pc"
+    const val NEW_CLOUD_PC = "new_cloud_pc"
     const val DETAILS = "details/{gameId}"
     const val DEMO_HUD = "demo_hud/{gameId}/{mode}/{quality}"
     const val CLOUD_WEB = "cloud_web?url={url}&title={title}&region={region}"
 
+    fun iphoneCustomRom(profileName: String) = "iphone_custom_rom?profile=${Uri.encode(profileName)}"
+    fun samsungRom(modelName: String) = "samsung_rom?model=${Uri.encode(modelName)}"
     fun details(gameId: String) = "details/$gameId"
     fun demoHud(gameId: String, mode: GamingMode, quality: StreamQuality) =
         "demo_hud/$gameId/${mode.name}/${quality.name}"
@@ -142,6 +155,7 @@ private val bottomDestinations = listOf(
 class MainActivity : ComponentActivity() {
     private val viewModel: PlayVerseViewModel by viewModels()
     private val realCloudPcViewModel: RealCloudPcViewModel by viewModels()
+    private val cloudPcWorkspaceViewModel: CloudPcWorkspaceViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -168,6 +182,7 @@ class MainActivity : ComponentActivity() {
                 PlayVerseApp(
                     viewModel = viewModel,
                     realCloudPcViewModel = realCloudPcViewModel,
+                    cloudPcWorkspaceViewModel = cloudPcWorkspaceViewModel,
                     onToggleImmersive = { immersive -> applyImmersiveMode(immersive) }
                 )
             }
@@ -208,6 +223,7 @@ class MainActivity : ComponentActivity() {
 private fun PlayVerseApp(
     viewModel: PlayVerseViewModel,
     realCloudPcViewModel: RealCloudPcViewModel,
+    cloudPcWorkspaceViewModel: CloudPcWorkspaceViewModel,
     onToggleImmersive: (Boolean) -> Unit
 ) {
     val loadedPrefs by viewModel.loadedPrefs.collectAsStateWithLifecycle()
@@ -253,6 +269,9 @@ private fun PlayVerseApp(
 
     val useImmersiveFullScreen =
         currentRoute == Routes.CLOUD_PHONE ||
+            currentRoute == Routes.IPHONE_16_CLOUD_OS ||
+            currentRoute.startsWith("iphone_custom_rom") ||
+            currentRoute.startsWith("samsung_rom") ||
             currentRoute == Routes.CLOUD_PC ||
             currentRoute == Routes.GAMEHUB_DESKTOP ||
             currentRoute == Routes.GAMEHUB_EMULATOR ||
@@ -313,13 +332,18 @@ private fun PlayVerseApp(
         )
     }
 
+    var cloudPcFullscreen by remember { mutableStateOf(false) }
+
+    LaunchedEffect(currentRoute, cloudPcFullscreen) {
+        onToggleImmersive(currentRoute == Routes.REAL_CLOUD_PC && cloudPcFullscreen)
+    }
+
     val showChrome = currentRoute in setOf(
         Routes.HOME,
         Routes.LIBRARY,
-        Routes.REAL_CLOUD_PC,
         Routes.PREMIUM,
         Routes.PROFILE
-    )
+    ) || (currentRoute == Routes.REAL_CLOUD_PC && !cloudPcFullscreen)
 
     fun navigateTopLevel(route: String) {
         navController.navigate(route) {
@@ -465,6 +489,9 @@ private fun PlayVerseApp(
                             onOpenOpenNow = viewModel::openOpenNowClient,
                             onOpenNvidiaPcHost = { navController.navigate(Routes.NVIDIA_PC_HOST) },
                             onOpenRealCloudPc = { navigateTopLevel(Routes.REAL_CLOUD_PC) },
+                            onOpenNewCloudPc = { navController.navigate(Routes.NEW_CLOUD_PC) },
+                            onOpenCustomRom = { navController.navigate(Routes.CUSTOM_ROM) },
+                            onOpenIphone16CloudOs = { navController.navigate(Routes.IPHONE_16_CLOUD_OS) },
                             onOpenProfile = { navigateTopLevel(Routes.PROFILE) },
                             onPlayOnGeForceNow = { game -> launchGameOnGeForceNow(game) }
                         )
@@ -605,6 +632,108 @@ private fun PlayVerseApp(
                                     )
                                 )
                             },
+                            onExit = { navController.popBackStack() },
+                            onSwitchToSamsungRom = {
+                                navController.navigate(Routes.samsungRom(SamsungDeviceModel.GALAXY_S26_ULTRA.name))
+                            }
+                        )
+                    }
+
+                    composable(Routes.CUSTOM_ROM) {
+                        CustomRomHubScreen(
+                            onBootIphoneRom = { profile ->
+                                navController.navigate(Routes.iphoneCustomRom(profile.name))
+                            },
+                            onBootSamsungRom = { model ->
+                                navController.navigate(Routes.samsungRom(model.name))
+                            },
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+
+                    composable(Routes.IPHONE_16_CLOUD_OS) {
+                        IPhone16CloudOsScreen(
+                            allGames = allGames,
+                            onOpenGameDetails = { game -> navController.navigate(Routes.details(game.id)) },
+                            onOpenCloudStream = { url, title ->
+                                navController.navigate(
+                                    Routes.cloudWeb(
+                                        url = url,
+                                        title = title,
+                                        region = "iPhone 16 Cloud OS VM"
+                                    )
+                                )
+                            },
+                            onExit = { navController.popBackStack() }
+                        )
+                    }
+
+                    composable(
+                        route = Routes.IPHONE_CUSTOM_ROM,
+                        arguments = listOf(navArgument("profile") {
+                            type = NavType.StringType
+                            defaultValue = "IPHONE_16_PRO_MAX"
+                        })
+                    ) { entry ->
+                        val profileName = entry.arguments?.getString("profile") ?: "IPHONE_16_PRO_MAX"
+                        CloudPhoneScreen(
+                            allGames = allGames,
+                            prefs = prefs,
+                            hostStatus = hostStatus,
+                            steamState = steamState,
+                            networkTestState = networkTestState,
+                            connectedDevices = connectedDevices,
+                            onOpenGameDetails = { game -> navController.navigate(Routes.details(game.id)) },
+                            onOpenGamepadTest = { game ->
+                                navController.navigate(Routes.demoHud(game.id, GamingMode.DEMO_PREVIEW, prefs.defaultQuality))
+                            },
+                            onLaunchSteamLink = viewModel::openSteamLinkClient,
+                            onLaunchMoonlight = viewModel::openMoonlightClient,
+                            onRunSpeedTest = viewModel::runNetworkSpeedTest,
+                            onSaveCloudHost = viewModel::saveAndCheckCloudHost,
+                            onOpenCloudVmUrl = { url, title ->
+                                navController.navigate(
+                                    Routes.cloudWeb(
+                                        url = url,
+                                        title = title,
+                                        region = "iPhone Custom ROM"
+                                    )
+                                )
+                            },
+                            onExit = { navController.popBackStack() },
+                            initialProfileName = profileName,
+                            onSwitchToSamsungRom = {
+                                navController.navigate(Routes.samsungRom(SamsungDeviceModel.GALAXY_S26_ULTRA.name)) {
+                                    popUpTo(Routes.CUSTOM_ROM)
+                                }
+                            }
+                        )
+                    }
+
+                    composable(
+                        route = Routes.SAMSUNG_ROM,
+                        arguments = listOf(navArgument("model") {
+                            type = NavType.StringType
+                            defaultValue = SamsungDeviceModel.GALAXY_S26_ULTRA.name
+                        })
+                    ) { entry ->
+                        val modelName = entry.arguments?.getString("model") ?: SamsungDeviceModel.GALAXY_S26_ULTRA.name
+                        SamsungOneUiRomScreen(
+                            allGames = allGames,
+                            networkTestState = networkTestState,
+                            initialModelName = modelName,
+                            onOpenGameDetails = { game -> navController.navigate(Routes.details(game.id)) },
+                            onLaunchSteamLink = viewModel::openSteamLinkClient,
+                            onLaunchMoonlight = viewModel::openMoonlightClient,
+                            onOpenGamepadTest = { game ->
+                                navController.navigate(Routes.demoHud(game.id, GamingMode.DEMO_PREVIEW, prefs.defaultQuality))
+                            },
+                            onRunSpeedTest = viewModel::runNetworkSpeedTest,
+                            onSwitchToIphoneRom = {
+                                navController.navigate(Routes.iphoneCustomRom("IPHONE_16_PRO_MAX")) {
+                                    popUpTo(Routes.CUSTOM_ROM)
+                                }
+                            },
                             onExit = { navController.popBackStack() }
                         )
                     }
@@ -632,6 +761,7 @@ private fun PlayVerseApp(
                             busyInstanceId = cloudPcBusyId,
                             ownerTag = prefs.gamerTag.ifBlank { prefs.username },
                             steamState = steamState,
+                            workspaceViewModel = cloudPcWorkspaceViewModel,
                             onSelectWindowsVersion = realCloudPcViewModel::selectWindowsVersion,
                             onSaveBackendConfig = realCloudPcViewModel::saveBackendConfig,
                             onDisconnectBackend = realCloudPcViewModel::clearBackendConfig,
@@ -644,10 +774,45 @@ private fun PlayVerseApp(
                                 }
                             },
                             onOpenSteamOnInstance = realCloudPcViewModel::launchSteamOnCloudPc,
+                            onInstallApp = realCloudPcViewModel::installAppOnInstance,
                             onLaunchMoonlight = viewModel::openMoonlightClient,
                             onLaunchSteamLink = viewModel::openSteamLinkClient,
                             onOpenNvidiaPcHost = { navController.navigate(Routes.NVIDIA_PC_HOST) },
-                            onOpenExternalPortal = realCloudPcViewModel::openExternalUrl
+                            onOpenExternalPortal = realCloudPcViewModel::openExternalUrl,
+                            onFullscreenChanged = { cloudPcFullscreen = it }
+                        )
+                    }
+
+                    composable(Routes.NEW_CLOUD_PC) {
+                        NewCloudPcScreen(
+                            config = cloudPcConfig,
+                            uiState = cloudPcUiState,
+                            busyInstanceId = cloudPcBusyId,
+                            ownerTag = prefs.gamerTag.ifBlank { prefs.username },
+                            steamState = steamState,
+                            workspaceViewModel = cloudPcWorkspaceViewModel,
+                            onSelectWindowsVersion = realCloudPcViewModel::selectWindowsVersion,
+                            onSaveBackendConfig = realCloudPcViewModel::saveBackendConfig,
+                            onDisconnectBackend = realCloudPcViewModel::clearBackendConfig,
+                            onRefresh = realCloudPcViewModel::refreshInstances,
+                            onCreateSession = realCloudPcViewModel::createSession,
+                            onPowerAction = realCloudPcViewModel::performPowerAction,
+                            onConnectInstance = { instance ->
+                                realCloudPcViewModel.connectToInstance(instance) { url, title, region ->
+                                    navController.navigate(Routes.cloudWeb(url, title, region))
+                                }
+                            },
+                            onOpenSteamOnInstance = realCloudPcViewModel::launchSteamOnCloudPc,
+                            onInstallApp = realCloudPcViewModel::installAppOnInstance,
+                            onLaunchMoonlight = viewModel::openMoonlightClient,
+                            onLaunchSteamLink = viewModel::openSteamLinkClient,
+                            onOpenNvidiaPcHost = { navController.navigate(Routes.NVIDIA_PC_HOST) },
+                            onOpenExternalPortal = realCloudPcViewModel::openExternalUrl,
+                            onFullscreenChanged = { onToggleImmersive(it) },
+                            onNavigateBack = {
+                                onToggleImmersive(false)
+                                navController.popBackStack()
+                            }
                         )
                     }
 

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Enable edge-to-edge gesture navigation by default -->
+    <integer name="config_navBarInteractionMode">2</integer>
+    <!-- Reserve Dynamic Island / camera pill safe status bar height -->
+    <dimen name="status_bar_height_portrait">44dp</dimen>
+    <!-- Enable rounded corner & dark UI defaults for Cloud OS SystemUI -->
+    <bool name="config_enableNightMode">true</bool>
+    <bool name="config_supportSystemNavigationKeys">true</bool>
+</resources>

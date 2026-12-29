@@ -179,6 +179,8 @@ fun CloudPhoneScreen(
     onSaveCloudHost: (url: String, name: String, uuid: String) -> Unit,
     onOpenCloudVmUrl: (url: String, title: String) -> Unit = { _, _ -> },
     onExit: () -> Unit,
+    initialProfileName: String? = null,
+    onSwitchToSamsungRom: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -193,6 +195,15 @@ fun CloudPhoneScreen(
     fun updateIosPrefs(next: IosDemoPrefs) {
         iosPrefs = next
         saveIosDemoPrefs(demoSp, next)
+    }
+
+    LaunchedEffect(initialProfileName) {
+        if (!initialProfileName.isNullOrBlank()) {
+            val target = runCatching { CloudPhoneProfile.valueOf(initialProfileName) }.getOrNull()
+            if (target != null && iosPrefs.activeProfile != target) {
+                updateIosPrefs(iosPrefs.copy(activeProfile = target, deviceName = target.displayName))
+            }
+        }
     }
 
     var currentTime by remember { mutableStateOf(formatIosClock(iosPrefs.use24HourClock)) }
@@ -232,8 +243,25 @@ fun CloudPhoneScreen(
     var libraryQuery by remember { mutableStateOf("") }
     var showHostDialog by remember { mutableStateOf(false) }
     var showRealVmDialog by remember { mutableStateOf(false) }
+    var lockScreenVisible by remember { mutableStateOf(false) }
+    var screenshotFlash by remember { mutableStateOf(false) }
+    var screenshotToast by remember { mutableStateOf(false) }
     val activeProfile = iosPrefs.activeProfile
     val profileAccent = Color(activeProfile.accentHex)
+
+    LaunchedEffect(screenshotFlash) {
+        if (screenshotFlash) {
+            delay(140)
+            screenshotFlash = false
+            screenshotToast = true
+        }
+    }
+    LaunchedEffect(screenshotToast) {
+        if (screenshotToast) {
+            delay(1900)
+            screenshotToast = false
+        }
+    }
 
     val cameraMgr = remember(context) { context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager }
     val torchCameraId = remember(cameraMgr) {
@@ -969,7 +997,13 @@ fun CloudPhoneScreen(
                 onRunSpeedTest = { openAppTask(IosAppId.SPEED_TEST); onRunSpeedTest() },
                 onOpenSettings = { openAppTask(IosAppId.SETTINGS) },
                 onExitPhone = { controlCenterOpen = false; onExit() },
-                onDismiss = { controlCenterOpen = false }
+                onDismiss = { controlCenterOpen = false },
+                onSwitchToSamsungRom = onSwitchToSamsungRom?.let { switchFn ->
+                    {
+                        controlCenterOpen = false
+                        switchFn()
+                    }
+                }
             )
         }
 
@@ -1238,6 +1272,76 @@ fun CloudPhoneScreen(
         if (iosPrefs.nightShiftEnabled) {
             Box(modifier = Modifier.fillMaxSize().background(Color(0xFFFF9800).copy(alpha = 0.14f)).zIndex(96f))
         }
+
+        // Draggable iOS AssistiveTouch Orb & Quick Menu
+        AssistiveTouchOverlay(
+            enabled = iosPrefs.assistiveTouchEnabled && isCloudPhoneConnected && !lockScreenVisible,
+            title = "AssistiveTouch • ${activeProfile.shortLabel}",
+            accentColor = profileAccent,
+            switchRomLabel = "Samsung ROM",
+            onHome = { goHomeMinimized() },
+            onControlMenu = { controlCenterOpen = true },
+            onSwitcher = {
+                controlCenterOpen = false
+                appLibraryOpen = false
+                switcherOpen = true
+            },
+            onScreenshot = { screenshotFlash = true },
+            onLockScreen = { lockScreenVisible = true },
+            onVolumeUp = {
+                val nextVol = (volumeFraction + 0.12f).coerceIn(0f, 1f)
+                volumeFraction = nextVol
+                audioMgr.setStreamVolume(AudioManager.STREAM_MUSIC, (nextVol * maxVol).toInt(), 0)
+            },
+            onVolumeDown = {
+                val nextVol = (volumeFraction - 0.12f).coerceIn(0f, 1f)
+                volumeFraction = nextVol
+                audioMgr.setStreamVolume(AudioManager.STREAM_MUSIC, (nextVol * maxVol).toInt(), 0)
+            },
+            onSwitchRom = {
+                onSwitchToSamsungRom?.invoke() ?: onExit()
+            },
+            onExitRom = onExit,
+            modifier = Modifier.zIndex(92f)
+        )
+
+        if (screenshotFlash) {
+            Box(modifier = Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.85f)).zIndex(99f))
+        }
+        if (screenshotToast) {
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = Color(0xFF1C1C1E).copy(alpha = 0.94f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 48.dp)
+                    .zIndex(99f)
+            ) {
+                Text(
+                    text = "Screenshot saved (${activeProfile.shortLabel} ROM)",
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                )
+            }
+        }
+
+        Box(modifier = Modifier.fillMaxSize().zIndex(98f)) {
+            CustomRomLockScreenOverlay(
+                visible = lockScreenVisible,
+                deviceTitle = activeProfile.displayName,
+                osBadge = activeProfile.osLabel,
+                timeText = currentTime,
+                dateText = currentDate,
+                isSamsung = false,
+                accentColor = profileAccent,
+                onUnlock = { lockScreenVisible = false }
+            )
+        }
+
         VirtualDesktopConnectorOverlay(
             visible = !isCloudPhoneConnected,
             target = VirtualDesktopTarget.CLOUD_PHONE,

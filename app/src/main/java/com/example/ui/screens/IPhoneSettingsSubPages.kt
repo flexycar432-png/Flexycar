@@ -452,6 +452,7 @@ internal fun IosSecondarySettingsContent(
                 }
                 item {
                     IosSectionCard(card) {
+                        IosToggleRow("AssistiveTouch", Icons.Rounded.Tune, IosGreen, iosPrefs.assistiveTouchEnabled, fg) { onUpdatePrefs(iosPrefs.copy(assistiveTouchEnabled = it)) }
                         IosToggleRow("Bold Text", Icons.Rounded.BrightnessHigh, IosBlue, iosPrefs.boldText, fg) { onUpdatePrefs(iosPrefs.copy(boldText = it)) }
                     }
                 }

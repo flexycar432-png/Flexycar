@@ -510,6 +510,8 @@ fun CreateCloudPcSessionDialog(
     defaultWindows: WindowsVersion,
     ownerTag: String,
     isCreating: Boolean,
+    isBackendConfigured: Boolean = true,
+    onOpenConfig: () -> Unit = {},
     onDismiss: () -> Unit,
     onCreate: (CreateCloudPcRequest) -> Unit
 ) {
@@ -526,13 +528,36 @@ fun CreateCloudPcSessionDialog(
         onDismissRequest = onDismiss,
         containerColor = Color(0xFF121329),
         title = {
-            Text("Create Cloud PC Session", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("New Cloud PC", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                if (!isBackendConfigured) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFF2B200B),
+                        border = BorderStroke(0.9.dp, Color(0xFFF59E0B).copy(alpha = 0.7f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                "Connect your real Cloud PC backend first to provision a genuine Windows 10/11 PC with these specs.",
+                                color = Color(0xFFFDE68A),
+                                fontSize = 11.sp
+                            )
+                            OutlinedButton(
+                                onClick = onOpenConfig,
+                                border = BorderStroke(0.8.dp, Color(0xFFF59E0B)),
+                                modifier = Modifier.height(48.dp)
+                            ) {
+                                Text("Configure Backend", color = Color(0xFFFDE68A), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },

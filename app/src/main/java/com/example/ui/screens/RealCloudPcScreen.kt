@@ -1,48 +1,48 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.BorderStroke
+import android.view.HapticFeedbackConstants
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.AddCircle
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Computer
-import androidx.compose.material.icons.rounded.DesktopWindows
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Launch
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SportsEsports
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,36 +50,60 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.cloudpc.CloudPcAppItem
+import com.example.data.cloudpc.CloudPcLaunchKind
 import com.example.data.cloudpc.CloudPcPowerAction
+import com.example.data.cloudpc.CloudPcSidebarItem
+import com.example.data.cloudpc.CloudPcWindowType
 import com.example.data.cloudpc.CreateCloudPcRequest
 import com.example.data.cloudpc.RealCloudPcBackendConfig
 import com.example.data.cloudpc.RealCloudPcInstance
+import com.example.data.cloudpc.WindowDisplayMode
 import com.example.data.cloudpc.WindowsVersion
 import com.example.data.model.SteamConnectionState
+import com.example.ui.CloudPcWorkspaceViewModel
 import com.example.ui.RealCloudPcUiState
+import com.example.ui.components.AppsLauncherWindowContent
 import com.example.ui.components.CloudPcConfigDialog
-import com.example.ui.components.CloudPcInstanceCard
+import com.example.ui.components.CloudPcNotificationCenter
+import com.example.ui.components.CloudPcSidebar
+import com.example.ui.components.CloudPcWindowFrame
+import com.example.ui.components.CodingDevWindowContent
 import com.example.ui.components.CreateCloudPcSessionDialog
+import com.example.ui.components.DesktopContextMenu
+import com.example.ui.components.FileExplorerWindowContent
+import com.example.ui.components.GamingHubWindowContent
+import com.example.ui.components.MediaStudioWindowContent
+import com.example.ui.components.PerformanceWindowContent
 import com.example.ui.components.RealCloudBlue
-import com.example.ui.components.RealCloudCardBg
 import com.example.ui.components.RealCloudPurple
-
-private val RealCloudBg = Color(0xFF070712)
+import com.example.ui.components.RemoteDesktopWindowContent
+import com.example.ui.components.SettingsWindowContent
+import com.example.ui.components.StorageWindowContent
+import com.example.ui.components.TouchMouseTrackpadOverlay
+import com.example.ui.components.VirtualKeyboardBar
+import com.example.ui.components.WindowsStartMenu
+import com.example.ui.components.WindowsTaskbar
 
 /**
- * Independent REAL CLOUD PC dashboard inside Play Verse.
- * Connects strictly to genuine remote Windows 10/11 VMs or physical PCs via a real
- * backend control API and real streaming protocols (Microsoft RDP, Moonlight/Sunshine,
- * NICE DCV, Parsec, Steam Link). Never displays a fake simulated Windows desktop.
+ * Full Windows 10/11-inspired CLOUD PC workspace inside Play Verse.
+ * Connects strictly to genuine remote Windows computers via the user's configured backend
+ * or direct remote protocols (RDP, Moonlight/Sunshine, NICE DCV, Parsec, Steam Link).
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun RealCloudPcScreen(
     config: RealCloudPcBackendConfig,
@@ -87,6 +111,7 @@ fun RealCloudPcScreen(
     busyInstanceId: String?,
     ownerTag: String,
     steamState: SteamConnectionState,
+    workspaceViewModel: CloudPcWorkspaceViewModel,
     onSelectWindowsVersion: (WindowsVersion) -> Unit,
     onSaveBackendConfig: (baseUrl: String, apiToken: String, preferredWindows: WindowsVersion) -> String?,
     onDisconnectBackend: () -> Unit,
@@ -95,14 +120,61 @@ fun RealCloudPcScreen(
     onPowerAction: (RealCloudPcInstance, CloudPcPowerAction) -> Unit,
     onConnectInstance: (RealCloudPcInstance) -> Unit,
     onOpenSteamOnInstance: (RealCloudPcInstance) -> Unit,
+    onInstallApp: (RealCloudPcInstance, String, String, (String) -> Unit) -> Unit = { _, _, _, _ -> },
     onLaunchMoonlight: () -> Unit,
     onLaunchSteamLink: () -> Unit,
     onOpenNvidiaPcHost: () -> Unit,
     onOpenExternalPortal: (String) -> Unit,
+    onFullscreenChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val windows by workspaceViewModel.windows.collectAsStateWithLifecycle()
+    val selectedSidebar by workspaceViewModel.selectedSidebarItem.collectAsStateWithLifecycle()
+    val startMenuOpen by workspaceViewModel.startMenuOpen.collectAsStateWithLifecycle()
+    val notificationCenterOpen by workspaceViewModel.notificationCenterOpen.collectAsStateWithLifecycle()
+    val sidebarExpanded by workspaceViewModel.sidebarExpanded.collectAsStateWithLifecycle()
+    val splitScreenActive by workspaceViewModel.splitScreenActive.collectAsStateWithLifecycle()
+    val settings by workspaceViewModel.displaySettings.collectAsStateWithLifecycle()
+    val stagedFiles by workspaceViewModel.stagedFiles.collectAsStateWithLifecycle()
+    val notifications by workspaceViewModel.notifications.collectAsStateWithLifecycle()
+    val inputDevices by workspaceViewModel.inputDevices.collectAsStateWithLifecycle()
+    val backendLatencyMs by workspaceViewModel.backendLatencyMs.collectAsStateWithLifecycle()
+    val speedMetrics by workspaceViewModel.speedTestMetrics.collectAsStateWithLifecycle()
+    val speedStatus by workspaceViewModel.speedTestStatus.collectAsStateWithLifecycle()
+    val isProbing by workspaceViewModel.isProbing.collectAsStateWithLifecycle()
+    val cursorNorm by workspaceViewModel.virtualCursorNorm.collectAsStateWithLifecycle()
+
+    val view = LocalView.current
     var showConfigDialog by remember { mutableStateOf(false) }
     var showCreateDialog by remember { mutableStateOf(false) }
+    var contextMenuExpanded by remember { mutableStateOf(false) }
+
+    val instances = remember(uiState) {
+        when (uiState) {
+            is RealCloudPcUiState.Ready -> uiState.instances
+            is RealCloudPcUiState.Error -> uiState.cachedInstances
+            else -> emptyList()
+        }
+    }
+    val primaryInstance = instances.firstOrNull()
+    val hasConnectedBackend = uiState is RealCloudPcUiState.Ready
+
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            workspaceViewModel.addStagedFile(uri)
+        }
+    }
+
+    LaunchedEffect(settings.fullscreenMode) {
+        onFullscreenChanged(settings.fullscreenMode)
+    }
+
+    BackHandler(enabled = startMenuOpen || notificationCenterOpen || settings.fullscreenMode) {
+        when {
+            startMenuOpen || notificationCenterOpen -> workspaceViewModel.closeOverlays()
+            settings.fullscreenMode -> workspaceViewModel.updateDisplaySettings { it.copy(fullscreenMode = false) }
+        }
+    }
 
     if (showConfigDialog) {
         CloudPcConfigDialog(
@@ -110,8 +182,17 @@ fun RealCloudPcScreen(
             initialToken = config.apiToken,
             initialWindows = config.preferredWindows,
             onDismiss = { showConfigDialog = false },
-            onSave = onSaveBackendConfig,
-            onDisconnect = onDisconnectBackend
+            onSave = { url, token, win ->
+                val err = onSaveBackendConfig(url, token, win)
+                if (err == null) {
+                    workspaceViewModel.pushNotification("Backend Configured", "Connecting to $url")
+                }
+                err
+            },
+            onDisconnect = {
+                onDisconnectBackend()
+                workspaceViewModel.pushNotification("Backend Disconnected", "Remote PC backend removed.", isWarning = true)
+            }
         )
     }
 
@@ -120,463 +201,480 @@ fun RealCloudPcScreen(
             defaultWindows = config.preferredWindows,
             ownerTag = ownerTag,
             isCreating = busyInstanceId == "creating",
+            isBackendConfigured = config.isConfigured,
+            onOpenConfig = {
+                showCreateDialog = false
+                showConfigDialog = true
+            },
             onDismiss = { showCreateDialog = false },
             onCreate = { req ->
                 onCreateSession(req) { success ->
-                    if (success) showCreateDialog = false
+                    if (success) {
+                        showCreateDialog = false
+                        workspaceViewModel.pushNotification("PC Session Requested", "${req.windowsVersion.label} — ${req.name}")
+                    }
                 }
             }
         )
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF0A0A1E), RealCloudBg, Color(0xFF0A0716))
-                )
-            )
-            .testTag("real_cloud_pc_root"),
-        contentAlignment = Alignment.TopCenter
-    ) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .widthIn(max = 760.dp)
-                .statusBarsPadding(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            // Top Header
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Brush.linearGradient(listOf(RealCloudBlue, RealCloudPurple))),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.DesktopWindows,
-                            contentDescription = "Real Cloud PC",
-                            tint = Color.White,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "REAL CLOUD PC",
-                            color = Color.White,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = 1.sp
-                        )
-                        Text(
-                            text = "Genuine Windows 10/11 Remote Desktop & Steam",
-                            color = Color(0xFFA5B4FC),
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    IconButton(
-                        onClick = onRefresh,
-                        modifier = Modifier.testTag("real_cloud_pc_refresh_btn")
-                    ) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "Refresh PCs", tint = Color(0xFF93C5FD))
-                    }
-                    IconButton(
-                        onClick = { showConfigDialog = true },
-                        modifier = Modifier.testTag("real_cloud_pc_settings_btn")
-                    ) {
-                        Icon(Icons.Rounded.Settings, contentDescription = "Configure backend", tint = Color(0xFFC4B5FD))
-                    }
+    val handleSidebarPowerOrRefresh: (CloudPcSidebarItem) -> Unit = { item ->
+        when (item) {
+            CloudPcSidebarItem.NEW_CLOUD_PC -> {
+                showCreateDialog = true
+            }
+            CloudPcSidebarItem.START_PC -> {
+                if (primaryInstance != null) {
+                    onPowerAction(primaryInstance, CloudPcPowerAction.START)
+                    workspaceViewModel.pushNotification("Start Command Sent", primaryInstance.name)
+                } else {
+                    workspaceViewModel.openOrFocusWindow(CloudPcWindowType.REMOTE_DESKTOP, maximized = true)
+                    showConfigDialog = !config.isConfigured
                 }
             }
-
-            // Windows 10 / Windows 11 OS selector + Create Session button
-            item {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = RealCloudCardBg,
-                    border = BorderStroke(1.dp, RealCloudBlue.copy(alpha = 0.45f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "Operating System Target",
-                                color = Color.White,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = when (uiState) {
-                                    is RealCloudPcUiState.Ready -> "BACKEND CONNECTED"
-                                    is RealCloudPcUiState.Loading -> "SYNCING..."
-                                    is RealCloudPcUiState.Error -> "BACKEND ERROR"
-                                    RealCloudPcUiState.NotConfigured -> "SETUP REQUIRED"
-                                },
-                                color = when (uiState) {
-                                    is RealCloudPcUiState.Ready -> Color(0xFF4ADE80)
-                                    is RealCloudPcUiState.Loading -> Color(0xFF38BDF8)
-                                    is RealCloudPcUiState.Error -> Color(0xFFFCA5A5)
-                                    RealCloudPcUiState.NotConfigured -> Color(0xFFFCD34D)
-                                },
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            WindowsVersion.entries.forEach { ver ->
-                                val selected = config.preferredWindows == ver
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (selected) RealCloudBlue.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.05f),
-                                    border = BorderStroke(
-                                        1.1.dp,
-                                        if (selected) RealCloudBlue else Color.White.copy(alpha = 0.14f)
-                                    ),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .clickable { onSelectWindowsVersion(ver) }
-                                        .testTag("select_os_${ver.id}")
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Computer,
-                                            contentDescription = null,
-                                            tint = if (selected) Color(0xFF93C5FD) else Color.White.copy(alpha = 0.6f),
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = ver.label,
-                                            color = Color.White,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Button(
-                                onClick = {
-                                    if (config.isConfigured) showCreateDialog = true else showConfigDialog = true
-                                },
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = RealCloudPurple,
-                                    contentColor = Color.White
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
-                                    .testTag("real_cloud_pc_primary_action_btn")
-                            ) {
-                                Icon(
-                                    imageVector = if (config.isConfigured) Icons.Rounded.Add else Icons.Rounded.Settings,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = if (config.isConfigured) "New PC Session" else "Configure Backend",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp,
-                                    maxLines = 1
-                                )
-                            }
-
-                            OutlinedButton(
-                                onClick = onOpenNvidiaPcHost,
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, RealCloudBlue.copy(alpha = 0.7f)),
-                                modifier = Modifier
-                                    .height(48.dp)
-                                    .testTag("real_cloud_pc_own_pc_btn")
-                            ) {
-                                Text("Use Own PC", color = Color(0xFF93C5FD), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            }
-                        }
-                    }
+            CloudPcSidebarItem.SHUT_DOWN -> {
+                if (primaryInstance != null) {
+                    onPowerAction(primaryInstance, CloudPcPowerAction.STOP)
+                    workspaceViewModel.pushNotification("Shut Down Sent", primaryInstance.name)
+                } else {
+                    workspaceViewModel.pushNotification("No PC Connected", "Configure a remote Windows PC first.", isWarning = true)
                 }
             }
-
-            // Main State Content (Honest — ZERO fake running Windows PCs)
-            when (uiState) {
-                RealCloudPcUiState.NotConfigured -> {
-                    item {
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = RealCloudCardBg,
-                            border = BorderStroke(1.2.dp, Color(0xFFF59E0B).copy(alpha = 0.65f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.CloudOff,
-                                        contentDescription = null,
-                                        tint = Color(0xFFFCD34D),
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                    Text(
-                                        text = "No Cloud PC Infrastructure Connected",
-                                        color = Color(0xFFFDE68A),
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                }
-                                Text(
-                                    text = "Play Verse will not show a fake Windows desktop. To provision and control genuine Windows 10/11 Cloud PCs here, deploy the included backend (`backend/real-cloud-pc-server`) and provide:",
-                                    color = Color.White.copy(alpha = 0.78f),
-                                    fontSize = 12.sp,
-                                    lineHeight = 16.sp
-                                )
-                                RequirementLine("Cloud GPU provider credentials (e.g. AWS EC2 `g4dn.xlarge`, Azure NV, or Proxmox VFIO)")
-                                RequirementLine("Properly licensed Windows 10/11 Pro or Windows Server GPU AMI/ISO")
-                                RequirementLine("Persistent SSD volume for installed software, Steam games & user files")
-                                RequirementLine("Encrypted backend HTTPS URL + `BACKEND_API_TOKEN`")
-                                RequirementLine("Remote protocol client: Microsoft RDP (`rdp://`), Moonlight/Sunshine, NICE DCV, or Parsec")
-                                Button(
-                                    onClick = { showConfigDialog = true },
-                                    colors = ButtonDefaults.buttonColors(containerColor = RealCloudBlue, contentColor = Color.White),
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("open_backend_config_btn")
-                                ) {
-                                    Text("Enter Backend URL & Token", fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                    }
-                }
-
-                RealCloudPcUiState.Loading -> {
-                    item {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = RealCloudCardBg,
-                            border = BorderStroke(0.9.dp, RealCloudBlue.copy(alpha = 0.4f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(20.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                CircularProgressIndicator(color = RealCloudBlue, strokeWidth = 2.5.dp, modifier = Modifier.size(22.dp))
-                                Text("Contacting Real Cloud PC backend...", color = Color.White, fontSize = 13.sp)
-                            }
-                        }
-                    }
-                }
-
-                is RealCloudPcUiState.Error -> {
-                    item {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = Color(0xFF1F1016),
-                            border = BorderStroke(1.dp, Color(0xFFFCA5A5).copy(alpha = 0.7f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Icon(Icons.Rounded.ErrorOutline, contentDescription = null, tint = Color(0xFFFCA5A5))
-                                    Text("Backend Connection Error", color = Color(0xFFFCA5A5), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                }
-                                Text(uiState.message, color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedButton(onClick = onRefresh, modifier = Modifier.height(48.dp)) {
-                                        Text("Retry", color = Color.White)
-                                    }
-                                    OutlinedButton(onClick = { showConfigDialog = true }, modifier = Modifier.height(48.dp)) {
-                                        Text("Edit Config", color = Color(0xFF93C5FD))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    items(uiState.cachedInstances, key = { it.id }) { pc ->
-                        CloudPcInstanceCard(
-                            instance = pc,
-                            isBusy = busyInstanceId == pc.id,
-                            onConnect = { onConnectInstance(pc) },
-                            onPowerAction = { action -> onPowerAction(pc, action) },
-                            onOpenSteam = { onOpenSteamOnInstance(pc) }
-                        )
-                    }
-                }
-
-                is RealCloudPcUiState.Ready -> {
-                    if (uiState.instances.isEmpty()) {
-                        item {
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = RealCloudCardBg,
-                                border = BorderStroke(0.9.dp, RealCloudPurple.copy(alpha = 0.5f)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(18.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(Icons.Rounded.DesktopWindows, contentDescription = null, tint = RealCloudPurple, modifier = Modifier.size(30.dp))
-                                    Text("No Windows PCs registered yet", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                    Text(
-                                        "Tap 'New PC Session' to request a real ${config.preferredWindows.label} instance from your backend.",
-                                        color = Color.White.copy(alpha = 0.7f),
-                                        fontSize = 12.sp
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        items(uiState.instances, key = { it.id }) { pc ->
-                            CloudPcInstanceCard(
-                                instance = pc,
-                                isBusy = busyInstanceId == pc.id,
-                                onConnect = { onConnectInstance(pc) },
-                                onPowerAction = { action -> onPowerAction(pc, action) },
-                                onOpenSteam = { onOpenSteamOnInstance(pc) }
-                            )
-                        }
-                    }
+            CloudPcSidebarItem.RESTART -> {
+                if (primaryInstance != null) {
+                    onPowerAction(primaryInstance, CloudPcPowerAction.RESTART)
+                    workspaceViewModel.pushNotification("Restart Sent", primaryInstance.name)
+                } else {
+                    workspaceViewModel.pushNotification("No PC Connected", "Configure a remote Windows PC first.", isWarning = true)
                 }
             }
-
-            // Steam Integration Status Card (reuses existing Play Verse Steam connection)
-            item {
-                val steamConnected = steamState is SteamConnectionState.Connected
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = RealCloudCardBg,
-                    border = BorderStroke(0.9.dp, Color(0xFF38BDF8).copy(alpha = 0.5f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(Icons.Rounded.SportsEsports, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(26.dp))
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Steam Cloud Integration", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            Text(
-                                text = if (steamConnected) {
-                                    "Linked (${steamState.ownedCount} games) — open Steam inside your remote Windows PC to play your library."
-                                } else {
-                                    "Sign into your own Steam account inside the remote Windows desktop or sync in Library."
-                                },
-                                color = Color.White.copy(alpha = 0.72f),
-                                fontSize = 11.sp
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = onLaunchSteamLink,
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(0.9.dp, Color(0xFF38BDF8).copy(alpha = 0.7f)),
-                            modifier = Modifier.height(48.dp).testTag("real_cloud_pc_steam_link_btn")
-                        ) {
-                            Text("Steam Link", color = Color(0xFF7DD3FC), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
+            CloudPcSidebarItem.RECONNECT -> {
+                onRefresh()
+                workspaceViewModel.refreshInputDevices()
+                workspaceViewModel.pushNotification("Reconnecting", "Refreshing remote Windows PC status.")
             }
+            else -> workspaceViewModel.selectSidebar(item)
+        }
+    }
 
-            // Real Direct Remote Protocols & Managed Cloud PC Providers
-            item {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = RealCloudCardBg,
-                    border = BorderStroke(0.9.dp, RealCloudPurple.copy(alpha = 0.4f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Real Remote Protocols & Cloud PCs", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            DirectPortalChip("Moonlight (Sunshine)") { onLaunchMoonlight() }
-                            DirectPortalChip("NVIDIA PC Host") { onOpenNvidiaPcHost() }
-                            DirectPortalChip("Parsec") { onOpenExternalPortal("https://parsec.app") }
-                            DirectPortalChip("Shadow PC") { onOpenExternalPortal("https://shadow.tech") }
-                            DirectPortalChip("airgpu") { onOpenExternalPortal("https://airgpu.com") }
-                            DirectPortalChip("AWS NICE DCV") { onOpenExternalPortal("https://aws.amazon.com/hpc/dcv/") }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                            Icon(Icons.Rounded.Security, contentDescription = null, tint = Color(0xFF93C5FD), modifier = Modifier.size(16.dp))
-                            Text(
-                                text = "Supports live screen, keyboard, mouse, touch, fullscreen, audio, clipboard & file transfer via the native remote client. Always secure endpoints with HTTPS, auth tokens, and Tailscale/VPN.",
-                                color = Color.White.copy(alpha = 0.65f),
-                                fontSize = 10.sp,
-                                lineHeight = 14.sp
-                            )
-                        }
-                    }
+    val handleLaunchApp: (CloudPcAppItem) -> Unit = { app ->
+        workspaceViewModel.closeStartMenu()
+        when (app.launchKind) {
+            CloudPcLaunchKind.OPEN_INTERNAL_WINDOW -> {
+                app.targetWindow?.let { workspaceViewModel.openOrFocusWindow(it) }
+            }
+            CloudPcLaunchKind.OPEN_WEB_URL -> {
+                if (app.targetUrl.isNotBlank()) onOpenExternalPortal(app.targetUrl)
+            }
+            CloudPcLaunchKind.OPEN_STEAM_LINK -> {
+                if (primaryInstance != null) onOpenSteamOnInstance(primaryInstance) else onLaunchSteamLink()
+            }
+            CloudPcLaunchKind.OPEN_MOONLIGHT -> {
+                if (app.windowsCommand.isNotBlank()) {
+                    workspaceViewModel.copyToClipboard(app.name, app.windowsCommand)
+                }
+                onLaunchMoonlight()
+            }
+            CloudPcLaunchKind.OPEN_REMOTE_WINDOWS -> {
+                if (app.windowsCommand.isNotBlank()) {
+                    workspaceViewModel.copyToClipboard("${app.name} command", app.windowsCommand)
+                }
+                if (primaryInstance != null) {
+                    onConnectInstance(primaryInstance)
+                } else {
+                    workspaceViewModel.openOrFocusWindow(CloudPcWindowType.REMOTE_DESKTOP, maximized = true)
+                    workspaceViewModel.pushNotification(
+                        "${app.name} Needs Remote PC",
+                        "Connect a real Windows 10/11 PC to execute ${app.name}.",
+                        isWarning = true
+                    )
                 }
             }
         }
     }
-}
 
-@Composable
-private fun RequirementLine(text: String) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.Top
+    val steamSummary = when (steamState) {
+        is SteamConnectionState.Connected -> "Steam linked (${steamState.ownedCount} games) — launch Steam inside your remote Windows PC to play."
+        else -> "Sign in to your own Steam account inside the remote Windows desktop or link in Library."
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color(0xFF060814))
+            .statusBarsPadding()
+            .testTag("real_cloud_pc_root")
     ) {
-        Icon(
-            imageVector = Icons.Rounded.CheckCircle,
-            contentDescription = null,
-            tint = RealCloudBlue,
-            modifier = Modifier.padding(top = 2.dp).size(14.dp)
+        BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            val isWide = maxWidth >= 680.dp
+            val effectiveSidebarExpanded = if (isWide) sidebarExpanded else false
+
+            Row(modifier = Modifier.fillMaxSize()) {
+                // Permanent CLOUD PC Sidebar
+                CloudPcSidebar(
+                    selectedItem = selectedSidebar,
+                    expanded = effectiveSidebarExpanded,
+                    isConnected = hasConnectedBackend,
+                    onSelect = handleSidebarPowerOrRefresh,
+                    onToggleExpand = {
+                        if (isWide) {
+                            workspaceViewModel.toggleSidebar()
+                        } else {
+                            workspaceViewModel.openOrFocusWindow(CloudPcWindowType.REMOTE_DESKTOP)
+                        }
+                    }
+                )
+
+                // Windows 10/11-style Desktop Surface
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .drawBehind {
+                            // Rich Windows 11-inspired dark indigo/blue/purple bloom wallpaper
+                            drawRect(
+                                Brush.linearGradient(
+                                    colors = listOf(Color(0xFF0A1028), Color(0xFF0B0A1F), Color(0xFF170D2E))
+                                )
+                            )
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(Color(0x443B82F6), Color.Transparent),
+                                    center = Offset(size.width * 0.28f, size.height * 0.35f),
+                                    radius = size.maxDimension * 0.6f
+                                ),
+                                radius = size.maxDimension * 0.6f,
+                                center = Offset(size.width * 0.28f, size.height * 0.35f)
+                            )
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(Color(0x3D8B5CF6), Color.Transparent),
+                                    center = Offset(size.width * 0.78f, size.height * 0.65f),
+                                    radius = size.maxDimension * 0.55f
+                                ),
+                                radius = size.maxDimension * 0.55f,
+                                center = Offset(size.width * 0.78f, size.height * 0.65f)
+                            )
+                        }
+                        .combinedClickable(
+                            onClick = { workspaceViewModel.closeOverlays() },
+                            onLongClick = {
+                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                contextMenuExpanded = true
+                            }
+                        )
+                        .testTag("cloud_pc_desktop_canvas")
+                ) {
+                    val canvasW = maxWidth
+                    val canvasH = maxHeight
+
+                    // Desktop Context Menu (long-press / right-click)
+                    Box(modifier = Modifier.align(Alignment.TopStart).padding(24.dp)) {
+                        DesktopContextMenu(
+                            expanded = contextMenuExpanded,
+                            onDismiss = { contextMenuExpanded = false },
+                            onRefresh = onRefresh,
+                            onOpenWindow = { workspaceViewModel.openOrFocusWindow(it) },
+                            onToggleSplitScreen = workspaceViewModel::toggleSplitScreen,
+                            onConfigureBackend = { showConfigDialog = true }
+                        )
+                    }
+
+                    // Desktop Icons Grid
+                    if (settings.showDesktopIcons) {
+                        FlowRow(
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            DesktopShortcutIcon(Icons.Rounded.Computer, "Cloud PC", RealCloudBlue) {
+                                workspaceViewModel.openOrFocusWindow(CloudPcWindowType.REMOTE_DESKTOP, maximized = !isWide)
+                            }
+                            DesktopShortcutIcon(Icons.Rounded.AddCircle, "New Cloud PC", Color(0xFFC084FC)) {
+                                showCreateDialog = true
+                            }
+                            DesktopShortcutIcon(Icons.Rounded.Folder, "My Files", Color(0xFFF59E0B)) {
+                                workspaceViewModel.openOrFocusWindow(CloudPcWindowType.FILE_EXPLORER, maximized = !isWide)
+                            }
+                            DesktopShortcutIcon(Icons.Rounded.Apps, "My Apps", RealCloudPurple) {
+                                workspaceViewModel.openOrFocusWindow(CloudPcWindowType.APPS_LAUNCHER, maximized = !isWide)
+                            }
+                            DesktopShortcutIcon(Icons.Rounded.SportsEsports, "Gaming", Color(0xFF38BDF8)) {
+                                workspaceViewModel.openOrFocusWindow(CloudPcWindowType.GAMING_HUB, maximized = !isWide)
+                            }
+                            DesktopShortcutIcon(Icons.Rounded.Code, "Coding", Color(0xFF10B981)) {
+                                workspaceViewModel.openOrFocusWindow(CloudPcWindowType.CODING_DEV, maximized = !isWide)
+                            }
+                            DesktopShortcutIcon(Icons.Rounded.Movie, "Media", Color(0xFFEC4899)) {
+                                workspaceViewModel.openOrFocusWindow(CloudPcWindowType.MEDIA_STUDIO, maximized = !isWide)
+                            }
+                            DesktopShortcutIcon(Icons.Rounded.Memory, "Perf", Color(0xFF06B6D4)) {
+                                workspaceViewModel.openOrFocusWindow(CloudPcWindowType.PERFORMANCE, maximized = !isWide)
+                            }
+                            DesktopShortcutIcon(Icons.Rounded.Storage, "Storage", Color(0xFF4ADE80)) {
+                                workspaceViewModel.openOrFocusWindow(CloudPcWindowType.STORAGE, maximized = !isWide)
+                            }
+                            DesktopShortcutIcon(Icons.Rounded.Settings, "Settings", Color(0xFFA855F7)) {
+                                workspaceViewModel.openOrFocusWindow(CloudPcWindowType.SETTINGS, maximized = !isWide)
+                            }
+                        }
+                    }
+
+                    // Active Open Windows (sorted by z-order)
+                    val visibleWindows = windows.filterNot { it.isMinimized }.sortedBy { it.zIndex }
+                    val topWindowType = visibleWindows.lastOrNull()?.type
+                    val scaleFactor = (settings.desktopScalePercent / 100f).coerceIn(0.75f, 1.25f)
+
+                    visibleWindows.forEach { win ->
+                        val winModifier = when {
+                            !isWide && win.displayMode == WindowDisplayMode.SPLIT_LEFT ->
+                                Modifier.fillMaxWidth().height(canvasH / 2).align(Alignment.TopCenter)
+                            !isWide && win.displayMode == WindowDisplayMode.SPLIT_RIGHT ->
+                                Modifier.fillMaxWidth().height(canvasH / 2).align(Alignment.BottomCenter)
+                            isWide && win.displayMode == WindowDisplayMode.SPLIT_LEFT ->
+                                Modifier.width(canvasW / 2).fillMaxHeight().align(Alignment.CenterStart)
+                            isWide && win.displayMode == WindowDisplayMode.SPLIT_RIGHT ->
+                                Modifier.width(canvasW / 2).fillMaxHeight().align(Alignment.CenterEnd)
+                            win.displayMode == WindowDisplayMode.MAXIMIZED || !isWide ->
+                                Modifier.fillMaxSize()
+                            else -> {
+                                val w = (win.widthDp * scaleFactor).dp.coerceAtMost(canvasW - 16.dp)
+                                val h = (win.heightDp * scaleFactor).dp.coerceAtMost(canvasH - 16.dp)
+                                val x = win.offsetXDp.dp.coerceIn(0.dp, (canvasW - w).coerceAtLeast(0.dp))
+                                val y = win.offsetYDp.dp.coerceIn(0.dp, (canvasH - h).coerceAtLeast(0.dp))
+                                Modifier.offset(x = x, y = y).width(w).height(h)
+                            }
+                        }
+
+                        CloudPcWindowFrame(
+                            window = win,
+                            isFocused = win.type == topWindowType,
+                            allowDragAndResize = isWide,
+                            onFocus = { workspaceViewModel.focusWindow(win.type) },
+                            onMinimize = { workspaceViewModel.minimizeWindow(win.type) },
+                            onToggleMaximize = { workspaceViewModel.toggleMaximizeWindow(win.type) },
+                            onSplitSnap = { workspaceViewModel.toggleSplitScreen() },
+                            onClose = { workspaceViewModel.closeWindow(win.type) },
+                            onMove = { dx, dy -> workspaceViewModel.moveWindow(win.type, dx, dy) },
+                            onResize = { dw, dh -> workspaceViewModel.resizeWindow(win.type, dw, dh) },
+                            modifier = winModifier
+                        ) {
+                            when (win.type) {
+                                CloudPcWindowType.REMOTE_DESKTOP -> RemoteDesktopWindowContent(
+                                    config = config,
+                                    uiState = uiState,
+                                    busyInstanceId = busyInstanceId,
+                                    onSelectWindowsVersion = onSelectWindowsVersion,
+                                    onOpenConfigDialog = { showConfigDialog = true },
+                                    onOpenCreateDialog = { showCreateDialog = true },
+                                    onRefresh = onRefresh,
+                                    onPowerAction = onPowerAction,
+                                    onConnectInstance = onConnectInstance,
+                                    onOpenSteamOnInstance = onOpenSteamOnInstance,
+                                    onOpenNvidiaPcHost = onOpenNvidiaPcHost,
+                                    onLaunchMoonlight = onLaunchMoonlight,
+                                    onLaunchSteamLink = onLaunchSteamLink,
+                                    onOpenExternalPortal = onOpenExternalPortal
+                                )
+                                CloudPcWindowType.FILE_EXPLORER -> FileExplorerWindowContent(
+                                    stagedFiles = stagedFiles,
+                                    hasConnectedPc = primaryInstance != null,
+                                    onPickFile = { filePicker.launch(arrayOf("*/*")) },
+                                    onRemoveFile = workspaceViewModel::removeStagedFile,
+                                    onCopyFileName = { name -> workspaceViewModel.copyToClipboard("File name", name) },
+                                    onOpenRemotePc = { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.REMOTE_DESKTOP, maximized = true) }
+                                )
+                                CloudPcWindowType.APPS_LAUNCHER -> AppsLauncherWindowContent(
+                                    hasConnectedPc = primaryInstance != null,
+                                    agentOnline = primaryInstance?.agentOnline == true,
+                                    installedApps = primaryInstance?.installedApps.orEmpty(),
+                                    onLaunchApp = handleLaunchApp,
+                                    onInstallApp = { app ->
+                                        val pc = primaryInstance
+                                        if (pc != null) {
+                                            onInstallApp(pc, app.id, app.name) { msg ->
+                                                workspaceViewModel.pushNotification(app.name, msg)
+                                            }
+                                        }
+                                    },
+                                    onCopyCommand = workspaceViewModel::copyToClipboard
+                                )
+                                CloudPcWindowType.GAMING_HUB -> GamingHubWindowContent(
+                                    steamSummary = steamSummary,
+                                    inputDevices = inputDevices,
+                                    onLaunchSteamLink = onLaunchSteamLink,
+                                    onLaunchMoonlight = onLaunchMoonlight,
+                                    onOpenNvidiaPcHost = onOpenNvidiaPcHost,
+                                    onCopyCommand = workspaceViewModel::copyToClipboard
+                                )
+                                CloudPcWindowType.CODING_DEV -> CodingDevWindowContent(
+                                    hasConnectedPc = primaryInstance != null,
+                                    onCopyCommand = workspaceViewModel::copyToClipboard,
+                                    onOpenRemotePc = { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.REMOTE_DESKTOP, maximized = true) }
+                                )
+                                CloudPcWindowType.MEDIA_STUDIO -> MediaStudioWindowContent(
+                                    hasConnectedPc = primaryInstance != null,
+                                    onLaunchUrl = onOpenExternalPortal,
+                                    onCopyCommand = workspaceViewModel::copyToClipboard,
+                                    onPickFile = { filePicker.launch(arrayOf("video/*", "audio/*", "image/*")) }
+                                )
+                                CloudPcWindowType.PERFORMANCE -> PerformanceWindowContent(
+                                    uiState = uiState,
+                                    primaryInstance = primaryInstance,
+                                    backendLatencyMs = backendLatencyMs,
+                                    speedMetrics = speedMetrics,
+                                    speedStatus = speedStatus,
+                                    isProbing = isProbing,
+                                    displaySettings = settings,
+                                    onRunDiagnostics = { workspaceViewModel.runRealDiagnostics(config.baseUrl) }
+                                )
+                                CloudPcWindowType.STORAGE -> StorageWindowContent(
+                                    primaryInstance = primaryInstance,
+                                    stagedCount = stagedFiles.size,
+                                    onPickFile = { filePicker.launch(arrayOf("*/*")) },
+                                    onOpenFilesWindow = { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.FILE_EXPLORER) },
+                                    onOpenConfigDialog = { showConfigDialog = true }
+                                )
+                                CloudPcWindowType.SETTINGS -> SettingsWindowContent(
+                                    config = config,
+                                    settings = settings,
+                                    inputDevices = inputDevices,
+                                    onSelectWindowsVersion = onSelectWindowsVersion,
+                                    onUpdateSettings = workspaceViewModel::updateDisplaySettings,
+                                    onOpenConfigDialog = { showConfigDialog = true },
+                                    onRefreshInputDevices = workspaceViewModel::refreshInputDevices
+                                )
+                            }
+                        }
+                    }
+
+                    // Virtual Touch Mouse Cursor dot when trackpad is active
+                    if (settings.touchMouseEnabled) {
+                        Box(
+                            modifier = Modifier
+                                .offset(x = canvasW * cursorNorm.first, y = canvasH * cursorNorm.second)
+                                .size(14.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.92f))
+                                .padding(3.dp)
+                                .clip(CircleShape)
+                                .background(RealCloudBlue)
+                        )
+                        TouchMouseTrackpadOverlay(
+                            onMoveCursor = workspaceViewModel::moveVirtualCursor,
+                            onActionFeedback = { msg -> workspaceViewModel.pushNotification("Touch Mouse", msg) },
+                            onClose = { workspaceViewModel.updateDisplaySettings { it.copy(touchMouseEnabled = false) } },
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp)
+                        )
+                    }
+
+                    // Start Menu overlay
+                    if (startMenuOpen) {
+                        WindowsStartMenu(
+                            ownerTag = ownerTag,
+                            isBackendConnected = hasConnectedBackend,
+                            onLaunchApp = handleLaunchApp,
+                            onPowerAction = handleSidebarPowerOrRefresh,
+                            onOpenSettings = { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.SETTINGS) },
+                            onClose = workspaceViewModel::closeStartMenu,
+                            modifier = Modifier.align(Alignment.BottomStart).padding(8.dp)
+                        )
+                    }
+
+                    // Notification Center overlay
+                    if (notificationCenterOpen) {
+                        CloudPcNotificationCenter(
+                            notifications = notifications,
+                            settings = settings,
+                            inputDevices = inputDevices,
+                            onUpdateSettings = workspaceViewModel::updateDisplaySettings,
+                            onClearNotifications = workspaceViewModel::clearNotifications,
+                            onClose = workspaceViewModel::closeNotificationCenter,
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp)
+                        )
+                    }
+
+                    // Virtual Keyboard & PC Modifier Bar
+                    if (settings.virtualKeyboardEnabled) {
+                        VirtualKeyboardBar(
+                            onCopyToClipboard = workspaceViewModel::copyToClipboard,
+                            onReadClipboard = workspaceViewModel::readClipboardText,
+                            onClose = { workspaceViewModel.updateDisplaySettings { it.copy(virtualKeyboardEnabled = false) } },
+                            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Windows-style Taskbar
+        WindowsTaskbar(
+            windows = windows,
+            startMenuOpen = startMenuOpen,
+            splitScreenActive = splitScreenActive,
+            touchMouseEnabled = settings.touchMouseEnabled,
+            virtualKeyboardEnabled = settings.virtualKeyboardEnabled,
+            notificationCount = notifications.size,
+            onToggleStartMenu = workspaceViewModel::toggleStartMenu,
+            onOpenSearch = {
+                if (!startMenuOpen) workspaceViewModel.toggleStartMenu()
+            },
+            onToggleSplitScreen = workspaceViewModel::toggleSplitScreen,
+            onClickWindowPill = workspaceViewModel::toggleMinimizeFromTaskbar,
+            onToggleTouchMouse = {
+                workspaceViewModel.updateDisplaySettings { it.copy(touchMouseEnabled = !it.touchMouseEnabled) }
+            },
+            onToggleVirtualKeyboard = {
+                workspaceViewModel.updateDisplaySettings { it.copy(virtualKeyboardEnabled = !it.virtualKeyboardEnabled) }
+            },
+            onToggleNotificationCenter = workspaceViewModel::toggleNotificationCenter
         )
-        Text(text, color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp, lineHeight = 15.sp)
     }
 }
 
 @Composable
-private fun DirectPortalChip(label: String, onClick: () -> Unit) {
-    OutlinedButton(
-        onClick = onClick,
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(0.8.dp, RealCloudBlue.copy(alpha = 0.55f)),
-        modifier = Modifier.height(48.dp)
+private fun DesktopShortcutIcon(
+    icon: ImageVector,
+    label: String,
+    accent: Color,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = Color.Black.copy(alpha = 0.25f),
+        modifier = Modifier
+            .width(74.dp)
+            .height(74.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .testTag("desktop_icon_${label.lowercase().replace(' ', '_')}")
     ) {
-        Icon(Icons.Rounded.Launch, contentDescription = null, tint = Color(0xFF93C5FD), modifier = Modifier.size(14.dp))
-        Spacer(modifier = Modifier.width(5.dp))
-        Text(label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Column(
+            modifier = Modifier.padding(6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(accent.copy(alpha = 0.24f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = label, tint = accent, modifier = Modifier.size(20.dp))
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = label,
+                color = Color.White,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }

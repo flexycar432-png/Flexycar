@@ -147,6 +147,31 @@ class RealCloudPcViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    fun installAppOnInstance(
+        instance: RealCloudPcInstance,
+        appId: String,
+        appLabel: String,
+        onResult: (String) -> Unit
+    ) {
+        val currentConfig = _config.value
+        if (!currentConfig.isConfigured) {
+            onResult("Configure your Cloud PC backend to queue remote installs.")
+            return
+        }
+        viewModelScope.launch {
+            api.requestAppInstall(currentConfig, instance.id, appId)
+                .onSuccess { msg ->
+                    _messages.tryEmit(msg)
+                    onResult(msg)
+                }
+                .onFailure { err ->
+                    val msg = err.localizedMessage ?: "Could not queue $appLabel install"
+                    _messages.tryEmit(msg)
+                    onResult(msg)
+                }
+        }
+    }
+
     /**
      * Connects the user to the genuine remote Windows 10/11 desktop using the real protocol
      * (Microsoft RDP, Moonlight/Sunshine, NICE DCV web/app, or Parsec).

@@ -66,7 +66,11 @@ data class CloudPcHardwareSpec(
     val storageTotalGb: Int,
     val storageUsedGb: Float?,
     val persistentStorage: Boolean,
-    val bandwidthMbps: Int
+    val bandwidthMbps: Int,
+    val internetSpeedMbps: Float? = null,
+    val streamFps: Int? = null,
+    val streamResolution: String? = null,
+    val latencyMs: Int? = null
 )
 
 data class RealCloudPcInstance(
@@ -87,7 +91,9 @@ data class RealCloudPcInstance(
     val supportsClipboard: Boolean = true,
     val supportsFileTransfer: Boolean = true,
     val supportsAudio: Boolean = true,
-    val lastUpdatedLabel: String = ""
+    val lastUpdatedLabel: String = "",
+    val agentOnline: Boolean = false,
+    val installedApps: List<String> = emptyList()
 )
 
 data class CloudPcSessionTicket(
