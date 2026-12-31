@@ -105,7 +105,7 @@ fun IPhone16CloudOsScreen(
     var probeTick by remember { mutableIntStateOf(0) }
     val hw = remember(context, probeTick) { CloudOsSystemProbe.read(context) }
 
-    var isLocked by remember { mutableStateOf(true) }
+    var isLocked by remember { mutableStateOf(false) }
     var activeApp by remember { mutableStateOf<CloudOsAppId?>(null) }
     var photoToOpen by remember { mutableStateOf<File?>(null) }
     var dynamicIslandExpanded by remember { mutableStateOf(false) }
@@ -118,13 +118,16 @@ fun IPhone16CloudOsScreen(
     var torchOn by remember { mutableStateOf(false) }
     var spotlightQuery by remember { mutableStateOf("") }
     var nowClock by remember { mutableStateOf("") }
+    var nowDateLabel by remember { mutableStateOf("") }
 
     val recentApps = remember { mutableStateListOf<CloudOsAppId>() }
 
     LaunchedEffect(prefs.use24HourClock) {
         while (true) {
+            val now = Date()
             val fmt = if (prefs.use24HourClock) "HH:mm" else "h:mm"
-            nowClock = SimpleDateFormat(fmt, Locale.getDefault()).format(Date())
+            nowClock = SimpleDateFormat(fmt, Locale.getDefault()).format(now)
+            nowDateLabel = SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(now)
             delay(5000)
         }
     }
@@ -135,6 +138,14 @@ fun IPhone16CloudOsScreen(
     }
 
     fun openApp(app: CloudOsAppId, selectedFile: File? = null) {
+        if (app == CloudOsAppId.PHONE) {
+            launchRealDialer(context)
+            return
+        }
+        if (app == CloudOsAppId.MESSAGES) {
+            launchRealMessages(context)
+            return
+        }
         isLocked = false
         photoToOpen = selectedFile
         activeApp = app
@@ -173,11 +184,11 @@ fun IPhone16CloudOsScreen(
             HomeGridItem.App(CloudOsAppId.CAMERA),
             HomeGridItem.App(CloudOsAppId.PHOTOS),
             HomeGridItem.App(CloudOsAppId.SAFARI),
-            HomeGridItem.App(CloudOsAppId.APP_STORE),
+            HomeGridItem.App(CloudOsAppId.REAL_SETTINGS),
+            HomeGridItem.App(CloudOsAppId.ALL_APPS),
             HomeGridItem.App(CloudOsAppId.CALENDAR),
             HomeGridItem.App(CloudOsAppId.WEATHER),
             HomeGridItem.App(CloudOsAppId.MUSIC),
-            HomeGridItem.App(CloudOsAppId.FILES),
             HomeGridItem.Folder(
                 CloudOsFolder(
                     id = "productivity",
@@ -197,8 +208,26 @@ fun IPhone16CloudOsScreen(
         )
     }
 
+    val builtInLibraryApps = remember {
+        listOf(
+            CloudOsAppId.CAMERA,
+            CloudOsAppId.PHOTOS,
+            CloudOsAppId.SAFARI,
+            CloudOsAppId.REAL_SETTINGS,
+            CloudOsAppId.SETTINGS,
+            CloudOsAppId.NOTES,
+            CloudOsAppId.CALCULATOR,
+            CloudOsAppId.CALENDAR,
+            CloudOsAppId.CLOCK,
+            CloudOsAppId.FILES,
+            CloudOsAppId.MUSIC,
+            CloudOsAppId.WEATHER,
+            CloudOsAppId.CLOUD_GAMES
+        )
+    }
+
     val dockApps = remember {
-        listOf(CloudOsAppId.SAFARI, CloudOsAppId.PHOTOS, CloudOsAppId.CAMERA, CloudOsAppId.SETTINGS)
+        listOf(CloudOsAppId.PHONE, CloudOsAppId.MESSAGES, CloudOsAppId.SAFARI, CloudOsAppId.ALL_APPS)
     }
 
     Box(
@@ -303,6 +332,20 @@ fun IPhone16CloudOsScreen(
 
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                             when (openedApp) {
+                                CloudOsAppId.PHONE -> { /* Launched externally */ }
+                                CloudOsAppId.MESSAGES -> { /* Launched externally */ }
+                                CloudOsAppId.ALL_APPS -> RealPhoneAppLibraryContent(
+                                    isDark = prefs.isDark,
+                                    builtInApps = builtInLibraryApps,
+                                    onOpenBuiltInApp = { openApp(it) },
+                                    onExitToHome = { activeApp = null }
+                                )
+                                CloudOsAppId.REAL_SETTINGS -> RealPhoneSettingsListContent(
+                                    hw = hw,
+                                    isDark = prefs.isDark,
+                                    deviceLabel = prefs.deviceLabel,
+                                    onOpenIosSettings = { openApp(CloudOsAppId.SETTINGS) }
+                                )
                                 CloudOsAppId.CAMERA -> CloudOsCameraApp(
                                     mediaDir = sessionMediaDir,
                                     onOpenPhotos = { file -> openApp(CloudOsAppId.PHOTOS, file) }
@@ -346,14 +389,27 @@ fun IPhone16CloudOsScreen(
                     }
                 }
             } else {
-                // Home Screen Session Pill + App/Folder Grid
+                // Home Screen Date Header + Session Pill
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                        .padding(horizontal = 18.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Column {
+                        Text(
+                            text = nowDateLabel.ifBlank { "Today" },
+                            color = Color.White,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "iPhone 16 Real Phone • ${hw.batteryPct}% • ${hw.networkSummary}",
+                            color = Color.White.copy(alpha = 0.78f),
+                            fontSize = 11.sp
+                        )
+                    }
                     Surface(
                         shape = RoundedCornerShape(999.dp),
                         color = Color.Black.copy(alpha = 0.42f),
@@ -364,22 +420,12 @@ fun IPhone16CloudOsScreen(
                             .testTag("cloudos_session_pill")
                     ) {
                         Text(
-                            text = "${prefs.deviceLabel} • ${prefs.sessionId}",
+                            text = "Sessions",
                             color = Color.White,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                         )
-                    }
-                    OutlinedButton(
-                        onClick = { showSpotlight = !showSpotlight },
-                        shape = RoundedCornerShape(999.dp),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Icon(Icons.Rounded.Search, contentDescription = "Spotlight Search", tint = Color.White, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Search", color = Color.White, fontSize = 11.sp)
                     }
                 }
 
@@ -439,14 +485,43 @@ fun IPhone16CloudOsScreen(
                     }
                 }
 
-                // Translucent iPhone Dock
+                // Bottom Pill Search Bar (opens All Installed Apps library)
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color.Black.copy(alpha = 0.44f),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.20f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 6.dp)
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable { openApp(CloudOsAppId.ALL_APPS) }
+                        .testTag("cloudos_search_all_apps_pill")
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(Icons.Rounded.Search, contentDescription = "Search all apps", tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(17.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Search All Installed Apps",
+                            color = Color.White.copy(alpha = 0.92f),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+
+                // Translucent iPhone 16 Dock (Phone, Messages, Safari, All Apps)
                 Surface(
                     shape = RoundedCornerShape(28.dp),
                     color = Color.White.copy(alpha = 0.22f),
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
@@ -577,11 +652,38 @@ fun IPhone16CloudOsScreen(
         }
 
         if (!isLocked) {
+            RealPhoneSideControlRail(
+                onBack = {
+                    when {
+                        showControlCenter -> showControlCenter = false
+                        showNotifications -> showNotifications = false
+                        showSwitcher -> showSwitcher = false
+                        activeFolder != null -> activeFolder = null
+                        activeApp != null -> activeApp = null
+                        else -> onExit()
+                    }
+                },
+                onHome = {
+                    activeApp = null
+                    activeFolder = null
+                    showControlCenter = false
+                    showNotifications = false
+                    showSwitcher = false
+                },
+                onOpenAllApps = { openApp(CloudOsAppId.ALL_APPS) },
+                onLock = { activeApp = null; isLocked = true },
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 6.dp)
+            )
+        }
+
+        if (!isLocked) {
             AssistiveTouchOverlay(
                 enabled = prefs.assistiveTouchEnabled,
                 title = "AssistiveTouch",
                 accentColor = Color(0xFF0A84FF),
-                switchRomLabel = "Switch Session",
+                switchRomLabel = "All Installed Apps",
                 onHome = { activeApp = null },
                 onControlMenu = { showControlCenter = true },
                 onSwitcher = { showSwitcher = true },
@@ -589,7 +691,7 @@ fun IPhone16CloudOsScreen(
                 onLockScreen = { activeApp = null; isLocked = true },
                 onVolumeUp = { runCatching { audioMgr.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI) } },
                 onVolumeDown = { runCatching { audioMgr.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI) } },
-                onSwitchRom = { showSessionsDialog = true },
+                onSwitchRom = { openApp(CloudOsAppId.ALL_APPS) },
                 onExitRom = onExit
             )
         }

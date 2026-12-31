@@ -31,9 +31,13 @@ internal enum class CloudOsWallpaper(val label: String) {
 }
 
 internal enum class CloudOsAppId(val label: String, val iconId: String) {
+    PHONE("Phone", "phone"),
+    MESSAGES("Messages", "messages"),
     CAMERA("Camera", "camera"),
     PHOTOS("Photos", "photos"),
     SAFARI("Safari", "safari"),
+    ALL_APPS("All Apps", "all_apps"),
+    REAL_SETTINGS("Settings", "real_settings"),
     APP_STORE("App Catalog", "appstore"),
     CALCULATOR("Calculator", "calculator"),
     CALENDAR("Calendar", "calendar"),
@@ -42,7 +46,7 @@ internal enum class CloudOsAppId(val label: String, val iconId: String) {
     FILES("Files", "files"),
     MUSIC("Music", "music"),
     WEATHER("Weather", "weather"),
-    SETTINGS("Settings", "settings"),
+    SETTINGS("iOS Tweaks", "settings"),
     CLOUD_GAMES("Cloud Games", "playverse")
 }
 

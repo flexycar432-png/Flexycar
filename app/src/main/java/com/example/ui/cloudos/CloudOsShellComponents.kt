@@ -40,10 +40,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.DarkMode
@@ -138,6 +141,54 @@ internal fun CloudOsWallpaperBackground(prefs: CloudOsSessionPrefs) {
 @Composable
 internal fun CloudOsAppIconGlyph(app: CloudOsAppId, size: Dp = 54.dp) {
     when (app) {
+        CloudOsAppId.PHONE -> {
+            Box(
+                modifier = Modifier
+                    .size(size)
+                    .shadow(4.dp, RoundedCornerShape(size * 0.24f), clip = false)
+                    .clip(RoundedCornerShape(size * 0.24f))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF63E675), Color(0xFF28CD41)))),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Rounded.Call, contentDescription = app.label, tint = Color.White, modifier = Modifier.size(size * 0.56f))
+            }
+        }
+        CloudOsAppId.MESSAGES -> {
+            Box(
+                modifier = Modifier
+                    .size(size)
+                    .shadow(4.dp, RoundedCornerShape(size * 0.24f), clip = false)
+                    .clip(RoundedCornerShape(size * 0.24f))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF5AE874), Color(0xFF34C759)))),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Rounded.ChatBubble, contentDescription = app.label, tint = Color.White, modifier = Modifier.size(size * 0.54f))
+            }
+        }
+        CloudOsAppId.ALL_APPS -> {
+            Box(
+                modifier = Modifier
+                    .size(size)
+                    .shadow(4.dp, RoundedCornerShape(size * 0.24f), clip = false)
+                    .clip(RoundedCornerShape(size * 0.24f))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF3B82F6), Color(0xFF1D4ED8)))),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Rounded.Apps, contentDescription = app.label, tint = Color.White, modifier = Modifier.size(size * 0.58f))
+            }
+        }
+        CloudOsAppId.REAL_SETTINGS -> {
+            Box(
+                modifier = Modifier
+                    .size(size)
+                    .shadow(4.dp, RoundedCornerShape(size * 0.24f), clip = false)
+                    .clip(RoundedCornerShape(size * 0.24f))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF9CA3AF), Color(0xFF4B5563)))),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Rounded.Settings, contentDescription = app.label, tint = Color.White, modifier = Modifier.size(size * 0.58f))
+            }
+        }
         CloudOsAppId.CALENDAR -> {
             Box(
                 modifier = Modifier
