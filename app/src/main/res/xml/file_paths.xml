@@ -2,5 +2,6 @@
 <paths>
     <files-path name="cloud_os_media" path="cloud_os_media/" />
     <files-path name="cloud_os_sessions" path="cloud_os_sessions/" />
+    <files-path name="win11_downloads" path="win11_downloads/" />
     <cache-path name="shared_cache" path="." />
 </paths>

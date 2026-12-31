@@ -88,6 +88,7 @@ import com.example.data.model.SteamConnectionState
 import com.example.ui.CloudPcWorkspaceViewModel
 import com.example.ui.RealCloudPcUiState
 import com.example.ui.components.AppsLauncherWindowContent
+import com.example.ui.components.CalculatorWindowContent
 import com.example.ui.components.CloudPcConfigDialog
 import com.example.ui.components.CloudPcNotificationCenter
 import com.example.ui.components.CloudPcWindowFrame
@@ -98,12 +99,15 @@ import com.example.ui.components.GamingHubWindowContent
 import com.example.ui.components.MediaStudioWindowContent
 import com.example.ui.components.NewCloudPcSetupSpec
 import com.example.ui.components.NewCloudPcSetupWizard
+import com.example.ui.components.NotepadWindowContent
 import com.example.ui.components.PerformanceWindowContent
 import com.example.ui.components.RealCloudBlue
 import com.example.ui.components.RealCloudPurple
 import com.example.ui.components.RemoteDesktopWindowContent
 import com.example.ui.components.SettingsWindowContent
 import com.example.ui.components.StorageWindowContent
+import com.example.ui.components.TaskManagerWindowContent
+import com.example.ui.components.TerminalWindowContent
 import com.example.ui.components.TouchMouseTrackpadOverlay
 import com.example.ui.components.VirtualKeyboardBar
 import com.example.ui.components.WindowsStartMenu
@@ -569,6 +573,28 @@ fun NewCloudPcScreen(
                                     onUpdateSettings = workspaceViewModel::updateDisplaySettings,
                                     onOpenConfigDialog = { showConfigDialog = true },
                                     onRefreshInputDevices = workspaceViewModel::refreshInputDevices
+                                )
+                                CloudPcWindowType.CALCULATOR -> CalculatorWindowContent(
+                                    isDarkMode = settings.isDarkMode,
+                                    accentColor = Color(settings.accentColorHex)
+                                )
+                                CloudPcWindowType.NOTEPAD -> NotepadWindowContent(
+                                    isDarkMode = settings.isDarkMode,
+                                    accentColor = Color(settings.accentColorHex),
+                                    onCopy = workspaceViewModel::copyToClipboard
+                                )
+                                CloudPcWindowType.TERMINAL -> TerminalWindowContent(
+                                    ownerTag = lastSpec?.pcName ?: ownerTag,
+                                    primaryPcName = primaryInstance?.name,
+                                    stagedFileNames = stagedFiles.map { it.displayName },
+                                    accentColor = Color(settings.accentColorHex),
+                                    onCopy = workspaceViewModel::copyToClipboard
+                                )
+                                CloudPcWindowType.TASK_MANAGER -> TaskManagerWindowContent(
+                                    openWindows = windows,
+                                    isDarkMode = settings.isDarkMode,
+                                    accentColor = Color(settings.accentColorHex),
+                                    onEndTask = workspaceViewModel::closeWindow
                                 )
                             }
                         }

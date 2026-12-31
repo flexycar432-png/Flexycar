@@ -426,130 +426,213 @@ private fun WindowsEmblem(modifier: Modifier = Modifier) {
 fun WindowsStartMenu(
     ownerTag: String,
     isBackendConnected: Boolean,
+    accentColor: Color = RealCloudBlue,
     onLaunchApp: (CloudPcAppItem) -> Unit,
     onPowerAction: (CloudPcSidebarItem) -> Unit,
+    onOpenFiles: () -> Unit = {},
     onOpenSettings: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var query by remember { mutableStateOf("") }
     val filtered = remember(query) {
-        if (query.isBlank()) CloudPcAppCatalog.allApps
+        val list = if (query.isBlank()) CloudPcAppCatalog.allApps
         else CloudPcAppCatalog.allApps.filter {
             it.name.contains(query, ignoreCase = true) ||
                 it.category.label.contains(query, ignoreCase = true)
         }
+        list.sortedBy { it.name }
     }
+    val dayName = remember { SimpleDateFormat("EEEE", Locale.getDefault()).format(Date()) }
+    val dayNum = remember { SimpleDateFormat("d", Locale.getDefault()).format(Date()) }
 
     Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = PanelBg,
-        border = BorderStroke(1.dp, RealCloudBlue.copy(alpha = 0.5f)),
-        tonalElevation = 8.dp,
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0xF6141927),
+        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.5f)),
+        tonalElevation = 10.dp,
         modifier = modifier
-            .width(340.dp)
+            .width(348.dp)
             .testTag("cloud_pc_start_menu")
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(340.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // Left Vertical Icon Rail (Screenshot 4)
+                Column(
+                    modifier = Modifier
+                        .width(44.dp)
+                        .fillMaxHeight()
+                        .background(Color.Black.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
+                        .padding(vertical = 6.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Box(
+                            modifier = Modifier.size(30.dp).clip(CircleShape).background(accentColor.copy(alpha = 0.3f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = (ownerTag.firstOrNull() ?: 'U').uppercase(),
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        IconButton(onClick = { onOpenFiles(); onClose() }) {
+                            Icon(Icons.Rounded.Folder, contentDescription = "Documents & Files", tint = Color(0xFFCBD5E1), modifier = Modifier.size(18.dp))
+                        }
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        IconButton(onClick = { onOpenSettings(); onClose() }) {
+                            Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = Color(0xFFCBD5E1), modifier = Modifier.size(18.dp))
+                        }
+                        IconButton(onClick = { onPowerAction(CloudPcSidebarItem.SHUT_DOWN); onClose() }) {
+                            Icon(Icons.Rounded.PowerSettingsNew, contentDescription = "Power", tint = Color(0xFFFCA5A5), modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+
+                // Middle Alphabetical App List (Screenshot 4)
+                Column(
+                    modifier = Modifier
+                        .width(126.dp)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text("Most used", color = Color(0xFF94A3B8), fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+                    filtered.forEach { app ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable { onLaunchApp(app) }
+                                .padding(horizontal = 6.dp, vertical = 6.dp)
+                                .testTag("start_app_${app.id}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(app.icon, contentDescription = app.name, tint = app.accent, modifier = Modifier.size(16.dp))
+                            Text(
+                                text = app.name,
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
+                // Right "Life at a glance" Live Tiles Grid (Screenshot 4)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text("Life at a glance", color = Color(0xFF94A3B8), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        LiveTileBox(
+                            title = dayName,
+                            bigText = dayNum,
+                            color = accentColor,
+                            modifier = Modifier.weight(1f).height(64.dp),
+                            onClick = { onOpenSettings(); onClose() }
+                        )
+                        LiveTileBox(
+                            title = "Explorer",
+                            bigText = "PC",
+                            color = Color(0xFF0078D4),
+                            modifier = Modifier.weight(1f).height(64.dp),
+                            onClick = { onOpenFiles(); onClose() }
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        val edgeApp = CloudPcAppCatalog.allApps.firstOrNull { it.id == "edge" }
+                        val steamApp = CloudPcAppCatalog.allApps.firstOrNull { it.id == "steam" }
+                        LiveTileBox(
+                            title = "Edge",
+                            bigText = "e",
+                            color = Color(0xFF0EA5E9),
+                            modifier = Modifier.weight(1f).height(58.dp),
+                            onClick = { edgeApp?.let(onLaunchApp) }
+                        )
+                        LiveTileBox(
+                            title = "Steam",
+                            bigText = "S",
+                            color = Color(0xFF1E3A8A),
+                            modifier = Modifier.weight(1f).height(58.dp),
+                            onClick = { steamApp?.let(onLaunchApp) }
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        val codeApp = CloudPcAppCatalog.allApps.firstOrNull { it.id == "vscode" }
+                        val mediaApp = CloudPcAppCatalog.allApps.firstOrNull { it.id == "media_player" }
+                        LiveTileBox(
+                            title = "VS Code",
+                            bigText = "</>",
+                            color = Color(0xFF2563EB),
+                            modifier = Modifier.weight(1f).height(58.dp),
+                            onClick = { codeApp?.let(onLaunchApp) }
+                        )
+                        LiveTileBox(
+                            title = "Media",
+                            bigText = "▶",
+                            color = Color(0xFF7E22CE),
+                            modifier = Modifier.weight(1f).height(58.dp),
+                            onClick = { mediaApp?.let(onLaunchApp) }
+                        )
+                    }
+                    Text(
+                        text = if (isBackendConnected) "Remote PC linked" else "Configure backend to execute",
+                        color = if (isBackendConnected) Color(0xFF4ADE80) else Color(0xFFFCD34D),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+
+            // Bottom Search Bar inside Start Menu
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Search apps, Steam, VS Code, files...", fontSize = 12.sp) },
-                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                placeholder = { Text("Type here to search...", fontSize = 11.sp, color = Color(0xFF94A3B8)) },
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(16.dp)) },
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = RealCloudBlue,
+                    focusedBorderColor = accentColor,
                     unfocusedBorderColor = Color.White.copy(alpha = 0.16f),
                     focusedTextColor = Color.White,
                     unfocusedTextColor = Color.White
                 ),
                 modifier = Modifier.fillMaxWidth().testTag("start_menu_search_input")
             )
+        }
+    }
+}
 
-            Text(
-                text = if (isBackendConnected) "Pinned — executes on remote Windows PC" else "Pinned — configure backend to execute on remote Windows",
-                color = if (isBackendConnected) Color(0xFF93C5FD) else Color(0xFFFCD34D),
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(230.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    maxItemsInEachRow = 3
-                ) {
-                    filtered.forEach { app ->
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color.White.copy(alpha = 0.05f),
-                            modifier = Modifier
-                                .width(98.dp)
-                                .height(68.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { onLaunchApp(app) }
-                                .testTag("start_app_${app.id}")
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(6.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Icon(app.icon, contentDescription = app.name, tint = app.accent, modifier = Modifier.size(22.dp))
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    app.name,
-                                    color = Color.White,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = ownerTag.ifBlank { "Cloud PC User" },
-                    color = Color.White,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Row {
-                    IconButton(onClick = { onPowerAction(CloudPcSidebarItem.START_PC); onClose() }) {
-                        Icon(Icons.Rounded.PowerSettingsNew, contentDescription = "Start PC", tint = Color(0xFF4ADE80), modifier = Modifier.size(18.dp))
-                    }
-                    IconButton(onClick = { onPowerAction(CloudPcSidebarItem.RESTART); onClose() }) {
-                        Icon(Icons.Rounded.RestartAlt, contentDescription = "Restart PC", tint = Color(0xFFFCD34D), modifier = Modifier.size(18.dp))
-                    }
-                    IconButton(onClick = { onPowerAction(CloudPcSidebarItem.SHUT_DOWN); onClose() }) {
-                        Icon(Icons.Rounded.Stop, contentDescription = "Shut down PC", tint = Color(0xFFFCA5A5), modifier = Modifier.size(18.dp))
-                    }
-                    IconButton(onClick = { onOpenSettings(); onClose() }) {
-                        Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = Color(0xFFC4B5FD), modifier = Modifier.size(18.dp))
-                    }
-                }
-            }
+@Composable
+private fun LiveTileBox(
+    title: String,
+    bigText: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(4.dp),
+        color = color,
+        modifier = modifier.clip(RoundedCornerShape(4.dp)).clickable(onClick = onClick)
+    ) {
+        Box(modifier = Modifier.padding(6.dp)) {
+            Text(bigText, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Light, modifier = Modifier.align(Alignment.Center))
+            Text(title, color = Color.White.copy(alpha = 0.9f), fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.BottomStart))
         }
     }
 }
@@ -565,10 +648,11 @@ fun CloudPcNotificationCenter(
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val accent = Color(settings.accentColorHex)
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = PanelBg,
-        border = BorderStroke(1.dp, RealCloudPurple.copy(alpha = 0.55f)),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.55f)),
         tonalElevation = 8.dp,
         modifier = modifier
             .width(310.dp)
@@ -596,48 +680,22 @@ fun CloudPcNotificationCenter(
                 }
             }
 
-            // Real detected hardware input devices
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 DeviceStatusChip(Icons.Rounded.Keyboard, "Keyboard", inputDevices.hasExternalKeyboard)
                 DeviceStatusChip(Icons.Rounded.Mouse, "Mouse", inputDevices.hasMouse)
                 DeviceStatusChip(Icons.Rounded.Gamepad, "Gamepad", inputDevices.hasGamepad)
             }
 
-            // Quick toggles
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                QuickToggleTile(
-                    icon = Icons.Rounded.Fullscreen,
-                    label = "Fullscreen",
-                    active = settings.fullscreenMode,
-                    onClick = { onUpdateSettings { it.copy(fullscreenMode = !it.fullscreenMode) } },
-                    modifier = Modifier.weight(1f)
-                )
-                QuickToggleTile(
-                    icon = Icons.Rounded.Mouse,
-                    label = "Touch Pad",
-                    active = settings.touchMouseEnabled,
-                    onClick = { onUpdateSettings { it.copy(touchMouseEnabled = !it.touchMouseEnabled) } },
-                    modifier = Modifier.weight(1f)
-                )
-                QuickToggleTile(
-                    icon = Icons.Rounded.Keyboard,
-                    label = "Keyboard",
-                    active = settings.virtualKeyboardEnabled,
-                    onClick = { onUpdateSettings { it.copy(virtualKeyboardEnabled = !it.virtualKeyboardEnabled) } },
-                    modifier = Modifier.weight(1f)
-                )
+                QuickToggleTile(Icons.Rounded.Fullscreen, "Fullscreen", settings.fullscreenMode, { onUpdateSettings { it.copy(fullscreenMode = !it.fullscreenMode) } }, Modifier.weight(1f))
+                QuickToggleTile(Icons.Rounded.Mouse, "Touch Pad", settings.touchMouseEnabled, { onUpdateSettings { it.copy(touchMouseEnabled = !it.touchMouseEnabled) } }, Modifier.weight(1f))
+                QuickToggleTile(Icons.Rounded.Keyboard, "Keyboard", settings.virtualKeyboardEnabled, { onUpdateSettings { it.copy(virtualKeyboardEnabled = !it.virtualKeyboardEnabled) } }, Modifier.weight(1f))
             }
 
             HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
 
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(170.dp)
-                    .verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth().height(160.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 if (notifications.isEmpty()) {
@@ -718,25 +776,40 @@ private fun QuickToggleTile(
 @Composable
 fun DesktopContextMenu(
     expanded: Boolean,
+    currentIconSize: com.example.data.cloudpc.DesktopIconSize = com.example.data.cloudpc.DesktopIconSize.MEDIUM,
+    showIcons: Boolean = true,
     onDismiss: () -> Unit,
+    onCycleIconSize: () -> Unit = {},
+    onToggleShowIcons: () -> Unit = {},
+    onCycleSort: () -> Unit = {},
     onRefresh: () -> Unit,
+    onPaste: () -> Unit = {},
+    onNewFile: () -> Unit = {},
     onOpenWindow: (CloudPcWindowType) -> Unit,
+    onOpenDisplaySettings: () -> Unit = {},
+    onOpenPersonalize: () -> Unit = {},
     onToggleSplitScreen: () -> Unit,
     onConfigureBackend: () -> Unit
 ) {
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF151733)
+        containerColor = Color(0xFFF3F6FA)
     ) {
-        DropdownMenuItem(text = { Text("Refresh PCs", color = Color.White) }, onClick = { onRefresh(); onDismiss() })
-        DropdownMenuItem(text = { Text("Open Remote Windows PC", color = Color.White) }, onClick = { onOpenWindow(CloudPcWindowType.REMOTE_DESKTOP); onDismiss() })
-        DropdownMenuItem(text = { Text("Open File Explorer", color = Color.White) }, onClick = { onOpenWindow(CloudPcWindowType.FILE_EXPLORER); onDismiss() })
-        DropdownMenuItem(text = { Text("Open My Apps", color = Color.White) }, onClick = { onOpenWindow(CloudPcWindowType.APPS_LAUNCHER); onDismiss() })
-        DropdownMenuItem(text = { Text("Toggle Split-Screen", color = Color.White) }, onClick = { onToggleSplitScreen(); onDismiss() })
-        DropdownMenuItem(text = { Text("Performance", color = Color.White) }, onClick = { onOpenWindow(CloudPcWindowType.PERFORMANCE); onDismiss() })
-        DropdownMenuItem(text = { Text("Display & Input Settings", color = Color.White) }, onClick = { onOpenWindow(CloudPcWindowType.SETTINGS); onDismiss() })
-        DropdownMenuItem(text = { Text("Configure Backend URL", color = Color(0xFF93C5FD)) }, onClick = { onConfigureBackend(); onDismiss() })
+        DropdownMenuItem(text = { Text("View: ${currentIconSize.label}  ›", color = Color(0xFF0F172A)) }, onClick = { onCycleIconSize(); onDismiss() })
+        DropdownMenuItem(text = { Text(if (showIcons) "Hide desktop icons" else "Show desktop icons", color = Color(0xFF0F172A)) }, onClick = { onToggleShowIcons(); onDismiss() })
+        DropdownMenuItem(text = { Text("Sort by  ›", color = Color(0xFF0F172A)) }, onClick = { onCycleSort(); onDismiss() })
+        DropdownMenuItem(text = { Text("Refresh", color = Color(0xFF0F172A)) }, onClick = { onRefresh(); onDismiss() })
+        HorizontalDivider(color = Color(0xFFCBD5E1))
+        DropdownMenuItem(text = { Text("Paste", color = Color(0xFF0F172A)) }, onClick = { onPaste(); onDismiss() })
+        DropdownMenuItem(text = { Text("Open in VS Code", color = Color(0xFF0F172A)) }, onClick = { onOpenWindow(CloudPcWindowType.CODING_DEV); onDismiss() })
+        DropdownMenuItem(text = { Text("Graphics Settings", color = Color(0xFF0F172A)) }, onClick = { onOpenWindow(CloudPcWindowType.GAMING_HUB); onDismiss() })
+        DropdownMenuItem(text = { Text("New  ›  Stage File / Folder", color = Color(0xFF0F172A)) }, onClick = { onNewFile(); onDismiss() })
+        DropdownMenuItem(text = { Text("Toggle Split-Screen", color = Color(0xFF0F172A)) }, onClick = { onToggleSplitScreen(); onDismiss() })
+        HorizontalDivider(color = Color(0xFFCBD5E1))
+        DropdownMenuItem(text = { Text("Display settings", color = Color(0xFF0067C0), fontWeight = FontWeight.SemiBold) }, onClick = { onOpenDisplaySettings(); onDismiss() })
+        DropdownMenuItem(text = { Text("Personalize", color = Color(0xFF0067C0), fontWeight = FontWeight.SemiBold) }, onClick = { onOpenPersonalize(); onDismiss() })
+        DropdownMenuItem(text = { Text("Configure Backend URL", color = Color(0xFF475569)) }, onClick = { onConfigureBackend(); onDismiss() })
     }
 }
 

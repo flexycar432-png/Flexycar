@@ -107,8 +107,10 @@ fun HomeScreen(
     onOpenNvidiaPcHost: () -> Unit = {},
     onOpenRealCloudPc: () -> Unit = {},
     onOpenNewCloudPc: () -> Unit = {},
+    onOpenWindows11CloudPc: () -> Unit = {},
     onOpenCustomRom: () -> Unit = {},
     onOpenIphone16CloudOs: () -> Unit = {},
+    onOpenIphone18CloudVm: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
     onPlayOnGeForceNow: (GameEntity) -> Unit = onGameClick,
     modifier: Modifier = Modifier
@@ -593,6 +595,82 @@ fun HomeScreen(
             }
         }
 
+        // Dedicated New Option: iPhone 18 Cloud VM (Custom ROM Bootloader + Boot Logo + Setup Wizard)
+        item {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable(onClick = onOpenIphone18CloudVm)
+                    .testTag("open_iphone_18_cloud_vm_card"),
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFF080A12),
+                border = BorderStroke(
+                    1.4.dp,
+                    Brush.horizontalGradient(listOf(Color(0xFFFFFFFF).copy(alpha = 0.72f), Color(0xFF6366F1), Color(0xFF38BDF8)))
+                )
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color(0xFF141826), Color(0xFF0B0E18), Color(0xFF14112A))
+                            )
+                        )
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                Brush.linearGradient(listOf(Color(0xFF1E293B), Color(0xFF4F46E5)))
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PhoneIphone,
+                            contentDescription = "iPhone 18 Cloud VM",
+                            tint = Color.White,
+                            modifier = Modifier.size(23.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "iPhone 18 Cloud VM",
+                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.ExtraBold),
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Custom ROM • Boot Logo, Hello Setup Wizard & iOS 18-Style Cloud Phone",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFA5B4FC),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = Color(0xFF4F46E5)
+                    ) {
+                        Text(
+                            text = "BOOT",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+        }
+
         // Full-Width GameHub Virtual Desktop Launcher Card
         item {
             Surface(
@@ -978,66 +1056,6 @@ fun HomeScreen(
                         imageVector = Icons.Rounded.PlayArrow,
                         contentDescription = "Open Real Cloud PC",
                         tint = Color(0xFFC4B5FD),
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            }
-        }
-
-        // Independent New Cloud PC (Windows 11 Setup & Desktop) Card
-        item {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable(onClick = onOpenNewCloudPc)
-                    .testTag("open_new_cloud_pc_card"),
-                shape = RoundedCornerShape(14.dp),
-                color = Color(0xFF0A1228),
-                border = BorderStroke(
-                    1.2.dp,
-                    Brush.linearGradient(listOf(Color(0xFF38BDF8), Color(0xFF6366F1)))
-                )
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Brush.linearGradient(listOf(Color(0xFF38BDF8), Color(0xFF6366F1)))),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Computer,
-                            contentDescription = "New Cloud PC",
-                            tint = Color.White,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = "New Cloud PC",
-                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.ExtraBold),
-                            color = Color(0xFF7DD3FC),
-                            maxLines = 1
-                        )
-                        Text(
-                            text = "Windows 11/10 First-Time Setup • Full Desktop & Remote PC",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFFA5B4FC),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.Rounded.PlayArrow,
-                        contentDescription = "Open New Cloud PC",
-                        tint = Color(0xFF7DD3FC),
                         modifier = Modifier.size(22.dp)
                     )
                 }

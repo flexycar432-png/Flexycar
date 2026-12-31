@@ -145,7 +145,7 @@ jobs:
           body: |
             ## Play Verse Cloud Gaming (Android 10+ Full Screen)
 
-            Includes **iPhone 16 Cloud OS** (CameraX, Photo Editor, 15 Android-backed Settings pages, Dynamic Island, Folders, Dock, Control Center, isolated sessions), **Custom ROM Studio (iPhone 15/16 Pro Max & Samsung Galaxy S23/S26 Ultra)**, **Cloud Phone VM**, **Cloud PC**, **GameHub Virtual Desktop**, **NVIDIA / OpenNOW**, and **3A Cloud Gaming**.
+            Includes **Windows 11 Cloud PC** (Tailscale + NLA remote desktop, dev tools telemetry, file upload/download, clipboard sync), **iPhone 16 Cloud OS** (CameraX, Photo Editor, 15 Android-backed Settings pages, Dynamic Island, Folders, Dock, Control Center, isolated sessions), **Custom ROM Studio (iPhone 15/16 Pro Max & Samsung Galaxy S23/S26 Ultra)**, **Cloud Phone VM**, **Cloud PC**, **GameHub Virtual Desktop**, **NVIDIA / OpenNOW**, and **3A Cloud Gaming**.
 
             Scroll down to **Assets** and tap **`Play-Verse-Cloud-Gaming-v1.0-signed.apk`** to download directly and install on your phone.
 

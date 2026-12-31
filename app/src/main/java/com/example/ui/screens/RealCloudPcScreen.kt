@@ -63,15 +63,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
 import com.example.data.cloudpc.CloudPcAppItem
 import com.example.data.cloudpc.CloudPcLaunchKind
 import com.example.data.cloudpc.CloudPcPowerAction
 import com.example.data.cloudpc.CloudPcSidebarItem
+import com.example.data.cloudpc.CloudPcWallpaperPreset
 import com.example.data.cloudpc.CloudPcWindowType
 import com.example.data.cloudpc.CreateCloudPcRequest
+import com.example.data.cloudpc.DesktopIconSize
+import com.example.data.cloudpc.DesktopSortBy
 import com.example.data.cloudpc.RealCloudPcBackendConfig
 import com.example.data.cloudpc.RealCloudPcInstance
 import com.example.data.cloudpc.WindowDisplayMode
+import com.example.data.cloudpc.WindowsSettingsCategory
 import com.example.data.cloudpc.WindowsVersion
 import com.example.data.model.SteamConnectionState
 import com.example.ui.CloudPcWorkspaceViewModel
@@ -84,19 +89,29 @@ import com.example.ui.components.CloudPcWindowFrame
 import com.example.ui.components.CodingDevWindowContent
 import com.example.ui.components.CreateCloudPcSessionDialog
 import com.example.ui.components.DesktopContextMenu
-import com.example.ui.components.FileExplorerWindowContent
 import com.example.ui.components.GamingHubWindowContent
 import com.example.ui.components.MediaStudioWindowContent
 import com.example.ui.components.PerformanceWindowContent
 import com.example.ui.components.RealCloudBlue
 import com.example.ui.components.RealCloudPurple
 import com.example.ui.components.RemoteDesktopWindowContent
-import com.example.ui.components.SettingsWindowContent
 import com.example.ui.components.StorageWindowContent
+import com.example.ui.components.ThisPcFileExplorerContent
 import com.example.ui.components.TouchMouseTrackpadOverlay
 import com.example.ui.components.VirtualKeyboardBar
+import com.example.ui.components.WindowsSettingsWindowContent
+import com.example.ui.components.CalculatorWindowContent
+import com.example.ui.components.NotepadWindowContent
+import com.example.ui.components.TaskManagerWindowContent
+import com.example.ui.components.TerminalWindowContent
 import com.example.ui.components.WindowsStartMenu
 import com.example.ui.components.WindowsTaskbar
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Calculate
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.Analytics
 
 /**
  * Full Windows 10/11-inspired CLOUD PC workspace inside Play Verse.
@@ -326,35 +341,44 @@ fun RealCloudPcScreen(
                 )
 
                 // Windows 10/11-style Desktop Surface
+                val activePreset = remember(settings.wallpaperPresetId) {
+                    CloudPcWallpaperPreset.entries.firstOrNull { it.id == settings.wallpaperPresetId }
+                        ?: CloudPcWallpaperPreset.WIN11_BLOOM
+                }
+                val accentColor = Color(settings.accentColorHex)
+
                 BoxWithConstraints(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
                         .drawBehind {
-                            // Rich Windows 11-inspired dark indigo/blue/purple bloom wallpaper
-                            drawRect(
-                                Brush.linearGradient(
-                                    colors = listOf(Color(0xFF0A1028), Color(0xFF0B0A1F), Color(0xFF170D2E))
+                            if (settings.backgroundMode == "Solid color") {
+                                drawRect(Color(settings.solidColorHex))
+                            } else {
+                                drawRect(
+                                    Brush.linearGradient(
+                                        colors = listOf(Color(activePreset.primaryHex), Color(activePreset.secondaryHex))
+                                    )
                                 )
-                            )
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(Color(0x443B82F6), Color.Transparent),
-                                    center = Offset(size.width * 0.28f, size.height * 0.35f),
-                                    radius = size.maxDimension * 0.6f
-                                ),
-                                radius = size.maxDimension * 0.6f,
-                                center = Offset(size.width * 0.28f, size.height * 0.35f)
-                            )
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(Color(0x3D8B5CF6), Color.Transparent),
-                                    center = Offset(size.width * 0.78f, size.height * 0.65f),
-                                    radius = size.maxDimension * 0.55f
-                                ),
-                                radius = size.maxDimension * 0.55f,
-                                center = Offset(size.width * 0.78f, size.height * 0.65f)
-                            )
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(Color(activePreset.glowAHex), Color.Transparent),
+                                        center = Offset(size.width * 0.28f, size.height * 0.35f),
+                                        radius = size.maxDimension * 0.62f
+                                    ),
+                                    radius = size.maxDimension * 0.62f,
+                                    center = Offset(size.width * 0.28f, size.height * 0.35f)
+                                )
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(Color(activePreset.glowBHex), Color.Transparent),
+                                        center = Offset(size.width * 0.78f, size.height * 0.62f),
+                                        radius = size.maxDimension * 0.56f
+                                    ),
+                                    radius = size.maxDimension * 0.56f,
+                                    center = Offset(size.width * 0.78f, size.height * 0.62f)
+                                )
+                            }
                         }
                         .combinedClickable(
                             onClick = { workspaceViewModel.closeOverlays() },
@@ -368,20 +392,93 @@ fun RealCloudPcScreen(
                     val canvasW = maxWidth
                     val canvasH = maxHeight
 
-                    // Desktop Context Menu (long-press / right-click)
+                    // Optional custom user-selected photo wallpaper (Android zero-permission Photo Picker)
+                    if (settings.backgroundMode == "Picture" &&
+                        activePreset == CloudPcWallpaperPreset.CUSTOM_PHOTO &&
+                        !settings.customWallpaperUri.isNullOrBlank()
+                    ) {
+                        AsyncImage(
+                            model = settings.customWallpaperUri,
+                            contentDescription = "Desktop wallpaper",
+                            contentScale = when (settings.wallpaperFit) {
+                                "Fit" -> ContentScale.Fit
+                                "Stretch" -> ContentScale.FillBounds
+                                "Center" -> ContentScale.None
+                                else -> ContentScale.Crop
+                            },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+
+                    // Desktop Context Menu (long-press / right-click, Screenshot 3)
                     Box(modifier = Modifier.align(Alignment.TopStart).padding(24.dp)) {
                         DesktopContextMenu(
                             expanded = contextMenuExpanded,
+                            currentIconSize = settings.iconSize,
+                            showIcons = settings.showDesktopIcons,
                             onDismiss = { contextMenuExpanded = false },
+                            onCycleIconSize = {
+                                val next = when (settings.iconSize) {
+                                    DesktopIconSize.LARGE -> DesktopIconSize.MEDIUM
+                                    DesktopIconSize.MEDIUM -> DesktopIconSize.SMALL
+                                    DesktopIconSize.SMALL -> DesktopIconSize.LARGE
+                                }
+                                workspaceViewModel.updateDisplaySettings { it.copy(iconSize = next) }
+                            },
+                            onToggleShowIcons = {
+                                workspaceViewModel.updateDisplaySettings { it.copy(showDesktopIcons = !it.showDesktopIcons) }
+                            },
+                            onCycleSort = {
+                                val vals = DesktopSortBy.entries
+                                val next = vals[(vals.indexOf(settings.sortBy) + 1) % vals.size]
+                                workspaceViewModel.updateDisplaySettings { it.copy(sortBy = next) }
+                                workspaceViewModel.pushNotification("Desktop Sorted", "Sorted by ${next.label}")
+                            },
                             onRefresh = onRefresh,
+                            onPaste = {
+                                val txt = workspaceViewModel.readClipboardText()
+                                workspaceViewModel.pushNotification(
+                                    "Clipboard",
+                                    if (txt.isBlank()) "Clipboard is empty" else "Ready to paste: ${txt.take(40)}"
+                                )
+                            },
+                            onNewFile = { filePicker.launch(arrayOf("*/*")) },
                             onOpenWindow = { workspaceViewModel.openOrFocusWindow(it) },
+                            onOpenDisplaySettings = { workspaceViewModel.openSettingsCategory(WindowsSettingsCategory.DISPLAY, maximized = !isWide) },
+                            onOpenPersonalize = { workspaceViewModel.openSettingsCategory(WindowsSettingsCategory.PERSONALIZATION, maximized = !isWide) },
                             onToggleSplitScreen = workspaceViewModel::toggleSplitScreen,
                             onConfigureBackend = { showConfigDialog = true }
                         )
                     }
 
-                    // Desktop Icons Grid
+                    // Desktop Icons Grid (with This PC, Recycle Bin & live Icon Size / Sort)
                     if (settings.showDesktopIcons) {
+                        val iconEntries = remember(isWide) {
+                            listOf(
+                                Triple("Recycle Bin", Icons.Rounded.DeleteOutline, Color(0xFF94A3B8)) to { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.FILE_EXPLORER, maximized = !isWide) },
+                                Triple("This PC", Icons.Rounded.Computer, accentColor) to { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.FILE_EXPLORER, maximized = !isWide) },
+                                Triple("Cloud PC", Icons.Rounded.Computer, RealCloudBlue) to { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.REMOTE_DESKTOP, maximized = !isWide) },
+                                Triple("New Cloud PC", Icons.Rounded.AddCircle, Color(0xFFC084FC)) to { showCreateDialog = true },
+                                Triple("My Files", Icons.Rounded.Folder, Color(0xFFF59E0B)) to { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.FILE_EXPLORER, maximized = !isWide) },
+                                Triple("My Apps", Icons.Rounded.Apps, RealCloudPurple) to { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.APPS_LAUNCHER, maximized = !isWide) },
+                                Triple("Gaming", Icons.Rounded.SportsEsports, Color(0xFF38BDF8)) to { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.GAMING_HUB, maximized = !isWide) },
+                                Triple("VS Code", Icons.Rounded.Code, Color(0xFF10B981)) to { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.CODING_DEV, maximized = !isWide) },
+                                Triple("Media", Icons.Rounded.Movie, Color(0xFFEC4899)) to { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.MEDIA_STUDIO, maximized = !isWide) },
+                                Triple("Perf", Icons.Rounded.Memory, Color(0xFF06B6D4)) to { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.PERFORMANCE, maximized = !isWide) },
+                                Triple("Storage", Icons.Rounded.Storage, Color(0xFF4ADE80)) to { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.STORAGE, maximized = !isWide) },
+                                Triple("Calculator", Icons.Rounded.Calculate, Color(0xFF38BDF8)) to { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.CALCULATOR, maximized = !isWide) },
+                                Triple("Notepad", Icons.Rounded.EditNote, Color(0xFFFBBF24)) to { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.NOTEPAD, maximized = !isWide) },
+                                Triple("Terminal", Icons.Rounded.Terminal, Color(0xFF10B981)) to { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.TERMINAL, maximized = !isWide) },
+                                Triple("Task Mgr", Icons.Rounded.Analytics, Color(0xFF06B6D4)) to { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.TASK_MANAGER, maximized = !isWide) },
+                                Triple("Settings", Icons.Rounded.Settings, Color(0xFFA855F7)) to { workspaceViewModel.openSettingsCategory(WindowsSettingsCategory.DISPLAY, maximized = !isWide) }
+                            )
+                        }
+                        val sortedIcons = remember(iconEntries, settings.sortBy) {
+                            when (settings.sortBy) {
+                                DesktopSortBy.NAME -> iconEntries.sortedBy { it.first.first }
+                                else -> iconEntries
+                            }
+                        }
                         FlowRow(
                             modifier = Modifier
                                 .align(Alignment.TopStart)
@@ -389,35 +486,14 @@ fun RealCloudPcScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            DesktopShortcutIcon(Icons.Rounded.Computer, "Cloud PC", RealCloudBlue) {
-                                workspaceViewModel.openOrFocusWindow(CloudPcWindowType.REMOTE_DESKTOP, maximized = !isWide)
-                            }
-                            DesktopShortcutIcon(Icons.Rounded.AddCircle, "New Cloud PC", Color(0xFFC084FC)) {
-                                showCreateDialog = true
-                            }
-                            DesktopShortcutIcon(Icons.Rounded.Folder, "My Files", Color(0xFFF59E0B)) {
-                                workspaceViewModel.openOrFocusWindow(CloudPcWindowType.FILE_EXPLORER, maximized = !isWide)
-                            }
-                            DesktopShortcutIcon(Icons.Rounded.Apps, "My Apps", RealCloudPurple) {
-                                workspaceViewModel.openOrFocusWindow(CloudPcWindowType.APPS_LAUNCHER, maximized = !isWide)
-                            }
-                            DesktopShortcutIcon(Icons.Rounded.SportsEsports, "Gaming", Color(0xFF38BDF8)) {
-                                workspaceViewModel.openOrFocusWindow(CloudPcWindowType.GAMING_HUB, maximized = !isWide)
-                            }
-                            DesktopShortcutIcon(Icons.Rounded.Code, "Coding", Color(0xFF10B981)) {
-                                workspaceViewModel.openOrFocusWindow(CloudPcWindowType.CODING_DEV, maximized = !isWide)
-                            }
-                            DesktopShortcutIcon(Icons.Rounded.Movie, "Media", Color(0xFFEC4899)) {
-                                workspaceViewModel.openOrFocusWindow(CloudPcWindowType.MEDIA_STUDIO, maximized = !isWide)
-                            }
-                            DesktopShortcutIcon(Icons.Rounded.Memory, "Perf", Color(0xFF06B6D4)) {
-                                workspaceViewModel.openOrFocusWindow(CloudPcWindowType.PERFORMANCE, maximized = !isWide)
-                            }
-                            DesktopShortcutIcon(Icons.Rounded.Storage, "Storage", Color(0xFF4ADE80)) {
-                                workspaceViewModel.openOrFocusWindow(CloudPcWindowType.STORAGE, maximized = !isWide)
-                            }
-                            DesktopShortcutIcon(Icons.Rounded.Settings, "Settings", Color(0xFFA855F7)) {
-                                workspaceViewModel.openOrFocusWindow(CloudPcWindowType.SETTINGS, maximized = !isWide)
+                            sortedIcons.forEach { (meta, action) ->
+                                DesktopShortcutIcon(
+                                    icon = meta.second,
+                                    label = meta.first,
+                                    accent = meta.third,
+                                    iconSize = settings.iconSize,
+                                    onClick = action
+                                )
                             }
                         }
                     }
@@ -478,13 +554,17 @@ fun RealCloudPcScreen(
                                     onLaunchSteamLink = onLaunchSteamLink,
                                     onOpenExternalPortal = onOpenExternalPortal
                                 )
-                                CloudPcWindowType.FILE_EXPLORER -> FileExplorerWindowContent(
+                                CloudPcWindowType.FILE_EXPLORER -> ThisPcFileExplorerContent(
                                     stagedFiles = stagedFiles,
-                                    hasConnectedPc = primaryInstance != null,
+                                    primaryInstance = primaryInstance,
+                                    isDarkMode = settings.isDarkMode,
+                                    accentColor = accentColor,
                                     onPickFile = { filePicker.launch(arrayOf("*/*")) },
                                     onRemoveFile = workspaceViewModel::removeStagedFile,
                                     onCopyFileName = { name -> workspaceViewModel.copyToClipboard("File name", name) },
-                                    onOpenRemotePc = { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.REMOTE_DESKTOP, maximized = true) }
+                                    onOpenRemotePc = { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.REMOTE_DESKTOP, maximized = true) },
+                                    onOpenSettings = { workspaceViewModel.openSettingsCategory(WindowsSettingsCategory.DISPLAY, maximized = !isWide) },
+                                    onOpenStorage = { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.STORAGE, maximized = !isWide) }
                                 )
                                 CloudPcWindowType.APPS_LAUNCHER -> AppsLauncherWindowContent(
                                     hasConnectedPc = primaryInstance != null,
@@ -537,14 +617,39 @@ fun RealCloudPcScreen(
                                     onOpenFilesWindow = { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.FILE_EXPLORER) },
                                     onOpenConfigDialog = { showConfigDialog = true }
                                 )
-                                CloudPcWindowType.SETTINGS -> SettingsWindowContent(
+                                CloudPcWindowType.CALCULATOR -> CalculatorWindowContent(
+                                    isDarkMode = settings.isDarkMode,
+                                    accentColor = accentColor
+                                )
+                                CloudPcWindowType.NOTEPAD -> NotepadWindowContent(
+                                    isDarkMode = settings.isDarkMode,
+                                    accentColor = accentColor,
+                                    onCopy = workspaceViewModel::copyToClipboard
+                                )
+                                CloudPcWindowType.TERMINAL -> TerminalWindowContent(
+                                    ownerTag = ownerTag,
+                                    primaryPcName = primaryInstance?.name,
+                                    stagedFileNames = stagedFiles.map { it.displayName },
+                                    accentColor = accentColor,
+                                    onCopy = workspaceViewModel::copyToClipboard
+                                )
+                                CloudPcWindowType.TASK_MANAGER -> TaskManagerWindowContent(
+                                    openWindows = windows,
+                                    isDarkMode = settings.isDarkMode,
+                                    accentColor = accentColor,
+                                    onEndTask = workspaceViewModel::closeWindow
+                                )
+                                CloudPcWindowType.SETTINGS -> WindowsSettingsWindowContent(
+                                    ownerTag = ownerTag,
                                     config = config,
                                     settings = settings,
                                     inputDevices = inputDevices,
                                     onSelectWindowsVersion = onSelectWindowsVersion,
                                     onUpdateSettings = workspaceViewModel::updateDisplaySettings,
                                     onOpenConfigDialog = { showConfigDialog = true },
-                                    onRefreshInputDevices = workspaceViewModel::refreshInputDevices
+                                    onRefreshInputDevices = workspaceViewModel::refreshInputDevices,
+                                    onOpenGaming = { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.GAMING_HUB, maximized = !isWide) },
+                                    onOpenStorage = { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.STORAGE, maximized = !isWide) }
                                 )
                             }
                         }
@@ -570,14 +675,16 @@ fun RealCloudPcScreen(
                         )
                     }
 
-                    // Start Menu overlay
+                    // Start Menu overlay (Screenshot 4)
                     if (startMenuOpen) {
                         WindowsStartMenu(
                             ownerTag = ownerTag,
                             isBackendConnected = hasConnectedBackend,
+                            accentColor = accentColor,
                             onLaunchApp = handleLaunchApp,
                             onPowerAction = handleSidebarPowerOrRefresh,
-                            onOpenSettings = { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.SETTINGS) },
+                            onOpenFiles = { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.FILE_EXPLORER, maximized = !isWide) },
+                            onOpenSettings = { workspaceViewModel.openSettingsCategory(WindowsSettingsCategory.DISPLAY, maximized = !isWide) },
                             onClose = workspaceViewModel::closeStartMenu,
                             modifier = Modifier.align(Alignment.BottomStart).padding(8.dp)
                         )
@@ -603,6 +710,15 @@ fun RealCloudPcScreen(
                             onReadClipboard = workspaceViewModel::readClipboardText,
                             onClose = { workspaceViewModel.updateDisplaySettings { it.copy(virtualKeyboardEnabled = false) } },
                             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)
+                        )
+                    }
+
+                    // Night light warm eye-care overlay (Screenshot 1)
+                    if (settings.nightLightEnabled) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color(0x28FF8C00))
                         )
                     }
                 }
@@ -639,14 +755,15 @@ private fun DesktopShortcutIcon(
     icon: ImageVector,
     label: String,
     accent: Color,
+    iconSize: DesktopIconSize = DesktopIconSize.MEDIUM,
     onClick: () -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = Color.Black.copy(alpha = 0.25f),
         modifier = Modifier
-            .width(74.dp)
-            .height(74.dp)
+            .width(iconSize.tileDp.dp)
+            .height(iconSize.tileDp.dp)
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
             .testTag("desktop_icon_${label.lowercase().replace(' ', '_')}")
@@ -658,12 +775,12 @@ private fun DesktopShortcutIcon(
         ) {
             Box(
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(iconSize.iconDp.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(accent.copy(alpha = 0.24f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, contentDescription = label, tint = accent, modifier = Modifier.size(20.dp))
+                Icon(icon, contentDescription = label, tint = accent, modifier = Modifier.size((iconSize.iconDp * 0.58f).dp))
             }
             Spacer(modifier = Modifier.height(4.dp))
             Text(

@@ -2,6 +2,7 @@ package com.example
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -105,6 +106,9 @@ import com.example.ui.screens.SplashScreen
 import com.example.ui.screens.ThreeACloudScreen
 import com.example.ui.screens.WelcomeLoginScreen
 import com.example.ui.cloudos.IPhone16CloudOsScreen
+import com.example.ui.cloudos.IPhone18CloudVmScreen
+import com.example.ui.win11cloud.Windows11CloudPcScreen
+import com.example.ui.win11cloud.Windows11CloudPcViewModel
 import com.example.ui.theme.PlayVerseTheme
 
 private object Routes {
@@ -115,6 +119,7 @@ private object Routes {
     const val CLOUD_PHONE = "cloud_phone"
     const val CUSTOM_ROM = "custom_rom"
     const val IPHONE_16_CLOUD_OS = "iphone_16_cloud_os"
+    const val IPHONE_18_CLOUD_VM = "iphone_18_cloud_vm"
     const val IPHONE_CUSTOM_ROM = "iphone_custom_rom?profile={profile}"
     const val SAMSUNG_ROM = "samsung_rom?model={model}"
     const val CLOUD_PC = "cloud_pc"
@@ -124,6 +129,7 @@ private object Routes {
     const val NVIDIA_PC_HOST = "nvidia_pc_host"
     const val REAL_CLOUD_PC = "real_cloud_pc"
     const val NEW_CLOUD_PC = "new_cloud_pc"
+    const val WINDOWS_11_CLOUD_PC = "windows_11_cloud_pc"
     const val DETAILS = "details/{gameId}"
     const val DEMO_HUD = "demo_hud/{gameId}/{mode}/{quality}"
     const val CLOUD_WEB = "cloud_web?url={url}&title={title}&region={region}"
@@ -147,7 +153,6 @@ private data class NavDestinationItem(
 private val bottomDestinations = listOf(
     NavDestinationItem(Routes.HOME, "Home", Icons.Rounded.Home, Icons.Outlined.Home),
     NavDestinationItem(Routes.LIBRARY, "Library", Icons.Rounded.VideoLibrary, Icons.Outlined.VideoLibrary),
-    NavDestinationItem(Routes.REAL_CLOUD_PC, "Cloud PC", Icons.Rounded.DesktopWindows, Icons.Outlined.DesktopWindows),
     NavDestinationItem(Routes.PREMIUM, "Premium", Icons.Rounded.WorkspacePremium, Icons.Outlined.WorkspacePremium),
     NavDestinationItem(Routes.PROFILE, "Profile", Icons.Rounded.Person, Icons.Outlined.Person)
 )
@@ -156,9 +161,11 @@ class MainActivity : ComponentActivity() {
     private val viewModel: PlayVerseViewModel by viewModels()
     private val realCloudPcViewModel: RealCloudPcViewModel by viewModels()
     private val cloudPcWorkspaceViewModel: CloudPcWorkspaceViewModel by viewModels()
+    private val windows11CloudPcViewModel: Windows11CloudPcViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         configureAppCheck(this, intent)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
@@ -183,6 +190,7 @@ class MainActivity : ComponentActivity() {
                     viewModel = viewModel,
                     realCloudPcViewModel = realCloudPcViewModel,
                     cloudPcWorkspaceViewModel = cloudPcWorkspaceViewModel,
+                    windows11CloudPcViewModel = windows11CloudPcViewModel,
                     onToggleImmersive = { immersive -> applyImmersiveMode(immersive) }
                 )
             }
@@ -224,6 +232,7 @@ private fun PlayVerseApp(
     viewModel: PlayVerseViewModel,
     realCloudPcViewModel: RealCloudPcViewModel,
     cloudPcWorkspaceViewModel: CloudPcWorkspaceViewModel,
+    windows11CloudPcViewModel: Windows11CloudPcViewModel,
     onToggleImmersive: (Boolean) -> Unit
 ) {
     val loadedPrefs by viewModel.loadedPrefs.collectAsStateWithLifecycle()
@@ -270,6 +279,7 @@ private fun PlayVerseApp(
     val useImmersiveFullScreen =
         currentRoute == Routes.CLOUD_PHONE ||
             currentRoute == Routes.IPHONE_16_CLOUD_OS ||
+            currentRoute == Routes.IPHONE_18_CLOUD_VM ||
             currentRoute.startsWith("iphone_custom_rom") ||
             currentRoute.startsWith("samsung_rom") ||
             currentRoute == Routes.CLOUD_PC ||
@@ -333,9 +343,13 @@ private fun PlayVerseApp(
     }
 
     var cloudPcFullscreen by remember { mutableStateOf(false) }
+    var win11Fullscreen by remember { mutableStateOf(false) }
 
-    LaunchedEffect(currentRoute, cloudPcFullscreen) {
-        onToggleImmersive(currentRoute == Routes.REAL_CLOUD_PC && cloudPcFullscreen)
+    LaunchedEffect(currentRoute, cloudPcFullscreen, win11Fullscreen) {
+        onToggleImmersive(
+            (currentRoute == Routes.REAL_CLOUD_PC && cloudPcFullscreen) ||
+                (currentRoute == Routes.WINDOWS_11_CLOUD_PC && win11Fullscreen)
+        )
     }
 
     val showChrome = currentRoute in setOf(
@@ -490,8 +504,10 @@ private fun PlayVerseApp(
                             onOpenNvidiaPcHost = { navController.navigate(Routes.NVIDIA_PC_HOST) },
                             onOpenRealCloudPc = { navigateTopLevel(Routes.REAL_CLOUD_PC) },
                             onOpenNewCloudPc = { navController.navigate(Routes.NEW_CLOUD_PC) },
+                            onOpenWindows11CloudPc = { navController.navigate(Routes.WINDOWS_11_CLOUD_PC) },
                             onOpenCustomRom = { navController.navigate(Routes.CUSTOM_ROM) },
                             onOpenIphone16CloudOs = { navController.navigate(Routes.IPHONE_16_CLOUD_OS) },
+                            onOpenIphone18CloudVm = { navController.navigate(Routes.IPHONE_18_CLOUD_VM) },
                             onOpenProfile = { navigateTopLevel(Routes.PROFILE) },
                             onPlayOnGeForceNow = { game -> launchGameOnGeForceNow(game) }
                         )
@@ -668,6 +684,23 @@ private fun PlayVerseApp(
                         )
                     }
 
+                    composable(Routes.IPHONE_18_CLOUD_VM) {
+                        IPhone18CloudVmScreen(
+                            allGames = allGames,
+                            onOpenGameDetails = { game -> navController.navigate(Routes.details(game.id)) },
+                            onOpenCloudStream = { url, title ->
+                                navController.navigate(
+                                    Routes.cloudWeb(
+                                        url = url,
+                                        title = title,
+                                        region = "iPhone 18 Cloud VM"
+                                    )
+                                )
+                            },
+                            onExit = { navController.popBackStack() }
+                        )
+                    }
+
                     composable(
                         route = Routes.IPHONE_CUSTOM_ROM,
                         arguments = listOf(navArgument("profile") {
@@ -810,6 +843,18 @@ private fun PlayVerseApp(
                             onOpenExternalPortal = realCloudPcViewModel::openExternalUrl,
                             onFullscreenChanged = { onToggleImmersive(it) },
                             onNavigateBack = {
+                                onToggleImmersive(false)
+                                navController.popBackStack()
+                            }
+                        )
+                    }
+
+                    composable(Routes.WINDOWS_11_CLOUD_PC) {
+                        Windows11CloudPcScreen(
+                            viewModel = windows11CloudPcViewModel,
+                            onFullscreenChanged = { win11Fullscreen = it },
+                            onBack = {
+                                win11Fullscreen = false
                                 onToggleImmersive(false)
                                 navController.popBackStack()
                             }

@@ -105,13 +105,12 @@ fun DemoStreamHudScreen(
     val view = LocalView.current
     val primary = MaterialTheme.colorScheme.primary
 
-    // Lock into immersive landscape while the controller HUD is open (just like Xbox Cloud / GameHub)
+    // Keep portrait orientation so the app screen never flips unexpectedly to landscape
     DisposableEffect(context) {
         val activity = context.findActivity()
-        val prevOrientation = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         onDispose {
-            activity?.requestedOrientation = prevOrientation
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
     }
 

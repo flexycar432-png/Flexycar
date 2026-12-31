@@ -91,15 +91,34 @@ class CloudPcWorkspaceViewModel(application: Application) : AndroidViewModel(app
     val virtualCursorNorm: StateFlow<Pair<Float, Float>> = _virtualCursorNorm.asStateFlow()
 
     private fun loadDisplaySettings(): CloudPcDisplaySettings {
+        val iconSizeName = prefs.getString(KEY_ICON_SIZE, com.example.data.cloudpc.DesktopIconSize.MEDIUM.name)
+        val sortByName = prefs.getString(KEY_SORT_BY, com.example.data.cloudpc.DesktopSortBy.NAME.name)
         return CloudPcDisplaySettings(
-            desktopScalePercent = prefs.getInt(KEY_SCALE, 100).coerceIn(75, 125),
+            desktopScalePercent = prefs.getInt(KEY_SCALE, 125).coerceIn(75, 175),
             targetResolution = prefs.getString(KEY_RESOLUTION, "1920x1080") ?: "1920x1080",
             targetFps = prefs.getInt(KEY_FPS, 60).coerceIn(30, 120),
+            displayOrientation = prefs.getString(KEY_ORIENTATION, "Landscape") ?: "Landscape",
+            multipleDisplaysMode = prefs.getString(KEY_MULTI_DISPLAY, "Extend these displays") ?: "Extend these displays",
+            makeMainDisplay = prefs.getBoolean(KEY_MAIN_DISPLAY, true),
+            nightLightEnabled = prefs.getBoolean(KEY_NIGHT_LIGHT, false),
             touchMouseEnabled = prefs.getBoolean(KEY_TOUCH_MOUSE, false),
             virtualKeyboardEnabled = false,
             fullscreenMode = false,
             clipboardSyncEnabled = prefs.getBoolean(KEY_CLIPBOARD_SYNC, true),
-            showDesktopIcons = prefs.getBoolean(KEY_DESKTOP_ICONS, true)
+            showDesktopIcons = prefs.getBoolean(KEY_DESKTOP_ICONS, true),
+            wallpaperPresetId = prefs.getString(KEY_WALLPAPER_ID, com.example.data.cloudpc.CloudPcWallpaperPreset.WIN11_BLOOM.id)
+                ?: com.example.data.cloudpc.CloudPcWallpaperPreset.WIN11_BLOOM.id,
+            customWallpaperUri = prefs.getString(KEY_CUSTOM_WALLPAPER, null),
+            backgroundMode = prefs.getString(KEY_BG_MODE, "Picture") ?: "Picture",
+            wallpaperFit = prefs.getString(KEY_WALLPAPER_FIT, "Fill") ?: "Fill",
+            solidColorHex = prefs.getLong(KEY_SOLID_COLOR, 0xFF0A2463L),
+            isDarkMode = prefs.getBoolean(KEY_DARK_MODE, true),
+            transparencyEffects = prefs.getBoolean(KEY_TRANSPARENCY, true),
+            accentColorHex = prefs.getLong(KEY_ACCENT_COLOR, 0xFF00A4EFL),
+            iconSize = runCatching { com.example.data.cloudpc.DesktopIconSize.valueOf(iconSizeName ?: "") }
+                .getOrDefault(com.example.data.cloudpc.DesktopIconSize.MEDIUM),
+            sortBy = runCatching { com.example.data.cloudpc.DesktopSortBy.valueOf(sortByName ?: "") }
+                .getOrDefault(com.example.data.cloudpc.DesktopSortBy.NAME)
         )
     }
 
@@ -108,9 +127,23 @@ class CloudPcWorkspaceViewModel(application: Application) : AndroidViewModel(app
             .putInt(KEY_SCALE, settings.desktopScalePercent)
             .putString(KEY_RESOLUTION, settings.targetResolution)
             .putInt(KEY_FPS, settings.targetFps)
+            .putString(KEY_ORIENTATION, settings.displayOrientation)
+            .putString(KEY_MULTI_DISPLAY, settings.multipleDisplaysMode)
+            .putBoolean(KEY_MAIN_DISPLAY, settings.makeMainDisplay)
+            .putBoolean(KEY_NIGHT_LIGHT, settings.nightLightEnabled)
             .putBoolean(KEY_TOUCH_MOUSE, settings.touchMouseEnabled)
             .putBoolean(KEY_CLIPBOARD_SYNC, settings.clipboardSyncEnabled)
             .putBoolean(KEY_DESKTOP_ICONS, settings.showDesktopIcons)
+            .putString(KEY_WALLPAPER_ID, settings.wallpaperPresetId)
+            .putString(KEY_CUSTOM_WALLPAPER, settings.customWallpaperUri)
+            .putString(KEY_BG_MODE, settings.backgroundMode)
+            .putString(KEY_WALLPAPER_FIT, settings.wallpaperFit)
+            .putLong(KEY_SOLID_COLOR, settings.solidColorHex)
+            .putBoolean(KEY_DARK_MODE, settings.isDarkMode)
+            .putBoolean(KEY_TRANSPARENCY, settings.transparencyEffects)
+            .putLong(KEY_ACCENT_COLOR, settings.accentColorHex)
+            .putString(KEY_ICON_SIZE, settings.iconSize.name)
+            .putString(KEY_SORT_BY, settings.sortBy.name)
             .apply()
     }
 
@@ -162,6 +195,11 @@ class CloudPcWorkspaceViewModel(application: Application) : AndroidViewModel(app
     fun closeOverlays() {
         _startMenuOpen.value = false
         _notificationCenterOpen.value = false
+    }
+
+    fun openSettingsCategory(category: com.example.data.cloudpc.WindowsSettingsCategory, maximized: Boolean = false) {
+        updateDisplaySettings { it.copy(activeSettingsCategory = category) }
+        openOrFocusWindow(CloudPcWindowType.SETTINGS, maximized = maximized)
     }
 
     fun openOrFocusWindow(type: CloudPcWindowType, maximized: Boolean = false) {
@@ -488,8 +526,22 @@ class CloudPcWorkspaceViewModel(application: Application) : AndroidViewModel(app
         const val KEY_SCALE = "desktop_scale_percent"
         const val KEY_RESOLUTION = "target_resolution"
         const val KEY_FPS = "target_fps"
+        const val KEY_ORIENTATION = "display_orientation"
+        const val KEY_MULTI_DISPLAY = "multiple_displays_mode"
+        const val KEY_MAIN_DISPLAY = "make_main_display"
+        const val KEY_NIGHT_LIGHT = "night_light_enabled"
         const val KEY_TOUCH_MOUSE = "touch_mouse_enabled"
         const val KEY_CLIPBOARD_SYNC = "clipboard_sync_enabled"
         const val KEY_DESKTOP_ICONS = "show_desktop_icons"
+        const val KEY_WALLPAPER_ID = "wallpaper_preset_id"
+        const val KEY_CUSTOM_WALLPAPER = "custom_wallpaper_uri"
+        const val KEY_BG_MODE = "background_mode"
+        const val KEY_WALLPAPER_FIT = "wallpaper_fit"
+        const val KEY_SOLID_COLOR = "solid_color_hex"
+        const val KEY_DARK_MODE = "is_dark_mode"
+        const val KEY_TRANSPARENCY = "transparency_effects"
+        const val KEY_ACCENT_COLOR = "accent_color_hex"
+        const val KEY_ICON_SIZE = "desktop_icon_size"
+        const val KEY_SORT_BY = "desktop_sort_by"
     }
 }

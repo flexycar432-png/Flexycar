@@ -47,6 +47,10 @@ enum class CloudPcWindowType(
     MEDIA_STUDIO("media_studio", "Video & Media Studio", "Media", Icons.Rounded.Movie, 0xFFEC4899L, 520f, 370f),
     PERFORMANCE("performance", "Performance & Telemetry", "Perf", Icons.Rounded.Memory, 0xFF06B6D4L, 540f, 390f),
     STORAGE("storage", "Persistent Storage", "Storage", Icons.Rounded.Storage, 0xFF4ADE80L, 520f, 360f),
+    CALCULATOR("calculator", "Calculator", "Calc", Icons.Rounded.Apps, 0xFF38BDF8L, 360f, 440f),
+    NOTEPAD("notepad", "Notepad", "Notepad", Icons.Rounded.Code, 0xFFFBBF24L, 480f, 380f),
+    TERMINAL("terminal", "Command Prompt", "Terminal", Icons.Rounded.Terminal, 0xFF10B981L, 520f, 360f),
+    TASK_MANAGER("task_manager", "Task Manager", "Task Mgr", Icons.Rounded.Memory, 0xFF06B6D4L, 500f, 380f),
     SETTINGS("settings", "Cloud PC Settings", "Settings", Icons.Rounded.Settings, 0xFFA855F7L, 520f, 400f)
 }
 
@@ -121,15 +125,77 @@ data class CloudPcInputDeviceStatus(
     val deviceNames: List<String> = emptyList()
 )
 
+enum class CloudPcWallpaperPreset(
+    val id: String,
+    val label: String,
+    val primaryHex: Long,
+    val secondaryHex: Long,
+    val glowAHex: Long,
+    val glowBHex: Long
+) {
+    WIN11_BLOOM("win11_bloom", "Windows 11 Bloom", 0xFF0A1028L, 0xFF0B1230L, 0x662563EBL, 0x557C3AEDL),
+    WIN10_HERO("win10_hero", "Windows 10 Hero", 0xFF021A36L, 0xFF043060L, 0x8800A4EFL, 0x550078D4L),
+    NEBULA("nebula", "Midnight Nebula", 0xFF140826L, 0xFF230B3BL, 0x779333EAL, 0x55EC4899L),
+    SUNSET_FLOW("sunset_flow", "Warm Dusk Flow", 0xFF1F0C18L, 0xFF2E1214L, 0x66F97316L, 0x55E11D48L),
+    LIGHT_BLOOM("light_bloom", "Light Bloom", 0xFFE2EEFFL, 0xFFCFE0FFL, 0x8838BDF8L, 0x66818CF8L),
+    CUSTOM_PHOTO("custom_photo", "Custom Photo", 0xFF0A1028L, 0xFF0B1230L, 0x443B82F6L, 0x448B5CF6L)
+}
+
+enum class DesktopIconSize(val label: String, val tileDp: Float, val iconDp: Float) {
+    LARGE("Large icons", 86f, 40f),
+    MEDIUM("Medium icons", 74f, 34f),
+    SMALL("Small icons", 62f, 26f)
+}
+
+enum class DesktopSortBy(val label: String) {
+    NAME("Name"),
+    SIZE("Size"),
+    ITEM_TYPE("Item type"),
+    DATE_MODIFIED("Date modified")
+}
+
+enum class WindowsSettingsCategory(val id: String, val label: String) {
+    DISPLAY("display", "Display"),
+    SOUND("sound", "Sound"),
+    NOTIFICATIONS("notifications", "Notifications & actions"),
+    FOCUS_ASSIST("focus_assist", "Focus assist"),
+    POWER("power", "Power & sleep"),
+    STORAGE("storage", "Storage"),
+    PERSONALIZATION("personalization", "Personalization"),
+    DEVICES("devices", "Bluetooth & devices"),
+    NETWORK("network", "Network & internet"),
+    APPS("apps", "Apps"),
+    TIME_LANGUAGE("time_language", "Time & language"),
+    GAMING("gaming", "Gaming"),
+    ACCESSIBILITY("accessibility", "Accessibility"),
+    PRIVACY("privacy", "Privacy & security"),
+    UPDATE("update", "Windows Update")
+}
+
 data class CloudPcDisplaySettings(
-    val desktopScalePercent: Int = 100,
+    val desktopScalePercent: Int = 125,
     val targetResolution: String = "1920x1080",
     val targetFps: Int = 60,
+    val displayOrientation: String = "Landscape",
+    val multipleDisplaysMode: String = "Extend these displays",
+    val makeMainDisplay: Boolean = true,
+    val nightLightEnabled: Boolean = false,
     val touchMouseEnabled: Boolean = false,
     val virtualKeyboardEnabled: Boolean = false,
     val fullscreenMode: Boolean = false,
     val clipboardSyncEnabled: Boolean = true,
-    val showDesktopIcons: Boolean = true
+    val showDesktopIcons: Boolean = true,
+    val wallpaperPresetId: String = CloudPcWallpaperPreset.WIN11_BLOOM.id,
+    val customWallpaperUri: String? = null,
+    val backgroundMode: String = "Picture",
+    val wallpaperFit: String = "Fill",
+    val solidColorHex: Long = 0xFF0A2463L,
+    val isDarkMode: Boolean = true,
+    val transparencyEffects: Boolean = true,
+    val accentColorHex: Long = 0xFF00A4EFL,
+    val iconSize: DesktopIconSize = DesktopIconSize.MEDIUM,
+    val sortBy: DesktopSortBy = DesktopSortBy.NAME,
+    val activeSettingsCategory: WindowsSettingsCategory = WindowsSettingsCategory.DISPLAY
 )
 
 object CloudPcAppCatalog {
@@ -212,12 +278,46 @@ object CloudPcAppCatalog {
         CloudPcAppItem(
             id = "terminal",
             name = "Windows Terminal",
-            subtitle = "PowerShell / CMD / WSL",
+            subtitle = "Interactive CMD / PowerShell shell",
             category = CloudPcAppCategory.CODING,
             icon = Icons.Rounded.Terminal,
             accent = Color(0xFF10B981),
-            launchKind = CloudPcLaunchKind.OPEN_REMOTE_WINDOWS,
+            launchKind = CloudPcLaunchKind.OPEN_INTERNAL_WINDOW,
+            targetWindow = CloudPcWindowType.TERMINAL,
             windowsCommand = "start wt"
+        ),
+        CloudPcAppItem(
+            id = "calculator",
+            name = "Calculator",
+            subtitle = "Working Windows-style calculator",
+            category = CloudPcAppCategory.PRODUCTIVITY,
+            icon = Icons.Rounded.Apps,
+            accent = Color(0xFF38BDF8),
+            launchKind = CloudPcLaunchKind.OPEN_INTERNAL_WINDOW,
+            targetWindow = CloudPcWindowType.CALCULATOR,
+            windowsCommand = "calc"
+        ),
+        CloudPcAppItem(
+            id = "notepad",
+            name = "Notepad",
+            subtitle = "Saved text editor & quick notes",
+            category = CloudPcAppCategory.PRODUCTIVITY,
+            icon = Icons.Rounded.Code,
+            accent = Color(0xFFFBBF24),
+            launchKind = CloudPcLaunchKind.OPEN_INTERNAL_WINDOW,
+            targetWindow = CloudPcWindowType.NOTEPAD,
+            windowsCommand = "notepad"
+        ),
+        CloudPcAppItem(
+            id = "task_manager",
+            name = "Task Manager",
+            subtitle = "Live CPU, RAM, storage & open apps",
+            category = CloudPcAppCategory.SYSTEM,
+            icon = Icons.Rounded.Memory,
+            accent = Color(0xFF06B6D4),
+            launchKind = CloudPcLaunchKind.OPEN_INTERNAL_WINDOW,
+            targetWindow = CloudPcWindowType.TASK_MANAGER,
+            windowsCommand = "taskmgr"
         ),
         // Video, Audio & Image Editing
         CloudPcAppItem(
