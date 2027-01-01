@@ -20,12 +20,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,8 +47,12 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Shop
+import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -56,6 +62,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -572,55 +579,176 @@ internal fun CloudOsFilesApp(
 
 private data class CatalogAppEntry(
     val title: String,
+    val subtitle: String,
     val packageName: String,
     val category: String,
+    val accentColor: Color,
     val storeUrl: String
 )
 
 @Composable
-internal fun CloudOsAppCatalogApp(isDark: Boolean) {
+internal fun CloudOsAppCatalogApp(
+    isDark: Boolean,
+    onOpenCloudGames: () -> Unit = {},
+    onOpenPlayStore: () -> Unit = {}
+) {
     val context = LocalContext.current
     val bg = if (isDark) Color.Black else Color(0xFFF2F2F7)
     val card = if (isDark) Color(0xFF1C1C1E) else Color.White
     val fg = if (isDark) Color.White else Color.Black
     val sub = if (isDark) Color(0xFF98989D) else Color(0xFF6C6C70)
 
+    var query by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("All") }
+    var refreshTick by remember { mutableIntStateOf(0) }
+
     val catalog = remember {
         listOf(
-            CatalogAppEntry("Steam Link", "com.valvesoftware.steamlink", "Cloud Gaming", "https://play.google.com/store/apps/details?id=com.valvesoftware.steamlink"),
-            CatalogAppEntry("Moonlight Game Streaming", "com.limelight", "Cloud Gaming", "https://play.google.com/store/apps/details?id=com.limelight"),
-            CatalogAppEntry("NVIDIA GeForce NOW", "com.nvidia.geforcenow", "Cloud Gaming", "https://play.google.com/store/apps/details?id=com.nvidia.geforcenow"),
-            CatalogAppEntry("F-Droid (FOSS App Store)", "org.fdroid.fdroid", "Open Source Catalog", "https://f-droid.org/"),
-            CatalogAppEntry("Discord", "com.discord", "Social", "https://play.google.com/store/apps/details?id=com.discord")
+            CatalogAppEntry("Free Fire MAX", "Ultra HD Battle Royale • Garena", "com.dts.freefiremax", "Battle Royale", Color(0xFFFF6D00), "market://details?id=com.dts.freefiremax"),
+            CatalogAppEntry("Free Fire", "Survival Shooter • Garena", "com.dts.freefireth", "Battle Royale", Color(0xFFFF9F0A), "market://details?id=com.dts.freefireth"),
+            CatalogAppEntry("PUBG MOBILE", "Classic 100-Player Battle Royale", "com.tencent.ig", "Battle Royale", Color(0xFFEAB308), "market://details?id=com.tencent.ig"),
+            CatalogAppEntry("BGMI", "Battlegrounds Mobile India", "com.pubg.imobile", "Battle Royale", Color(0xFFF97316), "market://details?id=com.pubg.imobile"),
+            CatalogAppEntry("Call of Duty: Mobile", "Multiplayer & Battle Royale FPS", "com.activision.callofduty.shooter", "Battle Royale", Color(0xFF64748B), "market://details?id=com.activision.callofduty.shooter"),
+            CatalogAppEntry("Roblox", "Millions of 3D Multiplayer Worlds", "com.roblox.client", "Cloud Gaming", Color(0xFF3B82F6), "market://details?id=com.roblox.client"),
+            CatalogAppEntry("Minecraft", "Open-World Block Adventure", "com.mojang.minecraftpe", "Cloud Gaming", Color(0xFF22C55E), "market://details?id=com.mojang.minecraftpe"),
+            CatalogAppEntry("Genshin Impact", "Open-World Action RPG", "com.miHoYo.GenshinImpact", "Battle Royale", Color(0xFF6366F1), "market://details?id=com.miHoYo.GenshinImpact"),
+            CatalogAppEntry("Mobile Legends: Bang Bang", "5v5 MOBA Arena", "com.mobile.legends", "Battle Royale", Color(0xFF0EA5E9), "market://details?id=com.mobile.legends"),
+            CatalogAppEntry("NVIDIA GeForce NOW", "Stream PC Games on Mobile", "com.nvidia.geforcenow", "Cloud Gaming", Color(0xFF76B900), "market://details?id=com.nvidia.geforcenow"),
+            CatalogAppEntry("Steam Link", "Play Your Steam PC Library", "com.valvesoftware.steamlink", "Cloud Gaming", Color(0xFF1D4ED8), "market://details?id=com.valvesoftware.steamlink"),
+            CatalogAppEntry("Moonlight Game Streaming", "Low-Latency PC Streaming", "com.limelight", "Cloud Gaming", Color(0xFF10B981), "market://details?id=com.limelight"),
+            CatalogAppEntry("Discord", "Voice Chat & Gaming Communities", "com.discord", "Apps & Social", Color(0xFF5865F2), "market://details?id=com.discord"),
+            CatalogAppEntry("YouTube", "Streams, Clips & Music", "com.google.android.youtube", "Apps & Social", Color(0xFFFF0000), "market://details?id=com.google.android.youtube"),
+            CatalogAppEntry("Spotify", "Music & Gaming Playlists", "com.spotify.music", "Apps & Social", Color(0xFF1DB954), "market://details?id=com.spotify.music")
         )
     }
 
+    val categories = remember { listOf("All", "Battle Royale", "Cloud Gaming", "Apps & Social") }
+    val filtered = remember(catalog, query, selectedCategory) {
+        val q = query.trim()
+        catalog.filter { item ->
+            val catOk = selectedCategory == "All" || item.category == selectedCategory
+            val qOk = q.isEmpty() || item.title.contains(q, ignoreCase = true) || item.subtitle.contains(q, ignoreCase = true)
+            catOk && qOk
+        }
+    }
+
     Column(
-        modifier = Modifier.fillMaxSize().background(bg).padding(14.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(bg)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .testTag("ios_app_store_screen"),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text("Compatible Android App Catalog", color = fg, fontWeight = FontWeight.Bold, fontSize = 19.sp)
-        Text(
-            "Runs compatible Android applications via PackageManager & authorized store links. Proprietary Apple .ipa binaries are not executable on Android.",
-            color = sub,
-            fontSize = 11.sp
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF0A84FF)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.Storefront, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
+                }
+                Text("App Store", color = fg, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+            }
+            IconButton(onClick = { refreshTick += 1 }, modifier = Modifier.testTag("app_store_refresh_btn")) {
+                Icon(Icons.Rounded.Refresh, contentDescription = "Refresh App Store", tint = Color(0xFF0A84FF))
+            }
+        }
+
+        // Featured Banner for Free Fire, Play Store & Cloud Games
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = card,
+            border = BorderStroke(1.dp, Color(0xFF0A84FF).copy(alpha = 0.35f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("GAMES & STORE READY", color = Color(0xFF0A84FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("Launch Free Fire, Battle Royale & Cloud PC Games directly or install via Google Play.", color = fg, fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = onOpenCloudGames,
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    ) {
+                        Icon(Icons.Rounded.SportsEsports, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Cloud Games", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(
+                        onClick = onOpenPlayStore,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    ) {
+                        Icon(Icons.Rounded.Shop, contentDescription = null, tint = Color(0xFF30D158), modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Play Store", color = Color(0xFF30D158), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            placeholder = { Text("Search Free Fire, PUBG, Roblox, apps...", fontSize = 13.sp) },
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = sub) },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = card,
+                unfocusedContainerColor = card,
+                focusedBorderColor = Color(0xFF0A84FF),
+                unfocusedBorderColor = Color.Transparent,
+                focusedTextColor = fg,
+                unfocusedTextColor = fg
+            ),
+            modifier = Modifier.fillMaxWidth().testTag("app_store_search")
         )
+
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(categories) { cat ->
+                val active = cat == selectedCategory
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (active) Color(0xFF0A84FF) else card,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable { selectedCategory = cat }
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                        Text(cat, color = if (active) Color.White else fg, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+
         LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(catalog) { item ->
-                val launchIntent = remember(item.packageName) {
+            items(filtered, key = { "${it.packageName}_$refreshTick" }) { item ->
+                val launchIntent = remember(item.packageName, refreshTick) {
                     context.packageManager.getLaunchIntentForPackage(item.packageName)
                 }
                 val installed = launchIntent != null
                 Surface(shape = RoundedCornerShape(14.dp), color = card, modifier = Modifier.fillMaxWidth()) {
                     Row(
-                        modifier = Modifier.padding(14.dp),
+                        modifier = Modifier.padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(Icons.Rounded.Apps, contentDescription = null, tint = Color(0xFF0A84FF), modifier = Modifier.size(30.dp))
+                        Box(
+                            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(11.dp)).background(item.accentColor.copy(alpha = 0.2f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Rounded.Apps, contentDescription = null, tint = item.accentColor, modifier = Modifier.size(26.dp))
+                        }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(item.title, color = fg, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text("${item.category} • ${if (installed) "Installed" else "Get via Store"}", color = sub, fontSize = 11.sp)
+                            Text(item.title, color = fg, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(item.subtitle, color = sub, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(if (installed) "Installed on Device" else "Available on Play Store", color = if (installed) Color(0xFF30D158) else Color(0xFF0A84FF), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                         }
                         Button(
                             onClick = {
@@ -628,15 +756,20 @@ internal fun CloudOsAppCatalogApp(isDark: Boolean) {
                                     launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                     runCatching { context.startActivity(launchIntent) }
                                 } else {
-                                    runCatching {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.storeUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                    val market = Intent(Intent.ACTION_VIEW, Uri.parse(item.storeUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    val openedMarket = runCatching { context.startActivity(market); true }.getOrDefault(false)
+                                    if (!openedMarket) {
+                                        val web = Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=${item.packageName}"))
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        runCatching { context.startActivity(web) }
                                     }
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (installed) Color(0xFF30D158) else Color(0xFF0A84FF),
                                 contentColor = if (installed) Color.Black else Color.White
-                            )
+                            ),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Text(if (installed) "OPEN" else "GET", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }

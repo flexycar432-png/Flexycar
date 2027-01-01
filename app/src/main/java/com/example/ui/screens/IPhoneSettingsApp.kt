@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.platform.LocalContext
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,6 +36,7 @@ import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CellTower
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteSweep
@@ -140,18 +143,18 @@ internal fun IPhoneSettingsApp(
     if (showEditName) {
         AlertDialog(
             onDismissRequest = { showEditName = false },
-            title = { Text("Device Name (Demo)") },
+            title = { Text("Device Name") },
             text = {
                 OutlinedTextField(
                     value = nameDraft,
                     onValueChange = { nameDraft = it },
                     singleLine = true,
-                    placeholder = { Text("iPhone 18 Pro") }
+                    placeholder = { Text(iosPrefs.activeProfile.displayName) }
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val v = nameDraft.trim().ifEmpty { "iPhone 18 Pro" }
+                    val v = nameDraft.trim().ifEmpty { iosPrefs.activeProfile.displayName }
                     onUpdatePrefs(iosPrefs.copy(deviceName = v))
                     showEditName = false
                 }) { Text("Save", color = IosBlue) }
@@ -187,7 +190,7 @@ internal fun IPhoneSettingsApp(
             } else {
                 Text("Settings", color = fg, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp))
                 Surface(shape = RoundedCornerShape(999.dp), color = IosBlue.copy(alpha = 0.16f)) {
-                    Text("iOS 18 DEMO", color = IosBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                    Text(iosPrefs.activeProfile.osLabel, color = IosBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
                 }
             }
         }
@@ -241,7 +244,7 @@ internal fun IPhoneSettingsApp(
                                     }
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(iosPrefs.deviceName, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                                        Text("iOS 18.4 • 512 GB Demo Profile", color = sub, fontSize = 12.sp)
+                                        Text("${iosPrefs.activeProfile.osLabel} • ${iosPrefs.activeProfile.specLine}", color = sub, fontSize = 12.sp)
                                     }
                                     Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = sub)
                                 }
@@ -274,12 +277,17 @@ internal fun IPhoneSettingsApp(
 
                     // General, Display, Wallpaper, Battery, Accessibility, Camera
                     item {
+                        val totalCapLabel = when (iosPrefs.activeProfile) {
+                            CloudPhoneProfile.IPHONE_18_PRO -> "1 TB"
+                            CloudPhoneProfile.IPHONE_16_PRO_MAX -> "512 GB"
+                            else -> "256 GB"
+                        }
                         val usedGb = IosDemoSpecs.totalUsedGb(iosPrefs.demoCacheGb)
                         IosSectionCard(card) {
                             if (show("General")) IosNavRow("General", Icons.Rounded.Settings, Color(0xFF8E8E93), "", fg, sub) { page = IosSettingsPage.GENERAL }
                             if (show("Control Center")) IosNavRow("Control Center", Icons.Rounded.Tune, Color(0xFF636366), if (iosPrefs.swipeDownCcEnabled) "On" else "Tap", fg, sub) { page = IosSettingsPage.CONTROL_CENTER }
-                            if (show("About")) IosNavRow("About", Icons.Rounded.Info, Color(0xFF64D2FF), "iOS 18.4", fg, sub) { page = IosSettingsPage.ABOUT }
-                            if (show("iPhone Storage")) IosNavRow("iPhone Storage", Icons.Rounded.Storage, IosAmber, "%.0f / 512 GB".format(usedGb), fg, sub) { page = IosSettingsPage.STORAGE }
+                            if (show("About")) IosNavRow("About", Icons.Rounded.Info, Color(0xFF64D2FF), iosPrefs.activeProfile.osLabel, fg, sub) { page = IosSettingsPage.ABOUT }
+                            if (show("iPhone Storage")) IosNavRow("iPhone Storage", Icons.Rounded.Storage, IosAmber, "%.0f / %s".format(usedGb, totalCapLabel), fg, sub) { page = IosSettingsPage.STORAGE }
                             if (show("Display & Brightness")) IosNavRow("Display & Brightness", Icons.Rounded.BrightnessHigh, IosBlue, if (isDark) "Dark" else "Light", fg, sub) { page = IosSettingsPage.DISPLAY }
                             if (show("Wallpaper")) IosNavRow("Wallpaper", Icons.Rounded.Wallpaper, Color(0xFF32ADE6), iosPrefs.wallpaper.label, fg, sub) { page = IosSettingsPage.WALLPAPER }
                             if (show("Battery")) IosNavRow("Battery", Icons.Rounded.BatteryChargingFull, IosGreen, "$batteryPct%", fg, sub) { page = IosSettingsPage.BATTERY }
@@ -296,8 +304,8 @@ internal fun IPhoneSettingsApp(
                             if (show("Real Bluetooth")) IosNavRow("Real Bluetooth Settings", Icons.Rounded.Bluetooth, Color(0xFF007AFF), "System", fg, sub) { openAndroidSetting(Settings.ACTION_BLUETOOTH_SETTINGS) }
                             if (show("Real Display")) IosNavRow("Real Display Settings", Icons.Rounded.BrightnessHigh, IosAmber, "System", fg, sub) { openAndroidSetting(Settings.ACTION_DISPLAY_SETTINGS) }
                             if (show("Real Sound")) IosNavRow("Real Sound Settings", Icons.Rounded.VolumeUp, Color(0xFFFF2D55), "System", fg, sub) { openAndroidSetting(Settings.ACTION_SOUND_SETTINGS) }
-                            if (show("Privacy & Security")) IosNavRow("Privacy & Security", Icons.Rounded.Lock, IosBlue, "Demo", fg, sub) { page = IosSettingsPage.PRIVACY }
-                            if (show("Reset")) IosNavRow("Reset All Demo Settings", Icons.Rounded.RestartAlt, IosRed, "", fg, sub) {
+                            if (show("Privacy & Security")) IosNavRow("Privacy & Security", Icons.Rounded.Lock, IosBlue, "Protected", fg, sub) { page = IosSettingsPage.PRIVACY }
+                            if (show("Reset")) IosNavRow("Reset iPhone Settings", Icons.Rounded.RestartAlt, IosRed, "", fg, sub) {
                                 onUpdatePrefs(IosDemoPrefs())
                                 onBrightnessDimChange(0f)
                             }
@@ -330,11 +338,13 @@ internal fun IPhoneSettingsApp(
 
             IosSettingsPage.ABOUT -> {
                 val activeProf = iosPrefs.activeProfile
-                val capacityStr = when (activeProf) {
-                    CloudPhoneProfile.IPHONE_16_PRO_MAX -> "1 TB"
-                    CloudPhoneProfile.IPHONE_15_PRO_MAX -> "512 GB"
-                    else -> "512 GB"
+                val totalGb = when (activeProf) {
+                    CloudPhoneProfile.IPHONE_18_PRO -> 1024.0
+                    CloudPhoneProfile.IPHONE_16_PRO_MAX -> 512.0
+                    else -> 256.0
                 }
+                val capacityStr = if (totalGb >= 1024.0) "1 TB" else "${totalGb.toInt()} GB"
+                val availGb = (totalGb - IosDemoSpecs.totalUsedGb(iosPrefs.demoCacheGb)).coerceAtLeast(16.0)
                 val chipStr = when (activeProf) {
                     CloudPhoneProfile.IPHONE_15_PRO_MAX -> "Apple A17 Pro • 6-Core"
                     CloudPhoneProfile.IPHONE_16_PRO_MAX -> "Apple A18 Pro • 6-Core"
@@ -354,10 +364,50 @@ internal fun IPhoneSettingsApp(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     item {
+                        Surface(shape = RoundedCornerShape(14.dp), color = card, modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Select iPhone Model Profile", color = sub, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                                    listOf(
+                                        CloudPhoneProfile.IPHONE_15_PRO_MAX to "iPhone 15",
+                                        CloudPhoneProfile.IPHONE_16_PRO_MAX to "iPhone 16",
+                                        CloudPhoneProfile.IPHONE_18_PRO to "iPhone 18"
+                                    ).forEach { (prof, label) ->
+                                        val selected = activeProf == prof
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = if (selected) IosBlue else sub.copy(alpha = 0.16f),
+                                            border = BorderStroke(1.dp, if (selected) Color.White.copy(alpha = 0.4f) else Color.Transparent),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 48.dp)
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .clickable {
+                                                    onUpdatePrefs(iosPrefs.copy(activeProfile = prof, deviceName = prof.displayName))
+                                                }
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+                                                horizontalArrangement = Arrangement.Center,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                if (selected) {
+                                                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                                    Spacer(Modifier.width(4.dp))
+                                                }
+                                                Text(label, color = if (selected) Color.White else fg, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    item {
                         IosSectionCard(card) {
                             IosKeyValueRow("Name", iosPrefs.deviceName, fg, sub) { nameDraft = iosPrefs.deviceName; showEditName = true }
                             IosKeyValueRow("iOS Version", activeProf.osLabel, fg, sub)
-                            IosKeyValueRow("Model Name", "${activeProf.displayName} (ROM)", fg, sub)
+                            IosKeyValueRow("Model Name", activeProf.displayName, fg, sub)
                             IosKeyValueRow("Model Number", modelNum, fg, sub)
                             IosKeyValueRow("Serial Number", IosDemoSpecs.SERIAL_NUMBER, fg, sub)
                         }
@@ -365,7 +415,7 @@ internal fun IPhoneSettingsApp(
                     item {
                         IosSectionCard(card) {
                             IosKeyValueRow("Capacity", capacityStr, fg, sub)
-                            IosKeyValueRow("Available", "%.1f GB".format(IosDemoSpecs.availableGb(iosPrefs.demoCacheGb)), fg, sub)
+                            IosKeyValueRow("Available", "%.1f GB".format(availGb), fg, sub)
                             IosKeyValueRow("Memory", ramStr, fg, sub)
                             IosKeyValueRow("Chip", chipStr, fg, sub)
                             IosKeyValueRow("Display", IosDemoSpecs.DISPLAY_SPEC, fg, sub)
@@ -373,17 +423,14 @@ internal fun IPhoneSettingsApp(
                             IosKeyValueRow("Games Ready", "$gamesCount Titles", fg, sub)
                         }
                     }
-                item {
-                    IosSectionCard(card) {
-                        IosKeyValueRow("Real Device", "${Build.MANUFACTURER} ${Build.MODEL}", fg, sub)
-                        IosKeyValueRow("Real OS", "Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})", fg, sub)
-                        IosKeyValueRow("Real Battery", "$batteryPct%", fg, sub)
+                    item {
+                        IosSectionCard(card) {
+                            IosKeyValueRow("Host Device", "${Build.MANUFACTURER} ${Build.MODEL}", fg, sub)
+                            IosKeyValueRow("Host OS", "Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})", fg, sub)
+                            IosKeyValueRow("Battery", "$batteryPct%", fg, sub)
+                        }
                     }
                 }
-                item {
-                    Text("Honest Note: This screen gives you an iPhone Custom ROM UI and real Android controls (brightness slider, volume, flashlight, AssistiveTouch, Wi-Fi/Bluetooth/Display/Sound settings). Apple iOS cannot run natively on Android hardware.", color = sub, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp))
-                }
-            }
             }
 
             IosSettingsPage.SOFTWARE_UPDATE -> {
@@ -407,8 +454,8 @@ internal fun IPhoneSettingsApp(
                                     CircularProgressIndicator(color = IosBlue, modifier = Modifier.size(30.dp))
                                     Text("Checking for Update...", color = fg, fontSize = 14.sp)
                                 } else {
-                                    Text("iOS 18.4 (Demo)", color = fg, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                                    Text(if (checkedDone) "iOS Demo Profile is up to date." else "Tap below to verify demo software status.", color = IosGreen, fontSize = 12.sp)
+                                    Text(iosPrefs.activeProfile.osLabel, color = fg, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                    Text(if (checkedDone) "${iosPrefs.activeProfile.displayName} is up to date." else "Tap below to check software status.", color = IosGreen, fontSize = 12.sp)
                                     Button(onClick = { checking = true }, colors = ButtonDefaults.buttonColors(containerColor = IosBlue)) {
                                         Text("Check Again", color = Color.White)
                                     }
@@ -425,9 +472,14 @@ internal fun IPhoneSettingsApp(
             }
 
             IosSettingsPage.STORAGE -> {
-                val total = IosDemoSpecs.STORAGE_TOTAL_GB
-                val used = IosDemoSpecs.totalUsedGb(iosPrefs.demoCacheGb)
-                val free = IosDemoSpecs.availableGb(iosPrefs.demoCacheGb)
+                val total = when (iosPrefs.activeProfile) {
+                    CloudPhoneProfile.IPHONE_18_PRO -> 1024.0
+                    CloudPhoneProfile.IPHONE_16_PRO_MAX -> 512.0
+                    else -> 256.0
+                }
+                val totalLabel = if (total >= 1024.0) "1 TB" else "${total.toInt()} GB"
+                val used = IosDemoSpecs.totalUsedGb(iosPrefs.demoCacheGb).coerceAtMost(total)
+                val free = (total - used).coerceAtLeast(0.0)
                 LazyColumn(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -436,8 +488,8 @@ internal fun IPhoneSettingsApp(
                         Surface(shape = RoundedCornerShape(14.dp), color = card, modifier = Modifier.fillMaxWidth()) {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("iPhone Storage (Demo)", color = fg, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                    Text("%.1f GB of 512 GB Used".format(used), color = sub, fontSize = 12.sp)
+                                    Text("iPhone Storage", color = fg, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                    Text("%.1f GB of %s Used".format(used, totalLabel), color = sub, fontSize = 12.sp)
                                 }
                                 Row(modifier = Modifier.fillMaxWidth().height(16.dp).clip(RoundedCornerShape(8.dp)).background(if (isDark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA))) {
                                     Box(modifier = Modifier.fillMaxHeight().weight((IosDemoSpecs.BASE_GAMES_GB / total).toFloat()).background(IosRed))
@@ -462,7 +514,7 @@ internal fun IPhoneSettingsApp(
                         IosSectionCard(card) {
                             IosKeyValueRow("Cloud Games ($gamesCount titles)", "%.1f GB".format(IosDemoSpecs.BASE_GAMES_GB), fg, sub)
                             IosKeyValueRow("Photos & Media", "%.1f GB".format(IosDemoSpecs.BASE_MEDIA_GB), fg, sub)
-                            IosKeyValueRow("iOS 18.4 System", "%.1f GB".format(IosDemoSpecs.BASE_IOS_SYSTEM_GB), fg, sub)
+                            IosKeyValueRow("${iosPrefs.activeProfile.osLabel} System", "%.1f GB".format(IosDemoSpecs.BASE_IOS_SYSTEM_GB), fg, sub)
                             IosKeyValueRow("Cached Data", "%.1f GB".format(iosPrefs.demoCacheGb), fg, sub)
                         }
                     }

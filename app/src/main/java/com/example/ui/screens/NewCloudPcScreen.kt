@@ -110,6 +110,7 @@ import com.example.ui.components.TaskManagerWindowContent
 import com.example.ui.components.TerminalWindowContent
 import com.example.ui.components.TouchMouseTrackpadOverlay
 import com.example.ui.components.VirtualKeyboardBar
+import com.example.ui.components.WinlatorRealStudioContent
 import com.example.ui.components.WindowsStartMenu
 import com.example.ui.components.WindowsTaskbar
 
@@ -454,6 +455,7 @@ fun NewCloudPcScreen(
                         WinDesktopIcon(Icons.Rounded.Code, "VS Code", Color(0xFF3B82F6)) { CloudPcAppCatalog.allApps.find { it.id == "vscode" }?.let(handleLaunchApp) }
                         WinDesktopIcon(Icons.Rounded.Computer, "Office", Color(0xFFEA580C)) { CloudPcAppCatalog.allApps.find { it.id == "office" }?.let(handleLaunchApp) }
                         WinDesktopIcon(Icons.Rounded.Movie, "Video Edit", Color(0xFFEC4899)) { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.MEDIA_STUDIO, !isWide) }
+                        WinDesktopIcon(Icons.Rounded.SportsEsports, "Winlator", Color(0xFF22C55E)) { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.WINLATOR, !isWide) }
                         WinDesktopIcon(Icons.Rounded.SportsEsports, "Steam", Color(0xFF38BDF8)) { CloudPcAppCatalog.allApps.find { it.id == "steam" }?.let(handleLaunchApp) }
                         WinDesktopIcon(Icons.Rounded.Settings, "Settings", Color(0xFFA855F7)) { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.SETTINGS, !isWide) }
                     }
@@ -595,6 +597,13 @@ fun NewCloudPcScreen(
                                     isDarkMode = settings.isDarkMode,
                                     accentColor = Color(settings.accentColorHex),
                                     onEndTask = workspaceViewModel::closeWindow
+                                )
+                                CloudPcWindowType.WINLATOR -> WinlatorRealStudioContent(
+                                    isDarkMode = settings.isDarkMode,
+                                    accentColor = Color(settings.accentColorHex),
+                                    onOpenExternalUrl = onOpenExternalPortal,
+                                    onOpenRemotePc = { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.REMOTE_DESKTOP, true) },
+                                    onCopyConfig = workspaceViewModel::copyToClipboard
                                 )
                             }
                         }

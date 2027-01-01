@@ -565,14 +565,14 @@ fun HomeScreen(
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "iPhone 16 Cloud OS",
+                            text = "iPhone 15 / 16 / 18 Custom ROM",
                             style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.ExtraBold),
                             color = Color(0xFFE0F2FE),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "Android AOSP Cloud OS • CameraX, Photo Editor, 15 Real Settings & Sessions",
+                            text = "Real Apps, Play Store, Live Wi-Fi Control Panel & About Phone Specs",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFF93C5FD),
                             maxLines = 1,
@@ -641,14 +641,14 @@ fun HomeScreen(
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "iPhone 18 Cloud VM",
+                            text = "iPhone 18 Pro Custom ROM VM",
                             style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.ExtraBold),
                             color = Color.White,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "Custom ROM • Boot Logo, Hello Setup Wizard & iOS 18-Style Cloud Phone",
+                            text = "Boot Logo + Hello Wizard • iPhone 18 About Phone, Play Store & Real Apps",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFFA5B4FC),
                             maxLines = 1,

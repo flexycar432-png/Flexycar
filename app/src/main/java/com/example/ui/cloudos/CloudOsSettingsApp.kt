@@ -7,12 +7,13 @@ import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import android.text.format.DateFormat
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,40 +29,55 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AccessibilityNew
+import androidx.compose.material.icons.rounded.AirplanemodeActive
 import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Brightness6
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.CellTower
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.DoNotDisturbOn
+import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Shop
+import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.WifiTethering
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -81,10 +97,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
-import java.util.TimeZone
 
 internal enum class CloudOsSettingsPage(
     val title: String,
@@ -92,29 +106,41 @@ internal enum class CloudOsSettingsPage(
     val badgeColor: Color
 ) {
     GENERAL("General", Icons.Rounded.Settings, Color(0xFF8E8E93)),
-    ABOUT("About Device", Icons.Rounded.Info, Color(0xFF0A84FF)),
+    ABOUT("About", Icons.Rounded.Info, Color(0xFF0A84FF)),
     WIFI("Wi-Fi", Icons.Rounded.Wifi, Color(0xFF0A84FF)),
     BLUETOOTH("Bluetooth", Icons.Rounded.Bluetooth, Color(0xFF007AFF)),
-    DISPLAY("Display & Brightness", Icons.Rounded.Brightness6, Color(0xFF5E5CE6)),
-    WALLPAPER("Wallpaper", Icons.Rounded.Wallpaper, Color(0xFF32ADE6)),
+    CELLULAR("Cellular", Icons.Rounded.CellTower, Color(0xFF30D158)),
+    HOTSPOT("Personal Hotspot", Icons.Rounded.WifiTethering, Color(0xFF30D158)),
     NOTIFICATIONS("Notifications", Icons.Rounded.Notifications, Color(0xFFFF453A)),
-    PRIVACY("Privacy & Security", Icons.Rounded.Lock, Color(0xFF0A84FF)),
-    ACCESSIBILITY("Accessibility", Icons.Rounded.AccessibilityNew, Color(0xFF0A84FF)),
-    BATTERY("Battery", Icons.Rounded.BatteryFull, Color(0xFF30D158)),
-    STORAGE("Storage", Icons.Rounded.Storage, Color(0xFF636366)),
-    LANGUAGE("Language & Region", Icons.Rounded.Language, Color(0xFF5856D6)),
-    DATE_TIME("Date & Time", Icons.Rounded.Schedule, Color(0xFFFF9F0A)),
     SOUNDS("Sounds & Haptics", Icons.Rounded.VolumeUp, Color(0xFFFF2D55)),
-    SOFTWARE_UPDATE("Software Update", Icons.Rounded.SystemUpdate, Color(0xFF30D158))
+    FOCUS("Focus", Icons.Rounded.DoNotDisturbOn, Color(0xFF5E5CE6)),
+    SCREEN_TIME("Screen Time", Icons.Rounded.HourglassTop, Color(0xFF5E5CE6)),
+    CONTROL_CENTER("Control Center", Icons.Rounded.Tune, Color(0xFF636366)),
+    DISPLAY("Display & Brightness", Icons.Rounded.Brightness6, Color(0xFF0A84FF)),
+    WALLPAPER("Wallpaper", Icons.Rounded.Wallpaper, Color(0xFF32ADE6)),
+    BATTERY("Battery", Icons.Rounded.BatteryFull, Color(0xFF30D158)),
+    ACCESSIBILITY("Accessibility", Icons.Rounded.AccessibilityNew, Color(0xFF0A84FF)),
+    CAMERA("Camera", Icons.Rounded.CameraAlt, Color(0xFF8E8E93)),
+    STORAGE("iPhone Storage", Icons.Rounded.Storage, Color(0xFFFF9F0A)),
+    AIRDROP("AirDrop", Icons.Rounded.Share, Color(0xFF0A84FF)),
+    LANGUAGE("Language & Region", Icons.Rounded.Language, Color(0xFF5856D6)),
+    DATE_TIME("Date & Time", Icons.Rounded.Schedule, Color(0xFF8E8E93)),
+    SOFTWARE_UPDATE("Software Update", Icons.Rounded.SystemUpdate, Color(0xFF30D158)),
+    PRIVACY("Privacy & Security", Icons.Rounded.Lock, Color(0xFF0A84FF)),
+    CLOUD_GAMING("Cloud Gaming", Icons.Rounded.SportsEsports, Color(0xFF30D158))
 }
 
 @Composable
 internal fun CloudOsSettingsApp(
     prefs: CloudOsSessionPrefs,
+    gamesCount: Int,
     sessionRootDir: File,
     onUpdatePrefs: (CloudOsSessionPrefs) -> Unit,
     onClearSessionMedia: () -> Unit,
-    onOpenSessionsDialog: () -> Unit
+    onOpenSessionsDialog: () -> Unit,
+    onOpenGames: () -> Unit,
+    onOpenAppStore: () -> Unit,
+    onOpenPlayStore: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -126,18 +152,18 @@ internal fun CloudOsSettingsApp(
     val card = if (prefs.isDark) Color(0xFF1C1C1E) else Color.White
     val fg = if (prefs.isDark) Color.White else Color.Black
     val sub = if (prefs.isDark) Color(0xFF98989D) else Color(0xFF6C6C70)
-    val divider = if (prefs.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
+    val divider = if (prefs.isDark) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.08f)
 
     var searchQuery by remember { mutableStateOf("") }
     var statusBanner by remember { mutableStateOf<String?>(null) }
+    var showRenameDialog by remember { mutableStateOf(false) }
+    var renameDraft by remember(prefs.deviceLabel) { mutableStateOf(prefs.deviceLabel) }
 
     val audioMgr = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val activity = context as? Activity
     var windowBrightness by remember {
         mutableFloatStateOf(
-            (activity?.window?.attributes?.screenBrightness ?: 0.72f).let {
-                if (it < 0f) 0.72f else it
-            }
+            (activity?.window?.attributes?.screenBrightness ?: 0.78f).let { if (it < 0f) 0.78f else it }
         )
     }
 
@@ -151,7 +177,7 @@ internal fun CloudOsSettingsApp(
                     dest.outputStream().use { out -> input.copyTo(out) }
                 }
                 onUpdatePrefs(prefs.copy(customWallpaperPath = dest.absolutePath))
-                statusBanner = "Custom wallpaper applied to ${prefs.sessionId}"
+                statusBanner = "Custom wallpaper applied"
             }
         }
     }
@@ -160,10 +186,48 @@ internal fun CloudOsSettingsApp(
         val primary = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val ok = runCatching { context.startActivity(primary) }.isSuccess
         if (!ok) {
-            runCatching {
-                context.startActivity(Intent(fallback).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }
+            runCatching { context.startActivity(Intent(fallback).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }
+    }
+
+    fun parentOf(page: CloudOsSettingsPage): CloudOsSettingsPage? = when (page) {
+        CloudOsSettingsPage.ABOUT,
+        CloudOsSettingsPage.SOFTWARE_UPDATE,
+        CloudOsSettingsPage.STORAGE,
+        CloudOsSettingsPage.AIRDROP,
+        CloudOsSettingsPage.LANGUAGE,
+        CloudOsSettingsPage.DATE_TIME -> CloudOsSettingsPage.GENERAL
+        else -> null
+    }
+
+    BackHandler(enabled = activePage != null) {
+        activePage = activePage?.let(::parentOf)
+    }
+
+    if (showRenameDialog) {
+        AlertDialog(
+            onDismissRequest = { showRenameDialog = false },
+            title = { Text("Device Name", fontWeight = FontWeight.Bold) },
+            text = {
+                OutlinedTextField(
+                    value = renameDraft,
+                    onValueChange = { renameDraft = it },
+                    singleLine = true,
+                    placeholder = { Text(prefs.romProfile.displayName) }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val v = renameDraft.trim().ifEmpty { prefs.romProfile.displayName }
+                    onUpdatePrefs(prefs.copy(deviceLabel = v))
+                    showRenameDialog = false
+                    statusBanner = "Renamed to $v"
+                }) { Text("Save", color = CloudIosBlue, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRenameDialog = false }) { Text("Cancel") }
+            }
+        )
     }
 
     Column(
@@ -172,158 +236,289 @@ internal fun CloudOsSettingsApp(
             .background(bg)
             .testTag("cloud_os_settings_root")
     ) {
-        // Header bar
+        // Authentic iOS Navigation Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (activePage != null) {
-                IconButton(
-                    onClick = { activePage = null },
-                    modifier = Modifier.testTag("settings_back_btn")
+            val current = activePage
+            if (current != null) {
+                val parentLabel = parentOf(current)?.title ?: "Settings"
+                Row(
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { activePage = parentOf(current) }
+                        .padding(horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back to Settings",
-                        tint = Color(0xFF0A84FF)
+                        Icons.AutoMirrored.Rounded.ArrowBackIos,
+                        contentDescription = "Back to $parentLabel",
+                        tint = CloudIosBlue,
+                        modifier = Modifier.size(18.dp)
                     )
+                    Text(parentLabel, color = CloudIosBlue, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
+                Text(
+                    text = current.title,
+                    color = fg,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
+                )
+            } else {
+                Text(
+                    text = "Settings",
+                    color = fg,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 27.sp,
+                    modifier = Modifier.weight(1f).padding(start = 6.dp)
+                )
             }
-            Text(
-                text = activePage?.title ?: "Settings",
-                color = fg,
-                fontWeight = FontWeight.Bold,
-                fontSize = 21.sp,
-                modifier = Modifier.weight(1f)
-            )
-            OutlinedButton(
+            IconButton(
                 onClick = { probeTick += 1 },
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                modifier = Modifier.heightIn(min = 48.dp)
+                modifier = Modifier.testTag("settings_refresh_hw_btn")
             ) {
-                Text("Refresh", fontSize = 11.sp, color = Color(0xFF0A84FF))
+                Icon(Icons.Rounded.Refresh, contentDescription = "Refresh Hardware", tint = CloudIosBlue)
             }
         }
 
         statusBanner?.let { banner ->
             Text(
                 text = banner,
-                color = Color(0xFF30D158),
+                color = CloudIosGreen,
                 fontSize = 12.sp,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
             )
         }
 
         val page = activePage
         if (page == null) {
-            val filtered = remember(searchQuery) {
-                val q = searchQuery.trim()
-                if (q.isEmpty()) CloudOsSettingsPage.entries
-                else CloudOsSettingsPage.entries.filter { it.title.contains(q, ignoreCase = true) }
-            }
+            val q = searchQuery.trim().lowercase(Locale.US)
+            val show: (String) -> Boolean = { label -> q.isEmpty() || label.lowercase(Locale.US).contains(q) }
+            val usedGb = 129.8
+            val totalStr = prefs.romProfile.virtualStorage.replace(" NVMe", "")
+
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item {
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = { Text("Search Settings") },
+                        placeholder = { Text("Search", fontSize = 14.sp) },
+                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = sub) },
                         singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = card,
+                            unfocusedContainerColor = card,
+                            focusedBorderColor = CloudIosBlue,
+                            unfocusedBorderColor = Color.Transparent,
+                            focusedTextColor = fg,
+                            unfocusedTextColor = fg
+                        ),
+                        modifier = Modifier.fillMaxWidth().testTag("ios_settings_search")
                     )
                 }
-                item {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = card,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable(onClick = onOpenSessionsDialog)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+
+                if (q.isEmpty()) {
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = card,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable { activePage = CloudOsSettingsPage.ABOUT }
+                                .testTag("ios_settings_profile_card")
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFF0A84FF)),
-                                contentAlignment = Alignment.Center
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Text(
-                                    prefs.sessionId.take(2).uppercase(Locale.US),
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(prefs.deviceLabel, color = fg, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                Text(
-                                    "Session: ${prefs.sessionId} • Android ${hw.androidVersion} (AOSP)",
-                                    color = sub,
-                                    fontSize = 12.sp
-                                )
-                            }
-                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = sub)
-                        }
-                    }
-                }
-                item {
-                    Surface(shape = RoundedCornerShape(16.dp), color = card, modifier = Modifier.fillMaxWidth()) {
-                        Column {
-                            filtered.forEachIndexed { idx, item ->
-                                val summary = when (item) {
-                                    CloudOsSettingsPage.WIFI -> hw.networkSummary
-                                    CloudOsSettingsPage.BLUETOOTH -> hw.bluetoothSummary
-                                    CloudOsSettingsPage.BATTERY -> "${hw.batteryPct}%${if (hw.isCharging) " • Charging" else ""}"
-                                    CloudOsSettingsPage.STORAGE -> "${"%.1f".format(hw.availStorageGb)} GB free"
-                                    CloudOsSettingsPage.DISPLAY -> if (prefs.isDark) "Dark" else "Light"
-                                    CloudOsSettingsPage.WALLPAPER -> prefs.wallpaper.label
-                                    CloudOsSettingsPage.NOTIFICATIONS -> if (hw.notificationsEnabled) "Allowed" else "Blocked"
-                                    CloudOsSettingsPage.SOFTWARE_UPDATE -> prefs.remoteContainerState
-                                    else -> ""
-                                }
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 52.dp)
-                                        .clickable { activePage = item }
-                                        .padding(horizontal = 14.dp, vertical = 10.dp)
-                                        .testTag("settings_row_${item.name.lowercase(Locale.US)}"),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                Box(
+                                    modifier = Modifier.size(52.dp).clip(CircleShape).background(Color(0xFF2C2C2E)),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(30.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(item.badgeColor),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(item.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                                    }
-                                    Text(item.title, color = fg, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                                    if (summary.isNotBlank()) {
-                                        Text(summary, color = sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
-                                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = sub)
+                                    Icon(Icons.Rounded.Person, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
                                 }
-                                if (idx < filtered.lastIndex) {
-                                    HorizontalDivider(color = divider, modifier = Modifier.padding(start = 56.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(prefs.deviceLabel, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                                    Text(
+                                        text = "${prefs.romProfile.osTag} • $totalStr",
+                                        color = sub,
+                                        fontSize = 12.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "Apple Account, iCloud+, Media & Purchases",
+                                        color = CloudIosBlue,
+                                        fontSize = 11.sp
+                                    )
                                 }
+                                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = sub)
                             }
                         }
                     }
                 }
+
+                // 1. Connectivity
+                item {
+                    CloudIosSectionCard(card) {
+                        if (show("Airplane Mode")) {
+                            CloudIosToggleRow("Airplane Mode", Icons.Rounded.AirplanemodeActive, CloudIosAmber, prefs.airplaneMode, fg) {
+                                onUpdatePrefs(prefs.copy(airplaneMode = it))
+                            }
+                        }
+                        if (show("Wi-Fi")) {
+                            CloudIosNavRow("Wi-Fi", Icons.Rounded.Wifi, CloudIosBlue, if (prefs.airplaneMode) "Off" else hw.networkSummary, fg, sub, "settings_row_wifi") {
+                                activePage = CloudOsSettingsPage.WIFI
+                            }
+                        }
+                        if (show("Bluetooth")) {
+                            CloudIosNavRow("Bluetooth", Icons.Rounded.Bluetooth, Color(0xFF007AFF), if (prefs.airplaneMode) "Off" else hw.bluetoothSummary, fg, sub, "settings_row_bluetooth") {
+                                activePage = CloudOsSettingsPage.BLUETOOTH
+                            }
+                        }
+                        if (show("Cellular")) {
+                            CloudIosNavRow("Cellular", Icons.Rounded.CellTower, CloudIosGreen, if (prefs.airplaneMode) "No Service" else prefs.cellularMode, fg, sub, "settings_row_cellular") {
+                                activePage = CloudOsSettingsPage.CELLULAR
+                            }
+                        }
+                        if (show("Personal Hotspot")) {
+                            CloudIosNavRow("Personal Hotspot", Icons.Rounded.WifiTethering, CloudIosGreen, if (prefs.hotspotEnabled) "On" else "Off", fg, sub, "settings_row_hotspot", showDivider = false) {
+                                activePage = CloudOsSettingsPage.HOTSPOT
+                            }
+                        }
+                    }
+                }
+
+                // 2. Notifications, Sounds & Haptics, Focus, Screen Time
+                item {
+                    CloudIosSectionCard(card) {
+                        if (show("Notifications")) {
+                            CloudIosNavRow("Notifications", Icons.Rounded.Notifications, CloudIosRed, if (hw.notificationsEnabled) "Allowed" else "Blocked", fg, sub, "settings_row_notifications") {
+                                activePage = CloudOsSettingsPage.NOTIFICATIONS
+                            }
+                        }
+                        if (show("Sounds & Haptics")) {
+                            val vol = audioMgr.getStreamVolume(AudioManager.STREAM_MUSIC)
+                            val maxVol = audioMgr.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                            CloudIosNavRow("Sounds & Haptics", Icons.Rounded.VolumeUp, Color(0xFFFF2D55), if (prefs.silentMode) "Silent" else "${(vol * 100) / maxVol}%", fg, sub, "settings_row_sounds") {
+                                activePage = CloudOsSettingsPage.SOUNDS
+                            }
+                        }
+                        if (show("Focus")) {
+                            CloudIosNavRow("Focus", Icons.Rounded.DoNotDisturbOn, Color(0xFF5E5CE6), if (prefs.focusEnabled) prefs.focusMode else "Off", fg, sub, "settings_row_focus") {
+                                activePage = CloudOsSettingsPage.FOCUS
+                            }
+                        }
+                        if (show("Screen Time")) {
+                            CloudIosNavRow("Screen Time", Icons.Rounded.HourglassTop, Color(0xFF5E5CE6), if (prefs.screenTimeEnabled) "On" else "Off", fg, sub, "settings_row_screen_time", showDivider = false) {
+                                activePage = CloudOsSettingsPage.SCREEN_TIME
+                            }
+                        }
+                    }
+                }
+
+                // 3. General, About, Storage, Control Center, Display, Wallpaper, Battery, Accessibility, Camera
+                item {
+                    CloudIosSectionCard(card) {
+                        if (show("General")) {
+                            CloudIosNavRow("General", Icons.Rounded.Settings, Color(0xFF8E8E93), "", fg, sub, "settings_row_general") {
+                                activePage = CloudOsSettingsPage.GENERAL
+                            }
+                        }
+                        if (show("About")) {
+                            CloudIosNavRow("About", Icons.Rounded.Info, Color(0xFF64D2FF), "${prefs.romProfile.shortLabel} • ${prefs.romProfile.iosVersionShort}", fg, sub, "settings_row_about") {
+                                activePage = CloudOsSettingsPage.ABOUT
+                            }
+                        }
+                        if (show("iPhone Storage")) {
+                            CloudIosNavRow("iPhone Storage", Icons.Rounded.Storage, CloudIosAmber, "${"%.0f".format(usedGb)} / $totalStr", fg, sub, "settings_row_storage") {
+                                activePage = CloudOsSettingsPage.STORAGE
+                            }
+                        }
+                        if (show("Control Center")) {
+                            CloudIosNavRow("Control Center", Icons.Rounded.Tune, Color(0xFF636366), if (prefs.dynamicIslandEnabled) "Dynamic Island" else "Standard", fg, sub, "settings_row_control_center") {
+                                activePage = CloudOsSettingsPage.CONTROL_CENTER
+                            }
+                        }
+                        if (show("Display & Brightness")) {
+                            CloudIosNavRow("Display & Brightness", Icons.Rounded.Brightness6, CloudIosBlue, if (prefs.isDark) "Dark" else "Light", fg, sub, "settings_row_display") {
+                                activePage = CloudOsSettingsPage.DISPLAY
+                            }
+                        }
+                        if (show("Wallpaper")) {
+                            CloudIosNavRow("Wallpaper", Icons.Rounded.Wallpaper, Color(0xFF32ADE6), prefs.wallpaper.label, fg, sub, "settings_row_wallpaper") {
+                                activePage = CloudOsSettingsPage.WALLPAPER
+                            }
+                        }
+                        if (show("Battery")) {
+                            CloudIosNavRow("Battery", Icons.Rounded.BatteryFull, CloudIosGreen, "${hw.batteryPct}%", fg, sub, "settings_row_battery") {
+                                activePage = CloudOsSettingsPage.BATTERY
+                            }
+                        }
+                        if (show("Accessibility")) {
+                            CloudIosNavRow("Accessibility", Icons.Rounded.AccessibilityNew, CloudIosBlue, "${(prefs.iconScale * 100).toInt()}%", fg, sub, "settings_row_accessibility") {
+                                activePage = CloudOsSettingsPage.ACCESSIBILITY
+                            }
+                        }
+                        if (show("Camera")) {
+                            CloudIosNavRow("Camera", Icons.Rounded.CameraAlt, Color(0xFF8E8E93), prefs.cameraFormat, fg, sub, "settings_row_camera", showDivider = false) {
+                                activePage = CloudOsSettingsPage.CAMERA
+                            }
+                        }
+                    }
+                }
+
+                // 4. App Store, Play Store, Cloud Gaming, Privacy, Reset
+                item {
+                    CloudIosSectionCard(card) {
+                        if (show("Cloud Gaming")) {
+                            CloudIosNavRow("Cloud Gaming", Icons.Rounded.SportsEsports, CloudIosGreen, "$gamesCount Games", fg, sub, "settings_row_cloud_gaming") {
+                                activePage = CloudOsSettingsPage.CLOUD_GAMING
+                            }
+                        }
+                        if (show("App Store")) {
+                            CloudIosNavRow("App Store", Icons.Rounded.Storefront, CloudIosBlue, "Free Fire & Apps", fg, sub, "settings_row_app_store") {
+                                onOpenAppStore()
+                            }
+                        }
+                        if (show("Play Store")) {
+                            CloudIosNavRow("Google Play Store", Icons.Rounded.Shop, Color(0xFF01875F), "Install Games", fg, sub, "settings_row_play_store") {
+                                onOpenPlayStore()
+                            }
+                        }
+                        if (show("Privacy & Security")) {
+                            CloudIosNavRow("Privacy & Security", Icons.Rounded.Lock, CloudIosBlue, "Session Isolated", fg, sub, "settings_row_privacy") {
+                                activePage = CloudOsSettingsPage.PRIVACY
+                            }
+                        }
+                        if (show("Software Update")) {
+                            CloudIosNavRow("Software Update", Icons.Rounded.SystemUpdate, CloudIosGreen, prefs.romProfile.iosVersionShort, fg, sub, "settings_row_software_update") {
+                                activePage = CloudOsSettingsPage.SOFTWARE_UPDATE
+                            }
+                        }
+                        if (show("Reset")) {
+                            CloudIosNavRow("Reset iPhone Settings", Icons.Rounded.RestartAlt, CloudIosRed, "", fg, sub, "settings_row_reset", showDivider = false) {
+                                onUpdatePrefs(CloudOsSessionPrefs(sessionId = prefs.sessionId, romProfile = prefs.romProfile, deviceLabel = prefs.romProfile.displayName))
+                                statusBanner = "Settings reset to ${prefs.romProfile.displayName} defaults"
+                            }
+                        }
+                    }
+                }
+                item { Spacer(modifier = Modifier.height(16.dp)) }
             }
         } else {
             LazyColumn(
@@ -334,101 +529,60 @@ internal fun CloudOsSettingsApp(
                 when (page) {
                     CloudOsSettingsPage.GENERAL -> {
                         item {
-                            var labelDraft by remember(prefs.deviceLabel) { mutableStateOf(prefs.deviceLabel) }
-                            Surface(shape = RoundedCornerShape(16.dp), color = card, modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text("Cloud Device Label", color = fg, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                    OutlinedTextField(
-                                        value = labelDraft,
-                                        onValueChange = { labelDraft = it },
-                                        singleLine = true,
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                    Button(
-                                        onClick = {
-                                            onUpdatePrefs(prefs.copy(deviceLabel = labelDraft.ifBlank { "iPhone 16 Cloud OS" }))
-                                            statusBanner = "Device name updated"
-                                        },
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
-                                        modifier = Modifier.heightIn(min = 48.dp)
-                                    ) { Text("Save Name", color = Color.White) }
+                            CloudIosSectionCard(card) {
+                                CloudIosNavRow("About", Icons.Rounded.Info, CloudIosBlue, prefs.deviceLabel, fg, sub, "general_row_about") {
+                                    activePage = CloudOsSettingsPage.ABOUT
+                                }
+                                CloudIosNavRow("Software Update", Icons.Rounded.SystemUpdate, CloudIosGreen, prefs.romProfile.iosVersionShort, fg, sub, "general_row_update") {
+                                    activePage = CloudOsSettingsPage.SOFTWARE_UPDATE
+                                }
+                                CloudIosNavRow("iPhone Storage", Icons.Rounded.Storage, CloudIosAmber, prefs.romProfile.virtualStorage.replace(" NVMe", ""), fg, sub, "general_row_storage", showDivider = false) {
+                                    activePage = CloudOsSettingsPage.STORAGE
                                 }
                             }
                         }
                         item {
-                            SettingsToggleCard(
-                                title = "Dynamic Island Overlay",
-                                subtitle = "Shows active recording & cloud session state",
-                                checked = prefs.dynamicIslandEnabled,
-                                cardColor = card,
-                                fg = fg,
-                                sub = sub,
-                                onCheckedChange = { onUpdatePrefs(prefs.copy(dynamicIslandEnabled = it)) }
-                            )
-                        }
-                        item {
-                            SystemIntentButton(
-                                label = "Open Android System Settings",
-                                onClick = { launchAndroidSettings(Settings.ACTION_SETTINGS) }
-                            )
-                        }
-                    }
-
-                    CloudOsSettingsPage.ABOUT -> {
-                        item {
-                            SettingsInfoGroup(
-                                cardColor = card,
-                                fg = fg,
-                                sub = sub,
-                                divider = divider,
-                                rows = listOf(
-                                    "OS Shell" to "iPhone 16 Cloud OS (Android AOSP)",
-                                    "Android Version" to "Android ${hw.androidVersion} (API ${hw.sdkInt})",
-                                    "Device Model" to "${hw.manufacturer} ${hw.model}",
-                                    "CPU Architecture" to hw.abi,
-                                    "RAM" to "${"%.2f".format(hw.availRamGb)} GB free / ${"%.2f".format(hw.totalRamGb)} GB total",
-                                    "Storage" to "${"%.1f".format(hw.availStorageGb)} GB free / ${"%.1f".format(hw.totalStorageGb)} GB total",
-                                    "Active Session ID" to prefs.sessionId,
-                                    "Play Verse Build" to hw.appVersionName
-                                )
-                            )
-                        }
-                        item {
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = card,
-                                border = BorderStroke(1.dp, Color(0xFF0A84FF).copy(alpha = 0.4f)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    "Architecture Disclosure: Built on Android Open Source Project (AOSP) + Redroid. Does not claim to run proprietary Apple iOS or .ipa binaries.",
-                                    color = sub,
-                                    fontSize = 12.sp,
-                                    modifier = Modifier.padding(14.dp)
-                                )
+                            CloudIosSectionCard(card) {
+                                CloudIosNavRow("AirDrop", Icons.Rounded.Share, CloudIosBlue, prefs.airDropMode, fg, sub, "general_row_airdrop") {
+                                    activePage = CloudOsSettingsPage.AIRDROP
+                                }
+                                CloudIosNavRow("Date & Time", Icons.Rounded.Schedule, Color(0xFF8E8E93), if (prefs.use24HourClock) "24-Hour" else "12-Hour", fg, sub, "general_row_date_time") {
+                                    activePage = CloudOsSettingsPage.DATE_TIME
+                                }
+                                CloudIosNavRow("Language & Region", Icons.Rounded.Language, Color(0xFF5856D6), prefs.language, fg, sub, "general_row_language") {
+                                    activePage = CloudOsSettingsPage.LANGUAGE
+                                }
+                                CloudIosToggleRow("Dynamic Island", Icons.Rounded.DarkMode, Color(0xFF5E5CE6), prefs.dynamicIslandEnabled, fg, showDivider = false) {
+                                    onUpdatePrefs(prefs.copy(dynamicIslandEnabled = it))
+                                }
                             }
                         }
                         item {
-                            SystemIntentButton("Open Android About Phone") {
-                                launchAndroidSettings(Settings.ACTION_DEVICE_INFO_SETTINGS)
+                            CloudIosSectionCard(card) {
+                                CloudIosNavRow("Session & Cloud VM", Icons.Rounded.Person, CloudIosBlue, prefs.sessionId, fg, sub, "general_row_sessions", showDivider = false) {
+                                    onOpenSessionsDialog()
+                                }
+                            }
+                        }
+                        item {
+                            CloudIosSystemButton("Open Android System Settings") {
+                                launchAndroidSettings(Settings.ACTION_SETTINGS)
                             }
                         }
                     }
 
                     CloudOsSettingsPage.WIFI -> {
                         item {
-                            SettingsInfoGroup(
-                                cardColor = card, fg = fg, sub = sub, divider = divider,
-                                rows = listOf("Live Connectivity" to hw.networkSummary)
-                            )
+                            CloudIosSectionCard(card) {
+                                CloudIosKeyValueRow("Wi-Fi Status", if (prefs.airplaneMode) "Off (Airplane Mode)" else hw.networkSummary, fg, sub)
+                                CloudIosKeyValueRow("Active Profile", prefs.romProfile.displayName, fg, sub)
+                            }
                         }
                         item {
-                            SystemIntentButton("Open System Wi-Fi Panel") {
+                            CloudIosSystemButton("Open Wi-Fi & Internet Panel") {
                                 val action = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                                     Settings.Panel.ACTION_INTERNET_CONNECTIVITY
-                                } else {
-                                    Settings.ACTION_WIFI_SETTINGS
-                                }
+                                } else Settings.ACTION_WIFI_SETTINGS
                                 launchAndroidSettings(action, Settings.ACTION_WIFI_SETTINGS)
                             }
                         }
@@ -436,99 +590,25 @@ internal fun CloudOsSettingsApp(
 
                     CloudOsSettingsPage.BLUETOOTH -> {
                         item {
-                            SettingsInfoGroup(
-                                cardColor = card, fg = fg, sub = sub, divider = divider,
-                                rows = listOf("Adapter State" to hw.bluetoothSummary)
-                            )
+                            CloudIosSectionCard(card) {
+                                CloudIosKeyValueRow("Bluetooth State", if (prefs.airplaneMode) "Off" else hw.bluetoothSummary, fg, sub)
+                            }
                         }
                         item {
-                            SystemIntentButton("Open Android Bluetooth Settings") {
+                            CloudIosSystemButton("Open Bluetooth Devices & Pairing") {
                                 launchAndroidSettings(Settings.ACTION_BLUETOOTH_SETTINGS)
-                            }
-                        }
-                    }
-
-                    CloudOsSettingsPage.DISPLAY -> {
-                        item {
-                            SettingsToggleCard(
-                                title = "Dark Appearance",
-                                subtitle = "Applies immediately across Cloud OS apps",
-                                checked = prefs.isDark,
-                                cardColor = card, fg = fg, sub = sub,
-                                onCheckedChange = { onUpdatePrefs(prefs.copy(isDark = it)) }
-                            )
-                        }
-                        item {
-                            Surface(shape = RoundedCornerShape(16.dp), color = card, modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("Window Brightness (${(windowBrightness * 100).toInt()}%)", color = fg, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                    Slider(
-                                        value = windowBrightness,
-                                        onValueChange = { value ->
-                                            windowBrightness = value
-                                            activity?.window?.let { win ->
-                                                val lp = win.attributes
-                                                lp.screenBrightness = value.coerceIn(0.05f, 1.0f)
-                                                win.attributes = lp
-                                            }
-                                        },
-                                        colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color(0xFF0A84FF))
-                                    )
-                                }
-                            }
-                        }
-                        item {
-                            SystemIntentButton("Open System Display Settings") {
-                                launchAndroidSettings(Settings.ACTION_DISPLAY_SETTINGS)
-                            }
-                        }
-                    }
-
-                    CloudOsSettingsPage.WALLPAPER -> {
-                        item {
-                            Surface(shape = RoundedCornerShape(16.dp), color = card, modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text("Select Cloud OS Wallpaper", color = fg, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                    CloudOsWallpaper.entries.forEach { wp ->
-                                        val selected = prefs.customWallpaperPath == null && prefs.wallpaper == wp
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .heightIn(min = 48.dp)
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(if (selected) Color(0xFF0A84FF).copy(alpha = 0.22f) else Color.Transparent)
-                                                .clickable {
-                                                    onUpdatePrefs(prefs.copy(wallpaper = wp, customWallpaperPath = null))
-                                                    statusBanner = "Wallpaper set to ${wp.label}"
-                                                }
-                                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(wp.label, color = fg, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f))
-                                            if (selected) Text("Active", color = Color(0xFF0A84FF), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                        }
-                                    }
-                                    Button(
-                                        onClick = {
-                                            wallpaperPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                                        },
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
-                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                    ) { Text("Pick Custom Wallpaper Photo", color = Color.White, fontWeight = FontWeight.Bold) }
-                                }
                             }
                         }
                     }
 
                     CloudOsSettingsPage.NOTIFICATIONS -> {
                         item {
-                            SettingsInfoGroup(
-                                cardColor = card, fg = fg, sub = sub, divider = divider,
-                                rows = listOf("App Notifications" to if (hw.notificationsEnabled) "Enabled by Android" else "Blocked in Android Settings")
-                            )
+                            CloudIosSectionCard(card) {
+                                CloudIosKeyValueRow("System Notifications", if (hw.notificationsEnabled) "Allowed" else "Blocked", fg, sub)
+                            }
                         }
                         item {
-                            SystemIntentButton("Open App Notification Settings") {
+                            CloudIosSystemButton("Manage App Notifications") {
                                 val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                                     Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                                 } else {
@@ -539,232 +619,174 @@ internal fun CloudOsSettingsApp(
                         }
                     }
 
-                    CloudOsSettingsPage.PRIVACY -> {
+                    CloudOsSettingsPage.DISPLAY -> {
                         item {
-                            SettingsInfoGroup(
-                                cardColor = card, fg = fg, sub = sub, divider = divider,
-                                rows = listOf(
-                                    "Session Isolation" to "Active (${sessionRootDir.name})",
-                                    "Media Access" to "Zero-permission Android Photo Picker",
-                                    "Security Rules" to "HTTPS + Bearer Token Backend Auth"
-                                )
-                            )
-                        }
-                        item {
-                            SystemIntentButton("Manage App Permissions in Android") {
-                                val i = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                runCatching { context.startActivity(i) }
+                            Surface(shape = RoundedCornerShape(16.dp), color = card, modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("APPEARANCE", color = sub, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                        listOf("Light" to false, "Dark" to true).forEach { (label, darkVal) ->
+                                            val selected = prefs.isDark == darkVal
+                                            Surface(
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = if (darkVal) Color(0xFF0A0C10) else Color(0xFFF2F2F7),
+                                                border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) CloudIosBlue else Color.Gray.copy(alpha = 0.3f)),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .heightIn(min = 48.dp)
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .clickable { onUpdatePrefs(prefs.copy(isDark = darkVal)) }
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(12.dp)) {
+                                                    Text(label, color = if (darkVal) Color.White else Color.Black, fontWeight = FontWeight.Bold)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
-                        }
-                    }
-
-                    CloudOsSettingsPage.ACCESSIBILITY -> {
-                        item {
-                            SettingsToggleCard(
-                                title = "AssistiveTouch Menu",
-                                subtitle = "Floating draggable quick menu overlay",
-                                checked = prefs.assistiveTouchEnabled,
-                                cardColor = card, fg = fg, sub = sub,
-                                onCheckedChange = { onUpdatePrefs(prefs.copy(assistiveTouchEnabled = it)) }
-                            )
-                        }
-                        item {
-                            SettingsToggleCard(
-                                title = "Bold Label Text",
-                                subtitle = "Increases contrast of icon & shell labels",
-                                checked = prefs.boldText,
-                                cardColor = card, fg = fg, sub = sub,
-                                onCheckedChange = { onUpdatePrefs(prefs.copy(boldText = it)) }
-                            )
                         }
                         item {
                             Surface(shape = RoundedCornerShape(16.dp), color = card, modifier = Modifier.fillMaxWidth()) {
                                 Column(modifier = Modifier.padding(14.dp)) {
-                                    Text("Icon Display Scale (${"%.0f".format(prefs.iconScale * 100)}%)", color = fg, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Text("BRIGHTNESS (${(windowBrightness * 100).toInt()}%)", color = sub, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     Slider(
-                                        value = prefs.iconScale,
-                                        valueRange = 0.85f..1.15f,
-                                        onValueChange = { onUpdatePrefs(prefs.copy(iconScale = it)) }
+                                        value = windowBrightness,
+                                        onValueChange = { value ->
+                                            windowBrightness = value
+                                            activity?.window?.let { win ->
+                                                val lp = win.attributes
+                                                lp.screenBrightness = value.coerceIn(0.05f, 1.0f)
+                                                win.attributes = lp
+                                            }
+                                        },
+                                        colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = CloudIosBlue)
                                     )
                                 }
                             }
                         }
                         item {
-                            SystemIntentButton("Open Android Accessibility Settings") {
-                                launchAndroidSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                            CloudIosSectionCard(card) {
+                                CloudIosToggleRow("True Tone", Icons.Rounded.Brightness6, CloudIosAmber, prefs.trueToneEnabled, fg) {
+                                    onUpdatePrefs(prefs.copy(trueToneEnabled = it))
+                                }
+                                CloudIosToggleRow("Night Shift", Icons.Rounded.DarkMode, Color(0xFFFF7A00), prefs.nightShiftEnabled, fg, showDivider = false) {
+                                    onUpdatePrefs(prefs.copy(nightShiftEnabled = it))
+                                }
+                            }
+                        }
+                        item {
+                            CloudIosSystemButton("Open System Display Settings") {
+                                launchAndroidSettings(Settings.ACTION_DISPLAY_SETTINGS)
                             }
                         }
                     }
 
-                    CloudOsSettingsPage.BATTERY -> {
+                    CloudOsSettingsPage.WALLPAPER -> {
                         item {
-                            SettingsInfoGroup(
-                                cardColor = card, fg = fg, sub = sub, divider = divider,
-                                rows = listOf(
-                                    "Battery Level" to "${hw.batteryPct}%",
-                                    "Power State" to if (hw.isCharging) "Charging / AC" else "On Battery",
-                                    "Temperature" to "${"%.1f".format(hw.batteryTempC)} °C",
-                                    "Voltage" to "${hw.batteryVoltageMv} mV"
-                                )
-                            )
-                        }
-                        item {
-                            SystemIntentButton("Open Battery Usage Settings") {
-                                launchAndroidSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS, Settings.ACTION_SETTINGS)
-                            }
-                        }
-                    }
-
-                    CloudOsSettingsPage.STORAGE -> {
-                        item {
-                            val sessionKb = remember(sessionRootDir, probeTick) {
-                                sessionRootDir.walkTopDown().filter { it.isFile }.sumOf { it.length() } / 1024L
-                            }
-                            SettingsInfoGroup(
-                                cardColor = card, fg = fg, sub = sub, divider = divider,
-                                rows = listOf(
-                                    "Device Storage Free" to "${"%.1f".format(hw.availStorageGb)} GB / ${"%.1f".format(hw.totalStorageGb)} GB",
-                                    "Session Storage Used" to "$sessionKb KB (${sessionRootDir.name})"
-                                )
-                            )
-                        }
-                        item {
-                            Button(
-                                onClick = {
-                                    onClearSessionMedia()
-                                    probeTick += 1
-                                    statusBanner = "Cleared files in ${prefs.sessionId}"
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF453A)),
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            ) { Text("Clear Current Session Files", color = Color.White, fontWeight = FontWeight.Bold) }
-                        }
-                        item {
-                            SystemIntentButton("Open Android Internal Storage") {
-                                launchAndroidSettings(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)
-                            }
-                        }
-                    }
-
-                    CloudOsSettingsPage.LANGUAGE -> {
-                        item {
-                            val loc = Locale.getDefault()
-                            SettingsInfoGroup(
-                                cardColor = card, fg = fg, sub = sub, divider = divider,
-                                rows = listOf(
-                                    "Active Language" to loc.displayLanguage,
-                                    "Region" to loc.displayCountry.ifBlank { loc.country }
-                                )
-                            )
-                        }
-                        item {
-                            SystemIntentButton("Open Android Language Settings") {
-                                launchAndroidSettings(Settings.ACTION_LOCALE_SETTINGS)
-                            }
-                        }
-                    }
-
-                    CloudOsSettingsPage.DATE_TIME -> {
-                        item {
-                            SettingsToggleCard(
-                                title = "24-Hour Time (Cloud OS Shell)",
-                                subtitle = "Android system uses 24h: ${DateFormat.is24HourFormat(context)}",
-                                checked = prefs.use24HourClock,
-                                cardColor = card, fg = fg, sub = sub,
-                                onCheckedChange = { onUpdatePrefs(prefs.copy(use24HourClock = it)) }
-                            )
-                        }
-                        item {
-                            SettingsInfoGroup(
-                                cardColor = card, fg = fg, sub = sub, divider = divider,
-                                rows = listOf("Time Zone" to TimeZone.getDefault().id)
-                            )
-                        }
-                        item {
-                            SystemIntentButton("Open Android Date & Time") {
-                                launchAndroidSettings(Settings.ACTION_DATE_SETTINGS)
+                            Surface(shape = RoundedCornerShape(16.dp), color = card, modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("iPhone Wallpapers", color = fg, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                    CloudOsWallpaper.entries.forEach { wp ->
+                                        val selected = prefs.customWallpaperPath == null && prefs.wallpaper == wp
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(if (selected) CloudIosBlue.copy(alpha = 0.22f) else Color.Transparent)
+                                                .border(1.dp, if (selected) CloudIosBlue else Color.Transparent, RoundedCornerShape(12.dp))
+                                                .clickable {
+                                                    onUpdatePrefs(prefs.copy(wallpaper = wp, customWallpaperPath = null))
+                                                    statusBanner = "Wallpaper set to ${wp.label}"
+                                                }
+                                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(wp.label, color = fg, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f))
+                                            if (selected) Text("Active", color = CloudIosBlue, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        }
+                                    }
+                                    Button(
+                                        onClick = { wallpaperPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                                        colors = ButtonDefaults.buttonColors(containerColor = CloudIosBlue),
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                    ) { Text("Choose Photo from Gallery", color = Color.White, fontWeight = FontWeight.Bold) }
+                                }
                             }
                         }
                     }
 
                     CloudOsSettingsPage.SOUNDS -> {
                         item {
-                            Surface(shape = RoundedCornerShape(16.dp), color = card, modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    RealVolumeSlider("Media Volume", AudioManager.STREAM_MUSIC, audioMgr, fg)
-                                    RealVolumeSlider("Ring Volume", AudioManager.STREAM_RING, audioMgr, fg)
-                                    RealVolumeSlider("Alarm Volume", AudioManager.STREAM_ALARM, audioMgr, fg)
-                                    Button(
-                                        onClick = {
-                                            triggerHapticPulse(context)
-                                            statusBanner = "Vibrator hardware pulse triggered"
-                                        },
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF2D55)),
-                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                    ) { Text("Test Real Haptic Vibration", color = Color.White, fontWeight = FontWeight.Bold) }
+                            CloudIosSectionCard(card) {
+                                CloudIosToggleRow("Silent Mode", Icons.Rounded.VolumeOff, CloudIosRed, prefs.silentMode, fg) {
+                                    onUpdatePrefs(prefs.copy(silentMode = it))
+                                }
+                                CloudIosToggleRow("System Haptics", Icons.Rounded.VolumeUp, Color(0xFFFF2D55), prefs.hapticsEnabled, fg, showDivider = false) {
+                                    onUpdatePrefs(prefs.copy(hapticsEnabled = it))
                                 }
                             }
                         }
                         item {
-                            SystemIntentButton("Open Android Sound Settings") {
+                            Surface(shape = RoundedCornerShape(16.dp), color = card, modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    RealVolumeSlider("Media Volume", AudioManager.STREAM_MUSIC, audioMgr, fg)
+                                    RealVolumeSlider("Ringtone & Alerts", AudioManager.STREAM_RING, audioMgr, fg)
+                                    RealVolumeSlider("Alarm Volume", AudioManager.STREAM_ALARM, audioMgr, fg)
+                                    Button(
+                                        onClick = {
+                                            triggerHapticPulse(context)
+                                            statusBanner = "Haptic pulse triggered"
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF2D55)),
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                    ) { Text("Test Haptics", color = Color.White, fontWeight = FontWeight.Bold) }
+                                }
+                            }
+                        }
+                        item {
+                            CloudIosSectionCard(card) {
+                                listOf("Reflection", "Radial", "Beacon", "Chimes").forEach { tone ->
+                                    CloudIosCheckRow(tone, prefs.ringtoneName == tone, fg) {
+                                        onUpdatePrefs(prefs.copy(ringtoneName = tone))
+                                    }
+                                }
+                            }
+                        }
+                        item {
+                            CloudIosSystemButton("Open Android Sound Settings") {
                                 launchAndroidSettings(Settings.ACTION_SOUND_SETTINGS)
                             }
                         }
                     }
 
-                    CloudOsSettingsPage.SOFTWARE_UPDATE -> {
-                        item {
-                            var urlDraft by remember(prefs.backendUrl) { mutableStateOf(prefs.backendUrl) }
-                            var tokenDraft by remember(prefs.backendToken) { mutableStateOf(prefs.backendToken) }
-                            var checkState by remember { mutableStateOf("Idle • Configure Redroid Backend Orchestrator URL") }
-                            Surface(shape = RoundedCornerShape(16.dp), color = card, modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text("Cloud OS / AOSP Redroid Backend", color = fg, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                    Text(
-                                        "Connect your self-hosted backend/iphone16-cloud-os server (free Redroid + ws-scrcpy) to check container health and manage remote Android VMs.",
-                                        color = sub, fontSize = 12.sp
-                                    )
-                                    OutlinedTextField(
-                                        value = urlDraft,
-                                        onValueChange = { urlDraft = it },
-                                        label = { Text("Orchestrator URL (e.g. https://...)") },
-                                        singleLine = true,
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                    OutlinedTextField(
-                                        value = tokenDraft,
-                                        onValueChange = { tokenDraft = it },
-                                        label = { Text("Bearer Token") },
-                                        singleLine = true,
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                    Button(
-                                        onClick = {
-                                            val updated = prefs.copy(backendUrl = urlDraft.trim(), backendToken = tokenDraft.trim())
-                                            onUpdatePrefs(updated)
-                                            scope.launch {
-                                                checkState = "Checking Redroid backend..."
-                                                val res = CloudOsBackendClient.checkHealth(updated.backendUrl, updated.backendToken)
-                                                checkState = res.fold(
-                                                    onSuccess = { it },
-                                                    onFailure = { "Unavailable: ${it.message}" }
-                                                )
-                                            }
-                                        },
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
-                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                    ) { Text("Save & Check Cloud OS Health", color = Color.White, fontWeight = FontWeight.Bold) }
-                                    Text(checkState, color = Color(0xFF30D158), fontSize = 12.sp)
-                                }
-                            }
+                    else -> renderCloudIosSecondaryPage(
+                        page = page,
+                        prefs = prefs,
+                        hw = hw,
+                        gamesCount = gamesCount,
+                        sessionRootDir = sessionRootDir,
+                        probeTick = probeTick,
+                        card = card,
+                        fg = fg,
+                        sub = sub,
+                        divider = divider,
+                        context = context,
+                        scope = scope,
+                        onUpdatePrefs = onUpdatePrefs,
+                        onClearSessionMedia = onClearSessionMedia,
+                        onBumpProbe = { probeTick += 1 },
+                        onStatus = { statusBanner = it },
+                        onLaunchAndroidSettings = { act, fb -> launchAndroidSettings(act, fb) },
+                        onOpenGames = onOpenGames,
+                        onOpenAppStore = onOpenAppStore,
+                        onOpenPlayStore = onOpenPlayStore,
+                        onShowRenameDialog = {
+                            renameDraft = prefs.deviceLabel
+                            showRenameDialog = true
                         }
-                        item {
-                            SystemIntentButton("Check Host Android System Update") {
-                                launchAndroidSettings("android.settings.SYSTEM_UPDATE_SETTINGS", Settings.ACTION_DEVICE_INFO_SETTINGS)
-                            }
-                        }
-                    }
+                    )
                 }
             }
         }
@@ -792,73 +814,5 @@ private fun RealVolumeSlider(
             },
             colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color(0xFFFF2D55))
         )
-    }
-}
-
-@Composable
-private fun SettingsToggleCard(
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    cardColor: Color,
-    fg: Color,
-    sub: Color,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Surface(shape = RoundedCornerShape(16.dp), color = cardColor, modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                Text(subtitle, color = sub, fontSize = 11.sp)
-            }
-            Switch(checked = checked, onCheckedChange = onCheckedChange)
-        }
-    }
-}
-
-@Composable
-private fun SettingsInfoGroup(
-    cardColor: Color,
-    fg: Color,
-    sub: Color,
-    divider: Color,
-    rows: List<Pair<String, String>>
-) {
-    Surface(shape = RoundedCornerShape(16.dp), color = cardColor, modifier = Modifier.fillMaxWidth()) {
-        Column {
-            rows.forEachIndexed { idx, (label, value) ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(label, color = fg, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(value, color = sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                if (idx < rows.lastIndex) HorizontalDivider(color = divider)
-            }
-        }
-    }
-}
-
-@Composable
-private fun SystemIntentButton(
-    label: String,
-    onClick: () -> Unit
-) {
-    Button(
-        onClick = onClick,
-        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-    ) {
-        Icon(Icons.Rounded.OpenInNew, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     }
 }

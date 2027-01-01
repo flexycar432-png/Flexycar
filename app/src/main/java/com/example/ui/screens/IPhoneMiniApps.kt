@@ -73,7 +73,7 @@ internal fun IPhoneNotesApp(isDark: Boolean) {
         mutableStateListOf<String>().apply {
             val saved = prefs.getString("notes_list", null)
             if (saved.isNullOrBlank()) {
-                add("Welcome to iPhone 18 Pro Demo! Tap + to save a quick note.")
+                add("Welcome to iPhone 18 Pro Max! Tap + to save a quick note.")
             } else {
                 addAll(saved.split("|||").filter { it.isNotBlank() })
             }
@@ -364,8 +364,8 @@ internal fun IPhoneFilesApp(allGames: List<GameEntity>, isDark: Boolean, demoCac
         Text("Files", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = fg)
         Surface(shape = RoundedCornerShape(16.dp), color = card, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("On My iPhone (Demo Profile)", fontWeight = FontWeight.SemiBold, color = fg, fontSize = 14.sp)
-                Text("%.1f GB used / 512 GB".format(used), color = Color(0xFF0A84FF), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Text("On My iPhone", fontWeight = FontWeight.SemiBold, color = fg, fontSize = 14.sp)
+                Text("%.1f GB used / 1 TB".format(used), color = Color(0xFF0A84FF), fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 Text("%.1f GB free available".format(free), color = sub, fontSize = 12.sp)
             }
         }
@@ -384,7 +384,7 @@ internal fun IPhoneFilesApp(allGames: List<GameEntity>, isDark: Boolean, demoCac
                 Icon(Icons.Rounded.Folder, contentDescription = null, tint = Color(0xFF0A84FF))
             }
         }
-        Text("iCloud & System (Demo)", color = sub, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text("iCloud & System", color = sub, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         Surface(shape = RoundedCornerShape(16.dp), color = card, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("• iOS Version: ${IosDemoSpecs.IOS_VERSION}", color = fg, fontSize = 13.sp)

@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.BluetoothConnected
 import androidx.compose.material.icons.rounded.Brightness6
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Home
@@ -56,17 +57,22 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PhoneIphone
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Shop
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -155,6 +161,26 @@ internal fun launchRealMessages(context: Context) {
         .onFailure { Toast.makeText(context, "No Messages app found", Toast.LENGTH_SHORT).show() }
 }
 
+internal fun launchPlayStore(context: Context) {
+    val launchIntent = context.packageManager.getLaunchIntentForPackage("com.android.vending")?.apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    if (launchIntent != null && runCatching { context.startActivity(launchIntent); true }.getOrDefault(false)) {
+        return
+    }
+    val marketIntent = Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=cloud+gaming")).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    if (runCatching { context.startActivity(marketIntent); true }.getOrDefault(false)) {
+        return
+    }
+    val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps")).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching { context.startActivity(webIntent) }
+        .onFailure { Toast.makeText(context, "Play Store unavailable on this device", Toast.LENGTH_SHORT).show() }
+}
+
 internal fun openAndroidSystemSettings(context: Context, action: String) {
     val primary = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     val launched = runCatching { context.startActivity(primary); true }.getOrDefault(false)
@@ -236,9 +262,9 @@ internal fun RealPhoneAppLibraryContent(
             }
         }
 
-        // Built-in iPhone 16 Cloud OS apps strip
+        // Built-in ROM apps strip
         Text(
-            text = "iPhone 16 Built-in Apps",
+            text = "Built-in ROM & System Shortcuts",
             color = sub,
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
@@ -367,17 +393,132 @@ private data class RealSystemSettingRow(
 internal fun RealPhoneSettingsListContent(
     hw: RealAndroidHardwareInfo,
     isDark: Boolean,
-    deviceLabel: String,
+    romProfile: CloudOsDeviceProfile,
+    onSelectRomProfile: (CloudOsDeviceProfile) -> Unit,
+    onOpenPlayStore: () -> Unit,
     onOpenIosSettings: () -> Unit
 ) {
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
+    var showAboutPhone by remember { mutableStateOf(false) }
 
     val usedStorageGb = (hw.totalStorageGb - hw.availStorageGb).coerceAtLeast(0.0)
     val usedPct = if (hw.totalStorageGb > 0.0) ((usedStorageGb / hw.totalStorageGb) * 100).toInt().coerceIn(0, 100) else 0
 
-    val rows = remember(hw, usedPct) {
+    val bg = if (isDark) Color(0xFF101114) else Color(0xFFF2F2F7)
+    val card = if (isDark) Color(0xFF1A1C21) else Color.White
+    val fg = if (isDark) Color.White else Color.Black
+    val sub = if (isDark) Color(0xFF9CA3AF) else Color(0xFF6B7280)
+
+    if (showAboutPhone) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(bg)
+                .testTag("cloudos_about_phone_screen"),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { showAboutPhone = false }, modifier = Modifier.testTag("about_phone_back_btn")) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back to Settings", tint = fg)
+                    }
+                    Text("About phone", color = fg, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            item {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = card,
+                    border = BorderStroke(1.dp, Color(0xFF0A84FF).copy(alpha = 0.4f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF0A84FF).copy(alpha = 0.18f), modifier = Modifier.size(48.dp)) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Rounded.PhoneIphone, contentDescription = null, tint = Color(0xFF0A84FF), modifier = Modifier.size(28.dp))
+                                }
+                            }
+                            Column {
+                                Text(romProfile.displayName, color = fg, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(romProfile.osTag, color = Color(0xFF0A84FF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+
+                        Text("Select Active Custom ROM Profile (15 / 16 / 18)", color = sub, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            CloudOsDeviceProfile.entries.forEach { profile ->
+                                val selected = profile == romProfile
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (selected) Color(0xFF0A84FF) else Color.Gray.copy(alpha = 0.16f),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .clickable { onSelectRomProfile(profile) }
+                                        .testTag("about_switch_${profile.name.lowercase(Locale.US)}")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        if (selected) {
+                                            Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                        }
+                                        Text(
+                                            text = profile.shortLabel,
+                                            color = if (selected) Color.White else fg,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = sub.copy(alpha = 0.2f))
+                        AboutSpecRow("Device Name", romProfile.displayName, fg, sub)
+                        AboutSpecRow("Model Number", romProfile.modelCode, fg, sub)
+                        AboutSpecRow("ROM Chip Profile", romProfile.chipName, fg, sub)
+                        AboutSpecRow("ROM Memory / Storage", "${romProfile.virtualRam} • ${romProfile.virtualStorage}", fg, sub)
+                    }
+                }
+            }
+
+            item {
+                Surface(shape = RoundedCornerShape(18.dp), color = card, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Real Host Android Hardware & Network", color = Color(0xFF30D158), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        AboutSpecRow("Host Android OS", "Android ${hw.androidVersion} (SDK ${hw.sdkInt})", fg, sub)
+                        AboutSpecRow("Host Device", "${hw.manufacturer} ${hw.model}", fg, sub)
+                        AboutSpecRow("CPU Architecture", hw.abi, fg, sub)
+                        AboutSpecRow("Live Network", hw.networkSummary, fg, sub)
+                        AboutSpecRow("Live RAM", "${String.format(Locale.US, "%.2f", hw.availRamGb)} / ${String.format(Locale.US, "%.2f", hw.totalRamGb)} GB", fg, sub)
+                        AboutSpecRow("Live Storage", "${String.format(Locale.US, "%.2f", hw.availStorageGb)} / ${String.format(Locale.US, "%.2f", hw.totalStorageGb)} GB", fg, sub)
+                        AboutSpecRow("Battery", "${hw.batteryPct}%${if (hw.isCharging) " (Charging)" else ""}", fg, sub)
+
+                        Spacer(Modifier.height(6.dp))
+                        OutlinedButton(
+                            onClick = { openAndroidSystemSettings(context, Settings.ACTION_DEVICE_INFO_SETTINGS) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Open Native Android About Phone", color = Color(0xFF0A84FF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    val rows = remember(hw, usedPct, romProfile) {
         listOf(
+            RealSystemSettingRow("About phone", "${romProfile.displayName} • ${romProfile.osTag}", Icons.Rounded.Info, "ABOUT_PHONE"),
             RealSystemSettingRow("Network & internet", "${hw.networkSummary} • Wi-Fi, hotspot", Icons.Rounded.Wifi, Settings.ACTION_WIRELESS_SETTINGS),
             RealSystemSettingRow("Connected devices", "${hw.bluetoothSummary} • Bluetooth, pairing", Icons.Rounded.BluetoothConnected, Settings.ACTION_BLUETOOTH_SETTINGS),
             RealSystemSettingRow("Apps", "Installed apps, defaults & permissions", Icons.Rounded.Apps, Settings.ACTION_APPLICATION_SETTINGS),
@@ -390,8 +531,7 @@ internal fun RealPhoneSettingsListContent(
             RealSystemSettingRow("Accessibility", "Display, interaction, audio", Icons.Rounded.AccessibilityNew, Settings.ACTION_ACCESSIBILITY_SETTINGS),
             RealSystemSettingRow("Security & privacy", "App security, device lock, permissions", Icons.Rounded.Security, Settings.ACTION_SECURITY_SETTINGS),
             RealSystemSettingRow("Location", "GPS & location access services", Icons.Rounded.LocationOn, Settings.ACTION_LOCATION_SOURCE_SETTINGS),
-            RealSystemSettingRow("System", "Languages, gestures, time, backup", Icons.Rounded.Settings, Settings.ACTION_SETTINGS),
-            RealSystemSettingRow("About device", "${hw.manufacturer} ${hw.model} • Android ${hw.androidVersion}", Icons.Rounded.Info, Settings.ACTION_DEVICE_INFO_SETTINGS)
+            RealSystemSettingRow("System", "Languages, gestures, time, backup", Icons.Rounded.Settings, Settings.ACTION_SETTINGS)
         )
     }
 
@@ -402,11 +542,6 @@ internal fun RealPhoneSettingsListContent(
             it.title.contains(q, ignoreCase = true) || it.subtitle.contains(q, ignoreCase = true)
         }
     }
-
-    val bg = if (isDark) Color(0xFF101114) else Color(0xFFF2F2F7)
-    val card = if (isDark) Color(0xFF1A1C21) else Color.White
-    val fg = if (isDark) Color.White else Color.Black
-    val sub = if (isDark) Color(0xFF9CA3AF) else Color(0xFF6B7280)
 
     LazyColumn(
         modifier = Modifier
@@ -425,7 +560,7 @@ internal fun RealPhoneSettingsListContent(
                 Column {
                     Text("Settings", color = fg, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
                     Text(
-                        text = "$deviceLabel • Real Android System",
+                        text = "${romProfile.displayName} • ${hw.networkSummary}",
                         color = sub,
                         fontSize = 11.sp
                     )
@@ -434,10 +569,10 @@ internal fun RealPhoneSettingsListContent(
                     shape = CircleShape,
                     color = Color(0xFF1E293B),
                     border = BorderStroke(1.dp, Color(0xFF60A5FA).copy(alpha = 0.5f)),
-                    modifier = Modifier.size(44.dp).clickable(onClick = onOpenIosSettings)
+                    modifier = Modifier.size(44.dp).clickable { showAboutPhone = true }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Person, contentDescription = "Open iPhone 16 Settings", tint = Color(0xFF93C5FD))
+                        Icon(Icons.Rounded.Person, contentDescription = "Open About Phone", tint = Color(0xFF93C5FD))
                     }
                 }
             }
@@ -464,29 +599,44 @@ internal fun RealPhoneSettingsListContent(
         }
 
         item {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = Color(0xFF0A84FF).copy(alpha = 0.14f),
-                border = BorderStroke(1.dp, Color(0xFF0A84FF).copy(alpha = 0.35f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable(onClick = onOpenIosSettings)
-                    .testTag("open_ios_style_settings_btn")
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFF0A84FF).copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, Color(0xFF0A84FF).copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(onClick = onOpenIosSettings)
+                        .testTag("open_ios_style_settings_btn")
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Icon(Icons.Rounded.Tune, contentDescription = null, tint = Color(0xFF0A84FF))
-                        Column {
-                            Text("iPhone 16 Appearance & Cloud OS", color = fg, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            Text("Wallpaper, Dark/Light, Dynamic Island, Sessions", color = sub, fontSize = 11.sp)
-                        }
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(Icons.Rounded.Tune, contentDescription = null, tint = Color(0xFF0A84FF), modifier = Modifier.size(18.dp))
+                        Text("ROM Theme", color = fg, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
                     }
-                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = Color(0xFF0A84FF))
+                }
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFF01875F).copy(alpha = 0.16f),
+                    border = BorderStroke(1.dp, Color(0xFF01875F).copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(onClick = onOpenPlayStore)
+                        .testTag("settings_open_play_store_btn")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(Icons.Rounded.Shop, contentDescription = null, tint = Color(0xFF10B981), modifier = Modifier.size(18.dp))
+                        Text("Play Store", color = fg, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+                    }
                 }
             }
         }
@@ -496,7 +646,13 @@ internal fun RealPhoneSettingsListContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .clickable { openAndroidSystemSettings(context, row.action) }
+                    .clickable {
+                        if (row.action == "ABOUT_PHONE") {
+                            showAboutPhone = true
+                        } else {
+                            openAndroidSystemSettings(context, row.action)
+                        }
+                    }
                     .padding(horizontal = 8.dp, vertical = 12.dp)
                     .testTag("real_setting_${row.title.lowercase(Locale.US).replace(" ", "_")}"),
                 verticalAlignment = Alignment.CenterVertically,
@@ -505,16 +661,29 @@ internal fun RealPhoneSettingsListContent(
                 Icon(
                     imageVector = row.icon,
                     contentDescription = row.title,
-                    tint = fg.copy(alpha = 0.9f),
+                    tint = if (row.action == "ABOUT_PHONE") Color(0xFF0A84FF) else fg.copy(alpha = 0.9f),
                     modifier = Modifier.size(24.dp)
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(row.title, color = fg, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     Text(row.subtitle, color = sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Icon(Icons.Rounded.OpenInNew, contentDescription = "Open real setting", tint = sub, modifier = Modifier.size(16.dp))
+                Icon(
+                    imageVector = if (row.action == "ABOUT_PHONE") Icons.AutoMirrored.Rounded.KeyboardArrowRight else Icons.Rounded.OpenInNew,
+                    contentDescription = "Open ${row.title}",
+                    tint = sub,
+                    modifier = Modifier.size(16.dp)
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun AboutSpecRow(label: String, value: String, fg: Color, sub: Color) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, color = sub, fontSize = 12.sp)
+        Text(value, color = fg, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 

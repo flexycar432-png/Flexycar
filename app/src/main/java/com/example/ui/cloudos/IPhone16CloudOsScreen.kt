@@ -1,7 +1,9 @@
 package com.example.ui.cloudos
 
 import android.content.Context
+import android.content.Intent
 import android.media.AudioManager
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -25,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -36,13 +39,18 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Shop
+import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,6 +72,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.GameEntity
+import com.example.ui.components.PlayVerseArtworkImage
 import com.example.ui.screens.AssistiveTouchOverlay
 import com.example.ui.screens.IPhoneCalculatorApp
 import com.example.ui.screens.IPhoneNotesApp
@@ -80,11 +89,12 @@ private sealed class HomeGridItem {
 }
 
 @Composable
-fun IPhone16CloudOsScreen(
+internal fun IPhone16CloudOsScreen(
     allGames: List<GameEntity>,
     onOpenGameDetails: (GameEntity) -> Unit,
     onOpenCloudStream: (url: String, title: String) -> Unit,
-    onExit: () -> Unit
+    onExit: () -> Unit,
+    initialProfile: CloudOsDeviceProfile? = null
 ) {
     val context = LocalContext.current
     val audioMgr = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
@@ -93,6 +103,14 @@ fun IPhone16CloudOsScreen(
     var activeSessionId by remember { mutableStateOf(CloudOsSessionStore.activeSessionId(context)) }
     var prefs by remember(activeSessionId) {
         mutableStateOf(CloudOsSessionStore.loadSessionPrefs(context, activeSessionId))
+    }
+
+    LaunchedEffect(initialProfile, activeSessionId) {
+        if (initialProfile != null && prefs.romProfile != initialProfile) {
+            val next = prefs.copy(romProfile = initialProfile, deviceLabel = initialProfile.displayName)
+            prefs = next
+            CloudOsSessionStore.saveSessionPrefs(context, next)
+        }
     }
 
     val sessionRootDir = remember(activeSessionId) {
@@ -146,6 +164,10 @@ fun IPhone16CloudOsScreen(
             launchRealMessages(context)
             return
         }
+        if (app == CloudOsAppId.PLAY_STORE) {
+            launchPlayStore(context)
+            return
+        }
         isLocked = false
         photoToOpen = selectedFile
         activeApp = app
@@ -181,40 +203,36 @@ fun IPhone16CloudOsScreen(
 
     val homeGridItems = remember {
         listOf(
+            HomeGridItem.App(CloudOsAppId.APP_STORE),
+            HomeGridItem.App(CloudOsAppId.PLAY_STORE),
+            HomeGridItem.App(CloudOsAppId.SETTINGS),
+            HomeGridItem.App(CloudOsAppId.CLOUD_GAMES),
+            HomeGridItem.App(CloudOsAppId.SAFARI),
             HomeGridItem.App(CloudOsAppId.CAMERA),
             HomeGridItem.App(CloudOsAppId.PHOTOS),
-            HomeGridItem.App(CloudOsAppId.SAFARI),
-            HomeGridItem.App(CloudOsAppId.REAL_SETTINGS),
             HomeGridItem.App(CloudOsAppId.ALL_APPS),
             HomeGridItem.App(CloudOsAppId.CALENDAR),
             HomeGridItem.App(CloudOsAppId.WEATHER),
             HomeGridItem.App(CloudOsAppId.MUSIC),
             HomeGridItem.Folder(
                 CloudOsFolder(
-                    id = "productivity",
-                    title = "Productivity",
+                    id = "utilities",
+                    title = "Utilities",
                     apps = listOf(CloudOsAppId.NOTES, CloudOsAppId.CALCULATOR, CloudOsAppId.CLOCK, CloudOsAppId.FILES)
                 )
-            ),
-            HomeGridItem.Folder(
-                CloudOsFolder(
-                    id = "cloud_tools",
-                    title = "Cloud & Games",
-                    apps = listOf(CloudOsAppId.CLOUD_GAMES, CloudOsAppId.APP_STORE, CloudOsAppId.SAFARI, CloudOsAppId.SETTINGS)
-                )
-            ),
-            HomeGridItem.App(CloudOsAppId.NOTES),
-            HomeGridItem.App(CloudOsAppId.CLOUD_GAMES)
+            )
         )
     }
 
     val builtInLibraryApps = remember {
         listOf(
+            CloudOsAppId.SETTINGS,
+            CloudOsAppId.APP_STORE,
+            CloudOsAppId.PLAY_STORE,
+            CloudOsAppId.CLOUD_GAMES,
+            CloudOsAppId.SAFARI,
             CloudOsAppId.CAMERA,
             CloudOsAppId.PHOTOS,
-            CloudOsAppId.SAFARI,
-            CloudOsAppId.REAL_SETTINGS,
-            CloudOsAppId.SETTINGS,
             CloudOsAppId.NOTES,
             CloudOsAppId.CALCULATOR,
             CloudOsAppId.CALENDAR,
@@ -222,12 +240,12 @@ fun IPhone16CloudOsScreen(
             CloudOsAppId.FILES,
             CloudOsAppId.MUSIC,
             CloudOsAppId.WEATHER,
-            CloudOsAppId.CLOUD_GAMES
+            CloudOsAppId.REAL_SETTINGS
         )
     }
 
     val dockApps = remember {
-        listOf(CloudOsAppId.PHONE, CloudOsAppId.MESSAGES, CloudOsAppId.SAFARI, CloudOsAppId.ALL_APPS)
+        listOf(CloudOsAppId.PHONE, CloudOsAppId.MESSAGES, CloudOsAppId.SAFARI, CloudOsAppId.CLOUD_GAMES)
     }
 
     Box(
@@ -280,12 +298,37 @@ fun IPhone16CloudOsScreen(
                     }
                 )
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     IconButton(onClick = { showNotifications = true }, modifier = Modifier.testTag("cloudos_notifications_btn")) {
                         Icon(Icons.Rounded.Notifications, contentDescription = "Notifications", tint = Color.White)
                     }
-                    IconButton(onClick = { showControlCenter = true }, modifier = Modifier.testTag("cloudos_control_center_btn")) {
-                        Icon(Icons.Rounded.Tune, contentDescription = "Control Center", tint = Color.White)
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = Color.Black.copy(alpha = 0.45f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable {
+                                probeTick += 1
+                                showControlCenter = true
+                            }
+                            .testTag("cloudos_control_center_btn")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Wifi,
+                                contentDescription = "Control Panel Wi-Fi",
+                                tint = if (hw.networkSummary.contains("Connected", ignoreCase = true)) Color(0xFF30D158) else Color.White,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text("${hw.batteryPct}%", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Icon(Icons.Rounded.Tune, contentDescription = "Control Panel", tint = Color.White, modifier = Modifier.size(14.dp))
+                        }
                     }
                 }
             }
@@ -334,6 +377,7 @@ fun IPhone16CloudOsScreen(
                             when (openedApp) {
                                 CloudOsAppId.PHONE -> { /* Launched externally */ }
                                 CloudOsAppId.MESSAGES -> { /* Launched externally */ }
+                                CloudOsAppId.PLAY_STORE -> { /* Launched externally */ }
                                 CloudOsAppId.ALL_APPS -> RealPhoneAppLibraryContent(
                                     isDark = prefs.isDark,
                                     builtInApps = builtInLibraryApps,
@@ -343,7 +387,11 @@ fun IPhone16CloudOsScreen(
                                 CloudOsAppId.REAL_SETTINGS -> RealPhoneSettingsListContent(
                                     hw = hw,
                                     isDark = prefs.isDark,
-                                    deviceLabel = prefs.deviceLabel,
+                                    romProfile = prefs.romProfile,
+                                    onSelectRomProfile = { prof ->
+                                        updatePrefs(prefs.copy(romProfile = prof, deviceLabel = prof.displayName))
+                                    },
+                                    onOpenPlayStore = { launchPlayStore(context) },
                                     onOpenIosSettings = { openApp(CloudOsAppId.SETTINGS) }
                                 )
                                 CloudOsAppId.CAMERA -> CloudOsCameraApp(
@@ -361,7 +409,11 @@ fun IPhone16CloudOsScreen(
                                     isDark = prefs.isDark,
                                     brandAccent = Color(0xFF0A84FF)
                                 )
-                                CloudOsAppId.APP_STORE -> CloudOsAppCatalogApp(isDark = prefs.isDark)
+                                CloudOsAppId.APP_STORE -> CloudOsAppCatalogApp(
+                                    isDark = prefs.isDark,
+                                    onOpenCloudGames = { openApp(CloudOsAppId.CLOUD_GAMES) },
+                                    onOpenPlayStore = { launchPlayStore(context) }
+                                )
                                 CloudOsAppId.CALCULATOR -> IPhoneCalculatorApp()
                                 CloudOsAppId.CALENDAR -> CloudOsCalendarApp(sessionId = activeSessionId, isDark = prefs.isDark)
                                 CloudOsAppId.CLOCK -> CloudOsClockApp(isDark = prefs.isDark)
@@ -371,61 +423,105 @@ fun IPhone16CloudOsScreen(
                                 CloudOsAppId.WEATHER -> CloudOsWeatherApp()
                                 CloudOsAppId.SETTINGS -> CloudOsSettingsApp(
                                     prefs = prefs,
+                                    gamesCount = allGames.size,
                                     sessionRootDir = sessionRootDir,
                                     onUpdatePrefs = { updatePrefs(it) },
                                     onClearSessionMedia = {
                                         sessionRootDir.listFiles()?.forEach { it.deleteRecursively() }
                                         sessionMediaDir.mkdirs()
                                     },
-                                    onOpenSessionsDialog = { showSessionsDialog = true }
+                                    onOpenSessionsDialog = { showSessionsDialog = true },
+                                    onOpenGames = { openApp(CloudOsAppId.CLOUD_GAMES) },
+                                    onOpenAppStore = { openApp(CloudOsAppId.APP_STORE) },
+                                    onOpenPlayStore = { launchPlayStore(context) }
                                 )
                                 CloudOsAppId.CLOUD_GAMES -> CloudOsGamesCatalog(
                                     games = allGames,
                                     isDark = prefs.isDark,
-                                    onOpenGame = onOpenGameDetails
+                                    onOpenGame = onOpenGameDetails,
+                                    onOpenAppStore = { openApp(CloudOsAppId.APP_STORE) },
+                                    onOpenPlayStore = { launchPlayStore(context) }
                                 )
                             }
                         }
                     }
                 }
             } else {
-                // Home Screen Date Header + Session Pill
-                Row(
+                // Home Screen Date Header + Active Model Switcher (iPhone 15 / 16 / 18)
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(horizontal = 18.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column {
-                        Text(
-                            text = nowDateLabel.ifBlank { "Today" },
-                            color = Color.White,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "iPhone 16 Real Phone • ${hw.batteryPct}% • ${hw.networkSummary}",
-                            color = Color.White.copy(alpha = 0.78f),
-                            fontSize = 11.sp
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = Color.Black.copy(alpha = 0.42f),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .clickable { showSessionsDialog = true }
-                            .testTag("cloudos_session_pill")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Sessions",
-                            color = Color.White,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = nowDateLabel.ifBlank { "Today" },
+                                color = Color.White,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "${prefs.romProfile.displayName} • ${hw.networkSummary} • ${hw.batteryPct}%",
+                                color = Color.White.copy(alpha = 0.84f),
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = Color.Black.copy(alpha = 0.42f),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable { showSessionsDialog = true }
+                                .testTag("cloudos_session_pill")
+                        ) {
+                            Text(
+                                text = "VM / Sessions",
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            )
+                        }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        CloudOsDeviceProfile.entries.forEach { prof ->
+                            val selected = prof == prefs.romProfile
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (selected) Color(0xFF0A84FF) else Color.Black.copy(alpha = 0.42f),
+                                border = BorderStroke(1.dp, if (selected) Color.White.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.16f)),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .clickable {
+                                        updatePrefs(prefs.copy(romProfile = prof, deviceLabel = prof.displayName))
+                                    }
+                                    .testTag("home_switch_${prof.name.lowercase(Locale.US)}")
+                            ) {
+                                Box(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = prof.shortLabel,
+                                        color = Color.White,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -596,10 +692,13 @@ fun IPhone16CloudOsScreen(
         if (showControlCenter) {
             CloudOsControlCenterOverlay(
                 prefs = prefs,
+                hw = hw,
                 torchOn = torchOn,
                 onToggleTorch = { toggleTorch() },
+                onRefreshHardware = { probeTick += 1 },
                 onUpdatePrefs = { updatePrefs(it) },
                 onOpenSettings = { openApp(CloudOsAppId.SETTINGS) },
+                onOpenPlayStore = { launchPlayStore(context) },
                 onOpenSessions = { showSessionsDialog = true },
                 onDismiss = { showControlCenter = false }
             )
@@ -698,44 +797,203 @@ fun IPhone16CloudOsScreen(
     }
 }
 
+private data class QuickMobileGameEntry(
+    val title: String,
+    val pkg: String,
+    val tag: String
+)
+
 @Composable
 private fun CloudOsGamesCatalog(
     games: List<GameEntity>,
     isDark: Boolean,
-    onOpenGame: (GameEntity) -> Unit
+    onOpenGame: (GameEntity) -> Unit,
+    onOpenAppStore: () -> Unit,
+    onOpenPlayStore: () -> Unit
 ) {
+    val context = LocalContext.current
     val bg = if (isDark) Color.Black else Color(0xFFF2F2F7)
     val card = if (isDark) Color(0xFF1C1C1E) else Color.White
     val fg = if (isDark) Color.White else Color.Black
     val sub = if (isDark) Color(0xFF98989D) else Color(0xFF6C6C70)
 
+    var query by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("All") }
+
+    val quickMobileGames = remember {
+        listOf(
+            QuickMobileGameEntry("Free Fire MAX", "com.dts.freefiremax", "Ultra HD"),
+            QuickMobileGameEntry("Free Fire", "com.dts.freefireth", "Battle Royale"),
+            QuickMobileGameEntry("PUBG MOBILE", "com.tencent.ig", "100-Player"),
+            QuickMobileGameEntry("BGMI", "com.pubg.imobile", "India"),
+            QuickMobileGameEntry("COD Mobile", "com.activision.callofduty.shooter", "FPS"),
+            QuickMobileGameEntry("Roblox", "com.roblox.client", "Multiplayer")
+        )
+    }
+
+    val categories = remember { listOf("All", "Action", "Racing", "Open World", "Sports", "Adventure") }
+    val filteredGames = remember(games, query, selectedCategory) {
+        val q = query.trim()
+        games.filter { g ->
+            val catOk = selectedCategory == "All" || g.categoryEnum.label.equals(selectedCategory, ignoreCase = true)
+            val qOk = q.isEmpty() || g.title.contains(q, ignoreCase = true) || g.publisher.contains(q, ignoreCase = true)
+            catOk && qOk
+        }
+    }
+
     LazyColumn(
-        modifier = Modifier.fillMaxSize().background(bg),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(bg)
+            .testTag("ios_cloud_games_catalog"),
         contentPadding = PaddingValues(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            Text("Play Verse Cloud Games", color = fg, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Rounded.SportsEsports, contentDescription = null, tint = Color(0xFF30D158))
+                    Text("Cloud & Mobile Games", color = fg, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(onClick = onOpenAppStore, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Icon(Icons.Rounded.Storefront, contentDescription = null, tint = Color(0xFF0A84FF), modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Store", color = Color(0xFF0A84FF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
         }
-        items(games.take(20), key = { it.id }) { game ->
+
+        item {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text("Search games (${games.size} titles)...", fontSize = 13.sp) },
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = sub) },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = card,
+                    unfocusedContainerColor = card,
+                    focusedBorderColor = Color(0xFF0A84FF),
+                    unfocusedBorderColor = Color.Transparent,
+                    focusedTextColor = fg,
+                    unfocusedTextColor = fg
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        // Quick Mobile Battle Royale Launcher (Free Fire, PUBG, BGMI, CODM, Roblox)
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("FREE FIRE & MOBILE ARENA", color = sub, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "Play Store",
+                        color = Color(0xFF30D158),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenPlayStore).padding(horizontal = 6.dp, vertical = 4.dp)
+                    )
+                }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(quickMobileGames) { mg ->
+                        val intent = remember(mg.pkg) { context.packageManager.getLaunchIntentForPackage(mg.pkg) }
+                        val installed = intent != null
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = card,
+                            border = BorderStroke(1.dp, if (installed) Color(0xFF30D158) else Color(0xFF0A84FF).copy(alpha = 0.35f)),
+                            modifier = Modifier
+                                .width(138.dp)
+                                .heightIn(min = 72.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable {
+                                    if (intent != null) {
+                                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        runCatching { context.startActivity(intent) }
+                                    } else {
+                                        val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${mg.pkg}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        if (!runCatching { context.startActivity(market); true }.getOrDefault(false)) {
+                                            runCatching {
+                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=${mg.pkg}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                            }
+                                        }
+                                    }
+                                }
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(mg.title, color = fg, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(mg.tag, color = sub, fontSize = 10.sp, maxLines = 1)
+                                Text(
+                                    text = if (installed) "OPEN" else "GET IN PLAY STORE",
+                                    color = if (installed) Color(0xFF30D158) else Color(0xFF0A84FF),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(categories) { cat ->
+                    val active = cat == selectedCategory
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (active) Color(0xFF0A84FF) else card,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable { selectedCategory = cat }
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                            Text(cat, color = if (active) Color.White else fg, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
+
+        items(filteredGames, key = { it.id }) { game ->
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = card,
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { onOpenGame(game) }
             ) {
                 Row(
-                    modifier = Modifier.padding(14.dp),
+                    modifier = Modifier.padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    PlayVerseArtworkImage(
+                        drawableRes = game.drawableRes,
+                        contentDescription = game.title,
+                        modifier = Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)),
+                        imageUrl = game.steamCoverUrl
+                    )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(game.title, color = fg, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${game.category} • ${game.platform}", color = sub, fontSize = 11.sp)
+                        Text("${game.categoryEnum.label} • ${game.platformEnum.label}", color = sub, fontSize = 11.sp)
                     }
                     Button(
                         onClick = { onOpenGame(game) },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF))
-                    ) { Text("Play", color = Color.White, fontSize = 12.sp) }
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text("Play", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                 }
             }
         }

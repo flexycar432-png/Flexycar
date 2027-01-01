@@ -187,14 +187,15 @@ internal fun CustomRomHubScreen(
                         "Safari, App Store, Settings & Play Verse Cloud Games"
                     ),
                     modelChips = listOf(
-                        CloudPhoneProfile.IPHONE_15_PRO_MAX.shortLabel to (selectedIphone == CloudPhoneProfile.IPHONE_15_PRO_MAX),
-                        CloudPhoneProfile.IPHONE_16_PRO_MAX.shortLabel to (selectedIphone == CloudPhoneProfile.IPHONE_16_PRO_MAX)
+                        "15 Pro Max" to (selectedIphone == CloudPhoneProfile.IPHONE_15_PRO_MAX),
+                        "16 Pro Max" to (selectedIphone == CloudPhoneProfile.IPHONE_16_PRO_MAX),
+                        "18 Pro" to (selectedIphone == CloudPhoneProfile.IPHONE_18_PRO)
                     ),
                     onSelectChip = { idx ->
-                        selectedIphone = if (idx == 0) {
-                            CloudPhoneProfile.IPHONE_15_PRO_MAX
-                        } else {
-                            CloudPhoneProfile.IPHONE_16_PRO_MAX
+                        selectedIphone = when (idx) {
+                            0 -> CloudPhoneProfile.IPHONE_15_PRO_MAX
+                            1 -> CloudPhoneProfile.IPHONE_16_PRO_MAX
+                            else -> CloudPhoneProfile.IPHONE_18_PRO
                         }
                     },
                     bootLabel = "Boot ${selectedIphone.shortLabel} ROM",

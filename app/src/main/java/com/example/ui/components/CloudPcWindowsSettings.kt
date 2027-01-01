@@ -63,6 +63,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -216,7 +217,107 @@ fun WindowsSettingsWindowContent(
 
         when (settings.activeSettingsCategory) {
             WindowsSettingsCategory.DISPLAY -> {
+                var selectedMonitor by remember { mutableIntStateOf(1) }
+                var displayIdentifyText by remember { mutableStateOf<String?>(null) }
+
                 Text("System › Display", color = textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+
+                // Windows 10 Rearrange your displays (1 | 2 monitor diagram)
+                SettingCard(cardBg, border) {
+                    Text("Rearrange your displays", color = textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Select a display below to change the settings for it. Press and hold or drag to rearrange.",
+                        color = textMuted,
+                        fontSize = 10.sp
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isDark) Color(0xFF101420) else Color(0xFFE7ECF4),
+                        border = BorderStroke(0.8.dp, border),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 14.dp, horizontal = 12.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(4.dp),
+                                color = if (selectedMonitor == 1) accent else Color(0xFF64748B),
+                                border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.7f)),
+                                modifier = Modifier
+                                    .width(96.dp)
+                                    .height(58.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .clickable { selectedMonitor = 1 }
+                                    .testTag("display_monitor_1")
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text("1", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            Spacer(Modifier.width(4.dp))
+                            Surface(
+                                shape = RoundedCornerShape(4.dp),
+                                color = if (selectedMonitor == 2) accent else Color(0xFF94A3B8),
+                                border = BorderStroke(1.5.dp, if (selectedMonitor == 2) Color.White else border),
+                                modifier = Modifier
+                                    .width(72.dp)
+                                    .height(50.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .clickable { selectedMonitor = 2 }
+                                    .testTag("display_monitor_2")
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text("2", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                displayIdentifyText = "Display $selectedMonitor active • ${settings.targetResolution} @ ${settings.targetFps}Hz"
+                            },
+                            modifier = Modifier.height(48.dp).testTag("display_identify_btn")
+                        ) {
+                            Text("Identify", color = textPrimary, fontSize = 11.sp)
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        OutlinedButton(
+                            onClick = {
+                                onRefreshInputDevices()
+                                displayIdentifyText = "Detected virtual remote display ($selectedMonitor): ${settings.multipleDisplaysMode}"
+                            },
+                            modifier = Modifier.height(48.dp).testTag("display_detect_btn")
+                        ) {
+                            Text("Detect", color = textPrimary, fontSize = 11.sp)
+                        }
+                    }
+                    if (!displayIdentifyText.isNullOrBlank()) {
+                        Text(displayIdentifyText.orEmpty(), color = accent, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+
+                // Color & Night light (from Screenshot 1 bottom-right card)
+                SettingCard(cardBg, border) {
+                    Text("Color", color = textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    SettingToggle("Night light", settings.nightLightEnabled, textPrimary, accent) { v ->
+                        onUpdateSettings { it.copy(nightLightEnabled = v) }
+                    }
+                    Text(
+                        "Display warmer colors to help block blue light on your Cloud PC workspace.",
+                        color = textMuted,
+                        fontSize = 10.sp
+                    )
+                }
+
                 Text("Scale and layout", color = textMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
 
                 SettingCard(cardBg, border) {
@@ -247,7 +348,7 @@ fun WindowsSettingsWindowContent(
                             FilterChip(
                                 selected = settings.targetResolution == res,
                                 onClick = { onUpdateSettings { it.copy(targetResolution = res) } },
-                                label = { Text(if (res == "2560x1440") "$res (Rec.)" else res, fontSize = 10.sp) },
+                                label = { Text(if (res == "2560x1440") "$res (Recommended)" else res, fontSize = 10.sp) },
                                 colors = FilterChipDefaults.filterChipColors(selectedContainerColor = accent, selectedLabelColor = Color.White)
                             )
                         }
@@ -285,9 +386,6 @@ fun WindowsSettingsWindowContent(
                         )
                         Text("Make this my main display", color = textPrimary, fontSize = 11.sp)
                     }
-                    SettingToggle("Night light (warm eye-care tint)", settings.nightLightEnabled, textPrimary, accent) { v ->
-                        onUpdateSettings { it.copy(nightLightEnabled = v) }
-                    }
                     SettingToggle("Show desktop icons", settings.showDesktopIcons, textPrimary, accent) { v ->
                         onUpdateSettings { it.copy(showDesktopIcons = v) }
                     }
@@ -295,10 +393,13 @@ fun WindowsSettingsWindowContent(
                         onUpdateSettings { it.copy(fullscreenMode = v) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = onOpenGaming, modifier = Modifier.weight(1f).height(42.dp)) {
+                        OutlinedButton(onClick = onOpenGaming, modifier = Modifier.weight(1f).height(48.dp)) {
                             Text("Graphics settings", color = accent, fontSize = 10.sp)
                         }
-                        OutlinedButton(onClick = { onUpdateSettings { it.copy(activeSettingsCategory = WindowsSettingsCategory.PERSONALIZATION) } }, modifier = Modifier.weight(1f).height(42.dp)) {
+                        OutlinedButton(
+                            onClick = { onUpdateSettings { it.copy(activeSettingsCategory = WindowsSettingsCategory.PERSONALIZATION) } },
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) {
                             Text("Personalize", color = accent, fontSize = 10.sp)
                         }
                     }

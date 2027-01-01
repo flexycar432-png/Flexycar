@@ -51,6 +51,7 @@ enum class CloudPcWindowType(
     NOTEPAD("notepad", "Notepad", "Notepad", Icons.Rounded.Code, 0xFFFBBF24L, 480f, 380f),
     TERMINAL("terminal", "Command Prompt", "Terminal", Icons.Rounded.Terminal, 0xFF10B981L, 520f, 360f),
     TASK_MANAGER("task_manager", "Task Manager", "Task Mgr", Icons.Rounded.Memory, 0xFF06B6D4L, 500f, 380f),
+    WINLATOR("winlator", "Winlator • Real x86/Wine Studio", "Winlator", Icons.Rounded.SportsEsports, 0xFF38BDF8L, 540f, 420f),
     SETTINGS("settings", "Cloud PC Settings", "Settings", Icons.Rounded.Settings, 0xFFA855F7L, 520f, 400f)
 }
 
@@ -351,6 +352,17 @@ object CloudPcAppCatalog {
             windowsCommand = "start vlc"
         ),
         // Gaming
+        CloudPcAppItem(
+            id = "winlator",
+            name = "Winlator (Real)",
+            subtitle = "Real x86 / Wine Windows container & .exe launcher",
+            category = CloudPcAppCategory.GAMING,
+            icon = Icons.Rounded.SportsEsports,
+            accent = Color(0xFF38BDF8),
+            launchKind = CloudPcLaunchKind.OPEN_INTERNAL_WINDOW,
+            targetWindow = CloudPcWindowType.WINLATOR,
+            windowsCommand = "winlator"
+        ),
         CloudPcAppItem(
             id = "steam",
             name = "Steam",

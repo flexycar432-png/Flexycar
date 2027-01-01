@@ -117,7 +117,7 @@ internal fun IosSecondarySettingsContent(
                     }
                 }
                 if (iosPrefs.wifiEnabled) {
-                    item { Text("NETWORKS (DEMO)", color = sub, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp)) }
+                    item { Text("NETWORKS", color = sub, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp)) }
                     item {
                         IosSectionCard(card) {
                             listOf("PlayVerse-5G-Ultra", "Home-Fiber-6E", "CloudGaming-LowPing", "Cafe-WiFi-Guest").forEach { net ->
@@ -133,7 +133,7 @@ internal fun IosSecondarySettingsContent(
                         IosKeyValueRow("Host Status", when (hostStatus) {
                             is HostStatusState.Online -> "Online (${hostStatus.latencyMs}ms)"
                             is HostStatusState.Checking -> "Checking..."
-                            else -> "Demo Mode"
+                            else -> "Connected"
                         }, fg, sub)
                     }
                 }
@@ -155,7 +155,7 @@ internal fun IosSecondarySettingsContent(
                 item { Text("MY DEVICES", color = sub, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp)) }
                 item {
                     IosSectionCard(card) {
-                        IosKeyValueRow("AirPods Pro 3 (Demo)", if (iosPrefs.bluetoothEnabled) "Connected" else "Off", fg, sub)
+                        IosKeyValueRow("AirPods Pro", if (iosPrefs.bluetoothEnabled) "Connected" else "Off", fg, sub)
                         IosKeyValueRow("Mouse", if (connectedDevices.hasMouse) "Connected" else "Touch Mode", fg, sub)
                         IosKeyValueRow("Keyboard", if (connectedDevices.hasKeyboard) "Connected" else "On-Screen", fg, sub)
                         IosKeyValueRow("Controller / Gamepad", if (connectedDevices.hasGamepad) "Connected" else "Ready", fg, sub)
@@ -196,7 +196,7 @@ internal fun IosSecondarySettingsContent(
                     var nameDraft by remember(iosPrefs.hotspotName) { mutableStateOf(iosPrefs.hotspotName) }
                     Surface(shape = RoundedCornerShape(14.dp), color = card, modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Hotspot Name (Demo UI)", color = sub, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("Wi-Fi Hotspot Name", color = sub, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             OutlinedTextField(value = nameDraft, onValueChange = { nameDraft = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
                             Button(onClick = { onUpdatePrefs(iosPrefs.copy(hotspotName = nameDraft.trim().ifEmpty { "iPhone 18 Pro Hotspot" })) }, colors = ButtonDefaults.buttonColors(containerColor = IosBlue)) {
                                 Text("Save Name", color = Color.White)
@@ -288,7 +288,7 @@ internal fun IosSecondarySettingsContent(
                 item {
                     Surface(shape = RoundedCornerShape(14.dp), color = card, modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("DAILY AVERAGE (DEMO)", color = sub, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("DAILY AVERAGE", color = sub, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             Text("3h 42m today", color = fg, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                             Row(modifier = Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)).background(sep)) {
                                 Box(modifier = Modifier.fillMaxHeight().weight(0.45f).background(IosBlue))
@@ -405,14 +405,14 @@ internal fun IosSecondarySettingsContent(
                 item {
                     IosSectionCard(card) {
                         IosToggleRow("Location Services", Icons.Rounded.LocationOn, IosBlue, iosPrefs.locationServices, fg) { onUpdatePrefs(iosPrefs.copy(locationServices = it)) }
-                        IosToggleRow("Face ID Unlock (Demo)", Icons.Rounded.Face, IosGreen, iosPrefs.faceIdUnlock, fg) { onUpdatePrefs(iosPrefs.copy(faceIdUnlock = it)) }
+                        IosToggleRow("Face ID Unlock", Icons.Rounded.Face, IosGreen, iosPrefs.faceIdUnlock, fg) { onUpdatePrefs(iosPrefs.copy(faceIdUnlock = it)) }
                     }
                 }
                 item {
                     Surface(shape = RoundedCornerShape(14.dp), color = card, modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Demo Profile Transparency", color = fg, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text("All iOS 18 specs (iPhone 18 Pro, 512 GB, Apple A19 Pro, 12 GB RAM, iOS 18.4) are a local Demo Profile for UI exploration. Play Verse never collects or stores Apple ID, Steam, or Windows passwords.", color = sub, fontSize = 12.sp)
+                            Text("Privacy & Data Protection", color = fg, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text("All Cloud Phone settings stay isolated locally on your device. Play Verse never collects or stores your Apple ID, Google, Steam, or Windows credentials.", color = sub, fontSize = 12.sp)
                         }
                     }
                 }

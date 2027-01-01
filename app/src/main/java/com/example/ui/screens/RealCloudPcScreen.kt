@@ -104,6 +104,7 @@ import com.example.ui.components.CalculatorWindowContent
 import com.example.ui.components.NotepadWindowContent
 import com.example.ui.components.TaskManagerWindowContent
 import com.example.ui.components.TerminalWindowContent
+import com.example.ui.components.WinlatorRealStudioContent
 import com.example.ui.components.WindowsStartMenu
 import com.example.ui.components.WindowsTaskbar
 import androidx.compose.ui.layout.ContentScale
@@ -461,6 +462,7 @@ fun RealCloudPcScreen(
                                 Triple("New Cloud PC", Icons.Rounded.AddCircle, Color(0xFFC084FC)) to { showCreateDialog = true },
                                 Triple("My Files", Icons.Rounded.Folder, Color(0xFFF59E0B)) to { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.FILE_EXPLORER, maximized = !isWide) },
                                 Triple("My Apps", Icons.Rounded.Apps, RealCloudPurple) to { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.APPS_LAUNCHER, maximized = !isWide) },
+                                Triple("Winlator", Icons.Rounded.SportsEsports, Color(0xFF22C55E)) to { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.WINLATOR, maximized = !isWide) },
                                 Triple("Gaming", Icons.Rounded.SportsEsports, Color(0xFF38BDF8)) to { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.GAMING_HUB, maximized = !isWide) },
                                 Triple("VS Code", Icons.Rounded.Code, Color(0xFF10B981)) to { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.CODING_DEV, maximized = !isWide) },
                                 Triple("Media", Icons.Rounded.Movie, Color(0xFFEC4899)) to { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.MEDIA_STUDIO, maximized = !isWide) },
@@ -564,7 +566,8 @@ fun RealCloudPcScreen(
                                     onCopyFileName = { name -> workspaceViewModel.copyToClipboard("File name", name) },
                                     onOpenRemotePc = { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.REMOTE_DESKTOP, maximized = true) },
                                     onOpenSettings = { workspaceViewModel.openSettingsCategory(WindowsSettingsCategory.DISPLAY, maximized = !isWide) },
-                                    onOpenStorage = { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.STORAGE, maximized = !isWide) }
+                                    onOpenStorage = { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.STORAGE, maximized = !isWide) },
+                                    onOpenWinlator = { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.WINLATOR, maximized = !isWide) }
                                 )
                                 CloudPcWindowType.APPS_LAUNCHER -> AppsLauncherWindowContent(
                                     hasConnectedPc = primaryInstance != null,
@@ -650,6 +653,13 @@ fun RealCloudPcScreen(
                                     onRefreshInputDevices = workspaceViewModel::refreshInputDevices,
                                     onOpenGaming = { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.GAMING_HUB, maximized = !isWide) },
                                     onOpenStorage = { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.STORAGE, maximized = !isWide) }
+                                )
+                                CloudPcWindowType.WINLATOR -> WinlatorRealStudioContent(
+                                    isDarkMode = settings.isDarkMode,
+                                    accentColor = accentColor,
+                                    onOpenExternalUrl = onOpenExternalPortal,
+                                    onOpenRemotePc = { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.REMOTE_DESKTOP, maximized = true) },
+                                    onCopyConfig = workspaceViewModel::copyToClipboard
                                 )
                             }
                         }

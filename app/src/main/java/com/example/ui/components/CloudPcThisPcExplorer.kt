@@ -41,9 +41,11 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.ViewInAr
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -102,7 +104,8 @@ fun ThisPcFileExplorerContent(
     onCopyFileName: (String) -> Unit,
     onOpenRemotePc: () -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenStorage: () -> Unit
+    onOpenStorage: () -> Unit,
+    onOpenWinlator: () -> Unit = {}
 ) {
     var activeRibbonTab by remember { mutableStateOf("Computer") }
     var activeLocation by remember { mutableStateOf("This PC") }
@@ -141,7 +144,8 @@ fun ThisPcFileExplorerContent(
                     shape = RoundedCornerShape(6.dp),
                     color = if (selected) accentColor.copy(alpha = 0.2f) else Color.Transparent,
                     modifier = Modifier
-                        .height(36.dp)
+                        .minimumInteractiveComponentSize()
+                        .height(40.dp)
                         .clip(RoundedCornerShape(6.dp))
                         .clickable { activeRibbonTab = tab }
                         .testTag("explorer_ribbon_${tab.lowercase()}")
@@ -185,6 +189,7 @@ fun ThisPcFileExplorerContent(
                     RibbonAction(Icons.Rounded.DriveFileRenameOutline, "Rename", Color(0xFF94A3B8), textPrimary) {
                         stagedFiles.firstOrNull()?.let { onCopyFileName(it.displayName) }
                     }
+                    RibbonAction(Icons.Rounded.SportsEsports, "Winlator", Color(0xFF22C55E), textPrimary, onOpenWinlator)
                     RibbonAction(Icons.Rounded.Cloud, "Connect PC", Color(0xFF38BDF8), textPrimary, onOpenRemotePc)
                     RibbonAction(Icons.Rounded.Settings, "Open Settings", accentColor, textPrimary, onOpenSettings)
                 }
@@ -260,7 +265,8 @@ fun ThisPcFileExplorerContent(
                     color = if (selected) accentColor.copy(alpha = 0.2f) else surface,
                     border = BorderStroke(0.8.dp, if (selected) accentColor else border),
                     modifier = Modifier
-                        .height(36.dp)
+                        .minimumInteractiveComponentSize()
+                        .height(40.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .clickable { activeLocation = name }
                 ) {
@@ -334,8 +340,8 @@ fun ThisPcFileExplorerContent(
                 }
             }
 
-            // Devices and drives (2)
-            Text("Devices and drives (2)", color = textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            // Devices and drives (3)
+            Text("Devices and drives (3)", color = textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             val hw = primaryInstance?.hardware
             val usedGb = hw?.storageUsedGb
             val totalGb = hw?.storageTotalGb ?: 0
@@ -368,6 +374,20 @@ fun ThisPcFileExplorerContent(
                     modifier = Modifier.weight(1f).clickable(onClick = onPickFile)
                 )
             }
+            DriveCard(
+                label = "Winlator (Z: Wine Container)",
+                subtitle = "Real x86 / Box64 APK launcher & .EXE setup",
+                ratio = null,
+                accent = Color(0xFF22C55E),
+                surface = surface,
+                border = border,
+                textPrimary = textPrimary,
+                textMuted = textMuted,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenWinlator)
+                    .testTag("explorer_winlator_drive_card")
+            )
 
             // Details Bar (DESKTOP-PC info from Screenshot 2)
             Surface(
@@ -489,6 +509,7 @@ private fun RibbonAction(
         shape = RoundedCornerShape(8.dp),
         color = Color.Transparent,
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
     ) {

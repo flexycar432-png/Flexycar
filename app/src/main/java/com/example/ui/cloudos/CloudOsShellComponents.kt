@@ -57,6 +57,7 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Shop
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Wifi
@@ -187,6 +188,18 @@ internal fun CloudOsAppIconGlyph(app: CloudOsAppId, size: Dp = 54.dp) {
                 contentAlignment = Alignment.Center
             ) {
                 Icon(Icons.Rounded.Settings, contentDescription = app.label, tint = Color.White, modifier = Modifier.size(size * 0.58f))
+            }
+        }
+        CloudOsAppId.PLAY_STORE -> {
+            Box(
+                modifier = Modifier
+                    .size(size)
+                    .shadow(4.dp, RoundedCornerShape(size * 0.24f), clip = false)
+                    .clip(RoundedCornerShape(size * 0.24f))
+                    .background(Color.White),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Rounded.Shop, contentDescription = app.label, tint = Color(0xFF01875F), modifier = Modifier.size(size * 0.58f))
             }
         }
         CloudOsAppId.CALENDAR -> {
@@ -455,10 +468,13 @@ internal fun CloudOsLockScreenOverlay(
 @Composable
 internal fun CloudOsControlCenterOverlay(
     prefs: CloudOsSessionPrefs,
+    hw: RealAndroidHardwareInfo,
     torchOn: Boolean,
     onToggleTorch: () -> Unit,
+    onRefreshHardware: () -> Unit,
     onUpdatePrefs: (CloudOsSessionPrefs) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenPlayStore: () -> Unit,
     onOpenSessions: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -470,6 +486,9 @@ internal fun CloudOsControlCenterOverlay(
     var brightness by remember {
         mutableFloatStateOf((activity?.window?.attributes?.screenBrightness ?: 0.75f).let { if (it < 0f) 0.75f else it })
     }
+    val wifiActive = hw.networkSummary.contains("Wi-Fi", ignoreCase = true) ||
+        hw.networkSummary.contains("Connected", ignoreCase = true)
+    val btActive = hw.bluetoothSummary.equals("Enabled", ignoreCase = true)
 
     Box(
         modifier = Modifier
@@ -481,53 +500,100 @@ internal fun CloudOsControlCenterOverlay(
                 onClick = onDismiss
             )
             .statusBarsPadding()
-            .padding(18.dp)
+            .padding(16.dp)
     ) {
         Surface(
             shape = RoundedCornerShape(28.dp),
-            color = Color(0xFF1C1C1E).copy(alpha = 0.94f),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+            color = Color(0xFF1C1C1E).copy(alpha = 0.96f),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
             modifier = Modifier
-                .align(Alignment.TopEnd)
-                .width(330.dp)
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = {}
                 )
+                .testTag("cloudos_control_panel_sheet")
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Control Center", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Close Control Center", tint = Color.White)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("Quick Control Panel", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text(
+                            text = "${prefs.romProfile.displayName} • ${hw.networkSummary} • ${hw.batteryPct}%",
+                            color = if (wifiActive) Color(0xFF30D158) else Color(0xFFAEAEB2),
+                            fontSize = 11.sp
+                        )
+                    }
+                    Row {
+                        IconButton(onClick = onRefreshHardware, modifier = Modifier.testTag("control_refresh_hw_btn")) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = "Refresh Network & Hardware", tint = Color(0xFF0A84FF))
+                        }
+                        IconButton(onClick = onDismiss, modifier = Modifier.testTag("control_close_btn")) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Close Control Panel", tint = Color.White)
+                        }
+                    }
+                }
+
+                // Live Internet / Wi-Fi Banner Pill (shows real connected state + opens Android floating panel)
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (wifiActive) Color(0xFF0A84FF).copy(alpha = 0.22f) else Color(0xFF2C2C2E),
+                    border = BorderStroke(1.dp, if (wifiActive) Color(0xFF0A84FF) else Color.White.copy(alpha = 0.12f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .clickable {
+                            val action = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                Settings.Panel.ACTION_INTERNET_CONNECTIVITY
+                            } else Settings.ACTION_WIFI_SETTINGS
+                            runCatching { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            onRefreshHardware()
+                        }
+                        .testTag("control_wifi_tile")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(if (wifiActive) Color(0xFF0A84FF) else Color(0xFF48484A)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Rounded.Wifi, contentDescription = "Wi-Fi", tint = Color.White, modifier = Modifier.size(18.dp))
+                            }
+                            Column {
+                                Text("Internet / Wi-Fi", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text(hw.networkSummary, color = if (wifiActive) Color(0xFF93C5FD) else Color(0xFFAEAEB2), fontSize = 11.sp)
+                            }
+                        }
+                        Text("Manage", color = Color(0xFF0A84FF), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     ControlTile(
-                        label = "Wi-Fi",
-                        icon = Icons.Rounded.Wifi,
-                        active = true,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            val action = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                                Settings.Panel.ACTION_INTERNET_CONNECTIVITY
-                            } else Settings.ACTION_WIFI_SETTINGS
-                            runCatching { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        }
-                    )
-                    ControlTile(
-                        label = "Bluetooth",
+                        label = if (btActive) "BT On" else "Bluetooth",
                         icon = Icons.Rounded.Bluetooth,
-                        active = true,
+                        active = btActive,
                         modifier = Modifier.weight(1f),
                         onClick = {
                             runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            onRefreshHardware()
                         }
                     )
                     ControlTile(
-                        label = "Torch",
+                        label = if (torchOn) "Torch On" else "Torch",
                         icon = if (torchOn) Icons.Rounded.FlashlightOn else Icons.Rounded.FlashlightOff,
                         active = torchOn,
                         modifier = Modifier.weight(1f),
@@ -539,6 +605,16 @@ internal fun CloudOsControlCenterOverlay(
                         active = prefs.isDark,
                         modifier = Modifier.weight(1f),
                         onClick = { onUpdatePrefs(prefs.copy(isDark = !prefs.isDark)) }
+                    )
+                    ControlTile(
+                        label = "Play Store",
+                        icon = Icons.Rounded.Shop,
+                        active = true,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            onDismiss()
+                            onOpenPlayStore()
+                        }
                     )
                 }
 

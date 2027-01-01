@@ -198,7 +198,8 @@ fun IPhone18CloudVmScreen(
                 allGames = allGames,
                 onOpenGameDetails = onOpenGameDetails,
                 onOpenCloudStream = onOpenCloudStream,
-                onExit = { stage = VmStage.BOOTLOADER }
+                onExit = { stage = VmStage.BOOTLOADER },
+                initialProfile = CloudOsDeviceProfile.IPHONE_18_PRO_MAX
             )
         }
     }

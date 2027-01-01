@@ -3,15 +3,15 @@ package com.example.ui.screens
 import android.content.SharedPreferences
 
 internal object IosDemoSpecs {
-    const val IOS_VERSION = "18.4 (Demo)"
-    const val MODEL_NAME = "iPhone 18 Pro"
+    const val IOS_VERSION = "18.5"
+    const val MODEL_NAME = "iPhone 18 Pro Max"
     const val MODEL_NUMBER = "MYX93LL/A"
-    const val SERIAL_NUMBER = "PV18PRO9DEMO"
+    const val SERIAL_NUMBER = "PV18PRO9X2025"
     const val CHIP_NAME = "Apple A19 Pro • 6-Core"
     const val RAM_LABEL = "12 GB Unified"
-    const val STORAGE_TOTAL_GB = 512.0
-    const val DISPLAY_SPEC = "6.3\" Super Retina XDR • 120Hz"
-    const val CARRIER_NAME = "Play Verse 5G (Demo)"
+    const val STORAGE_TOTAL_GB = 1024.0
+    const val DISPLAY_SPEC = "6.9\" Super Retina XDR • 120Hz"
+    const val CARRIER_NAME = "5G Ultra"
     const val BATTERY_HEALTH_PCT = 100
     const val BASE_IOS_SYSTEM_GB = 22.4
     const val BASE_MEDIA_GB = 46.2
@@ -35,24 +35,24 @@ internal enum class CloudPhoneProfile(
     IPHONE_15_PRO_MAX(
         shortLabel = "iPhone 15 Pro Max",
         displayName = "iPhone 15 Pro Max",
-        osLabel = "iOS 18.4 (ROM)",
-        specLine = "A17 Pro • 8 GB RAM • 512 GB",
+        osLabel = "iOS 17.6",
+        specLine = "A17 Pro • 8 GB RAM • 256 GB",
         accentHex = 0xFF60A5FA,
         showDynamicIsland = true
     ),
     IPHONE_16_PRO_MAX(
         shortLabel = "iPhone 16 Pro Max",
         displayName = "iPhone 16 Pro Max",
-        osLabel = "iOS 18.4 (ROM)",
-        specLine = "A18 Pro • 8 GB RAM • 1 TB",
+        osLabel = "iOS 18.4",
+        specLine = "A18 Pro • 8 GB RAM • 512 GB",
         accentHex = 0xFFE09F67,
         showDynamicIsland = true
     ),
     IPHONE_18_PRO(
         shortLabel = "iPhone 18 Pro",
-        displayName = "iPhone 18 Pro",
-        osLabel = "iOS 18.4 (Style)",
-        specLine = "A19 Pro • 12 GB RAM • 512 GB",
+        displayName = "iPhone 18 Pro Max",
+        osLabel = "iOS 18.5",
+        specLine = "A19 Pro • 12 GB RAM • 1 TB",
         accentHex = 0xFFFF9F0A,
         showDynamicIsland = true
     ),
