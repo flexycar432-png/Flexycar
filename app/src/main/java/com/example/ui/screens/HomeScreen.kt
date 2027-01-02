@@ -108,6 +108,7 @@ fun HomeScreen(
     onOpenRealCloudPc: () -> Unit = {},
     onOpenNewCloudPc: () -> Unit = {},
     onOpenWindows11CloudPc: () -> Unit = {},
+    onOpenWinlator: () -> Unit = {},
     onOpenCustomRom: () -> Unit = {},
     onOpenIphone16CloudOs: () -> Unit = {},
     onOpenIphone18CloudVm: () -> Unit = {},
@@ -1058,6 +1059,82 @@ fun HomeScreen(
                         tint = Color(0xFFC4B5FD),
                         modifier = Modifier.size(22.dp)
                     )
+                }
+            }
+        }
+
+        // Dedicated Real Winlator (.EXE & GTA V Container Studio) Card
+        item {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable(onClick = onOpenWinlator)
+                    .testTag("open_winlator_studio_card"),
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFF0A1B16),
+                border = BorderStroke(
+                    1.3.dp,
+                    Brush.horizontalGradient(listOf(Color(0xFF22C55E), Color(0xFF38BDF8)))
+                )
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color(0xFF0C261D), Color(0xFF0E1D2F), Color(0xFF10192D))
+                            )
+                        )
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                Brush.linearGradient(listOf(Color(0xFF16A34A), Color(0xFF0EA5E9)))
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SportsEsports,
+                            contentDescription = "Real Winlator Studio",
+                            tint = Color.White,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "WINLATOR • REAL .EXE & GTA V",
+                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold),
+                            color = Color(0xFF86EFAC),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Pick GTA5.exe, Box64 + DXVK Container & Cloud GTA V",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFBAE6FD),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = Color(0xFF16A34A)
+                    ) {
+                        Text(
+                            text = "RUN",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
                 }
             }
         }

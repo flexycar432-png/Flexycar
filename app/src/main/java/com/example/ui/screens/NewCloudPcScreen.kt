@@ -155,6 +155,7 @@ fun NewCloudPcScreen(
     onLaunchSteamLink: () -> Unit,
     onOpenNvidiaPcHost: () -> Unit,
     onOpenExternalPortal: (String) -> Unit,
+    onLaunchGtaVCloud: () -> Unit = {},
     onFullscreenChanged: (Boolean) -> Unit,
     onNavigateBack: () -> Unit
 ) {
@@ -603,7 +604,8 @@ fun NewCloudPcScreen(
                                     accentColor = Color(settings.accentColorHex),
                                     onOpenExternalUrl = onOpenExternalPortal,
                                     onOpenRemotePc = { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.REMOTE_DESKTOP, true) },
-                                    onCopyConfig = workspaceViewModel::copyToClipboard
+                                    onCopyConfig = workspaceViewModel::copyToClipboard,
+                                    onLaunchGtaVCloud = onLaunchGtaVCloud
                                 )
                             }
                         }

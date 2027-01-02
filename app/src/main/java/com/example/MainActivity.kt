@@ -105,6 +105,7 @@ import com.example.ui.screens.SamsungOneUiRomScreen
 import com.example.ui.screens.SplashScreen
 import com.example.ui.screens.ThreeACloudScreen
 import com.example.ui.screens.WelcomeLoginScreen
+import com.example.ui.screens.WinlatorStudioScreen
 import com.example.ui.cloudos.IPhone16CloudOsScreen
 import com.example.ui.cloudos.IPhone18CloudVmScreen
 import com.example.ui.win11cloud.Windows11CloudPcScreen
@@ -130,6 +131,7 @@ private object Routes {
     const val REAL_CLOUD_PC = "real_cloud_pc"
     const val NEW_CLOUD_PC = "new_cloud_pc"
     const val WINDOWS_11_CLOUD_PC = "windows_11_cloud_pc"
+    const val WINLATOR_STUDIO = "winlator_studio"
     const val DETAILS = "details/{gameId}"
     const val DEMO_HUD = "demo_hud/{gameId}/{mode}/{quality}"
     const val CLOUD_WEB = "cloud_web?url={url}&title={title}&region={region}"
@@ -505,6 +507,7 @@ private fun PlayVerseApp(
                             onOpenRealCloudPc = { navigateTopLevel(Routes.REAL_CLOUD_PC) },
                             onOpenNewCloudPc = { navController.navigate(Routes.NEW_CLOUD_PC) },
                             onOpenWindows11CloudPc = { navController.navigate(Routes.WINDOWS_11_CLOUD_PC) },
+                            onOpenWinlator = { navController.navigate(Routes.WINLATOR_STUDIO) },
                             onOpenCustomRom = { navController.navigate(Routes.CUSTOM_ROM) },
                             onOpenIphone16CloudOs = { navController.navigate(Routes.IPHONE_16_CLOUD_OS) },
                             onOpenIphone18CloudVm = { navController.navigate(Routes.IPHONE_18_CLOUD_VM) },
@@ -812,6 +815,7 @@ private fun PlayVerseApp(
                             onLaunchSteamLink = viewModel::openSteamLinkClient,
                             onOpenNvidiaPcHost = { navController.navigate(Routes.NVIDIA_PC_HOST) },
                             onOpenExternalPortal = realCloudPcViewModel::openExternalUrl,
+                            onLaunchGtaVCloud = { navController.navigate(Routes.details("gta_v")) },
                             onFullscreenChanged = { cloudPcFullscreen = it }
                         )
                     }
@@ -841,11 +845,20 @@ private fun PlayVerseApp(
                             onLaunchSteamLink = viewModel::openSteamLinkClient,
                             onOpenNvidiaPcHost = { navController.navigate(Routes.NVIDIA_PC_HOST) },
                             onOpenExternalPortal = realCloudPcViewModel::openExternalUrl,
+                            onLaunchGtaVCloud = { navController.navigate(Routes.details("gta_v")) },
                             onFullscreenChanged = { onToggleImmersive(it) },
                             onNavigateBack = {
                                 onToggleImmersive(false)
                                 navController.popBackStack()
                             }
+                        )
+                    }
+
+                    composable(Routes.WINLATOR_STUDIO) {
+                        WinlatorStudioScreen(
+                            onOpenRemotePc = { navController.navigate(Routes.NVIDIA_PC_HOST) },
+                            onLaunchGtaVCloud = { navController.navigate(Routes.details("gta_v")) },
+                            onBack = { navController.popBackStack() }
                         )
                     }
 

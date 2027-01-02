@@ -141,6 +141,7 @@ fun RealCloudPcScreen(
     onLaunchSteamLink: () -> Unit,
     onOpenNvidiaPcHost: () -> Unit,
     onOpenExternalPortal: (String) -> Unit,
+    onLaunchGtaVCloud: () -> Unit = {},
     onFullscreenChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -659,7 +660,8 @@ fun RealCloudPcScreen(
                                     accentColor = accentColor,
                                     onOpenExternalUrl = onOpenExternalPortal,
                                     onOpenRemotePc = { workspaceViewModel.openOrFocusWindow(CloudPcWindowType.REMOTE_DESKTOP, maximized = true) },
-                                    onCopyConfig = workspaceViewModel::copyToClipboard
+                                    onCopyConfig = workspaceViewModel::copyToClipboard,
+                                    onLaunchGtaVCloud = onLaunchGtaVCloud
                                 )
                             }
                         }

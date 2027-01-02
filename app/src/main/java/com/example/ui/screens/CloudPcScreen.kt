@@ -140,6 +140,7 @@ import com.example.ui.components.PlayVerseArtworkImage
 import com.example.ui.components.VirtualDesktopConnectedBadge
 import com.example.ui.components.VirtualDesktopConnectorOverlay
 import com.example.ui.components.VirtualDesktopTarget
+import com.example.ui.components.WinlatorRealStudioContent
 import com.example.ui.theme.SteamCyan
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -1063,7 +1064,24 @@ fun CloudPcScreen(
                                         onOpenThreeACloud = onOpenThreeACloud,
                                         onOpenCloudUrl = { url -> openWindow(DesktopWindow.CHROME, url) }
                                     )
-                                    DesktopWindow.EXE_RUNNER -> ExeRunnerApp(palette, { openWindow(it) }, onLaunchSteamLink)
+                                    DesktopWindow.EXE_RUNNER -> WinlatorRealStudioContent(
+                                        isDarkMode = palette.isDark,
+                                        accentColor = palette.accent,
+                                        onOpenExternalUrl = { url -> openWindow(DesktopWindow.CHROME, url) },
+                                        onOpenRemotePc = { openWindow(DesktopWindow.RDP) },
+                                        onCopyConfig = { label, summary ->
+                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                            cm.setPrimaryClip(android.content.ClipData.newPlainText(label, summary))
+                                            shortcutToast = "$label copied"
+                                        },
+                                        onLaunchGtaVCloud = {
+                                            launchGameInPc(
+                                                allGames.firstOrNull {
+                                                    it.id == "gta_v" || it.title.contains("Grand Theft Auto", true)
+                                                }
+                                            )
+                                        }
+                                    )
                                     DesktopWindow.CODE_STUDIO -> CodeStudioApp(palette)
                                     DesktopWindow.EDIT_STUDIO -> PhotoEditStudioApp(palette)
                                     DesktopWindow.READER_STUDIO -> ReaderStudioApp(palette)
